@@ -1,0 +1,175 @@
+<?php
+/**
+ * Stripe Checkout + webhooks (no SDK).
+ *
+ * @package RentoHost
+ */
+
+namespace RentoHost\Payments;
+
+defined( 'ABSPATH' ) || exit;
+
+use RentoHost\Booking\Engine as BookingEngine;
+use RentoHost\Booking\Store;
+use RentoHost\Settings;
+
+/**
+ * Class Stripe
+ */
+class Stripe {
+
+	/**
+	 * Register return-page handler.
+	 */
+	public static function register(): void {
+		add_action( 'init', array( __CLASS__, 'handle_return' ) );
+	}
+
+	/**
+	 * Create a Checkout Session.
+	 *
+	 * @param array $reservation Reservation.
+	 * @return array|\WP_Error
+	 */
+	public static function create_session( array $reservation ) {
+		$secret = (string) Settings::get( 'stripe_sk', '' );
+		if ( ! Settings::get( 'stripe_enabled' ) || '' === $secret ) {
+			return new \WP_Error( 'rh_stripe', __( 'Stripe is not configured.', 'rentohost' ), array( 'status' => 400 ) );
+		}
+
+		$amount   = max( 0.5, (float) $reservation['amount_due'] );
+		$currency = strtolower( (string) $reservation['currency'] );
+		$success  = add_query_arg(
+			array(
+				'rh_pay'   => 'stripe',
+				'rh_code'  => $reservation['code'],
+				'rh_token' => $reservation['hold_token'],
+			),
+			home_url( '/booking-confirmation/' )
+		);
+		$cancel = add_query_arg( 'rh_cancel', $reservation['code'], wp_get_referer() ?: home_url( '/' ) );
+
+		$body = array(
+			'mode'                             => 'payment',
+			'success_url'                      => $success,
+			'cancel_url'                       => $cancel,
+			'client_reference_id'              => $reservation['code'],
+			'customer_email'                   => $reservation['guest_email'],
+			'metadata[reservation_id]'         => (string) $reservation['id'],
+			'metadata[code]'                   => $reservation['code'],
+			'line_items[0][quantity]'          => 1,
+			'line_items[0][price_data][currency]' => $currency,
+			'line_items[0][price_data][unit_amount]' => (int) round( $amount * 100 ),
+			'line_items[0][price_data][product_data][name]' => sprintf(
+				/* translators: 1: accommodation, 2: booking code */
+				__( 'Reservation %2$s — %1$s', 'rentohost' ),
+				$reservation['accommodation_title'],
+				$reservation['code']
+			),
+		);
+
+		$response = wp_remote_post(
+			'https://api.stripe.com/v1/checkout/sessions',
+			array(
+				'headers' => array(
+					'Authorization' => 'Bearer ' . $secret,
+				),
+				'body'    => $body,
+				'timeout' => 20,
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+
+		$data = json_decode( wp_remote_retrieve_body( $response ), true );
+		if ( empty( $data['url'] ) ) {
+			$message = $data['error']['message'] ?? __( 'Stripe session could not be created.', 'rentohost' );
+			return new \WP_Error( 'rh_stripe', $message, array( 'status' => 502 ) );
+		}
+
+		Store::update_gateway( (int) $reservation['id'], 'stripe', (string) $data['id'] );
+
+		return array(
+			'redirect' => $data['url'],
+			'session'  => $data['id'],
+		);
+	}
+
+	/**
+	 * Stripe webhook receiver.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public static function webhook( \WP_REST_Request $request ) {
+		$payload   = $request->get_body();
+		$sig_header = $request->get_header( 'stripe-signature' );
+		$secret    = (string) Settings::get( 'stripe_whsec', '' );
+
+		if ( $secret && $sig_header && ! self::verify_signature( $payload, $sig_header, $secret ) ) {
+			return new \WP_Error( 'rh_sig', __( 'Invalid Stripe signature.', 'rentohost' ), array( 'status' => 400 ) );
+		}
+
+		$event = json_decode( $payload, true );
+		$type  = $event['type'] ?? '';
+		$obj   = $event['data']['object'] ?? array();
+
+		if ( 'checkout.session.completed' === $type || 'payment_intent.succeeded' === $type ) {
+			$code = $obj['client_reference_id'] ?? ( $obj['metadata']['code'] ?? '' );
+			$row  = $code ? Store::get_by_code( sanitize_text_field( $code ) ) : null;
+			if ( ! $row && ! empty( $obj['id'] ) ) {
+				$row = Store::get_by_gateway_ref( sanitize_text_field( $obj['id'] ) );
+			}
+			if ( $row && 'confirmed' !== $row['status'] ) {
+				$paid = isset( $obj['amount_total'] ) ? ( (int) $obj['amount_total'] ) / 100 : (float) $row['amount_due'];
+				BookingEngine::confirm( (int) $row['id'], 'stripe', sanitize_text_field( $obj['id'] ?? '' ), $paid );
+			}
+		}
+
+		return rest_ensure_response( array( 'received' => true ) );
+	}
+
+	/**
+	 * Browser return from Stripe Checkout.
+	 */
+	public static function handle_return(): void {
+		if ( empty( $_GET['rh_pay'] ) || 'stripe' !== sanitize_key( wp_unslash( $_GET['rh_pay'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return;
+		}
+		$code = sanitize_text_field( wp_unslash( $_GET['rh_code'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$row  = $code ? Store::get_by_code( $code ) : null;
+		if ( $row && 'pending' === $row['status'] ) {
+			BookingEngine::confirm( (int) $row['id'], 'stripe', (string) $row['gateway_ref'] );
+		}
+	}
+
+	/**
+	 * Verify Stripe-Signature header.
+	 *
+	 * @param string $payload   Raw body.
+	 * @param string $header    Signature header.
+	 * @param string $secret    Webhook secret.
+	 * @return bool
+	 */
+	private static function verify_signature( string $payload, string $header, string $secret ): bool {
+		$parts = array();
+		foreach ( explode( ',', $header ) as $item ) {
+			$kv = explode( '=', trim( $item ), 2 );
+			if ( 2 === count( $kv ) ) {
+				$parts[ $kv[0] ][] = $kv[1];
+			}
+		}
+		$timestamp = $parts['t'][0] ?? '';
+		$v1        = $parts['v1'][0] ?? '';
+		if ( '' === $timestamp || '' === $v1 ) {
+			return false;
+		}
+		if ( abs( time() - (int) $timestamp ) > 300 ) {
+			return false;
+		}
+		$expected = hash_hmac( 'sha256', $timestamp . '.' . $payload, $secret );
+		return hash_equals( $expected, $v1 );
+	}
+}

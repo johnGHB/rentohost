@@ -1,0 +1,314 @@
+(function () {
+	'use strict';
+
+	function money(amount) {
+		var value = Number(amount || 0).toFixed(2);
+		if (!window.rhApp) {
+			return value;
+		}
+		return rhApp.position === 'after' ? value + rhApp.symbol : rhApp.symbol + value;
+	}
+
+	function qs(root, sel) {
+		return root.querySelector(sel);
+	}
+
+	function showAlert(root, message) {
+		var el = qs(root, '.rh-alert');
+		if (!el) {
+			return;
+		}
+		el.hidden = !message;
+		el.textContent = message || '';
+	}
+
+	function request(path, options) {
+		options = options || {};
+		return fetch(rhApp.rest + path, {
+			method: options.method || 'GET',
+			headers: {
+				'Content-Type': 'application/json'
+			},
+			body: options.body ? JSON.stringify(options.body) : undefined
+		}).then(function (res) {
+			return res.json().then(function (data) {
+				if (!res.ok) {
+					var msg = (data && data.message) || rhApp.i18n.error;
+					throw new Error(msg);
+				}
+				return data;
+			});
+		});
+	}
+
+	function renderResults(root, payload, stay) {
+		var wrap = qs(root, '.rh-results');
+		wrap.hidden = false;
+		wrap.innerHTML = '';
+		if (!payload.results || !payload.results.length) {
+			showAlert(root, rhApp.i18n.none);
+			return;
+		}
+		payload.results.forEach(function (item) {
+			var card = document.createElement('article');
+			card.className = 'rh-card';
+			var media = document.createElement('div');
+			media.className = 'rh-card-media';
+			if (item.thumbnail) {
+				media.style.backgroundImage = 'url(' + item.thumbnail + ')';
+			}
+			var body = document.createElement('div');
+			body.className = 'rh-card-body';
+			var title = document.createElement('h3');
+			title.textContent = item.title;
+			var meta = document.createElement('ul');
+			meta.className = 'rh-meta';
+			['view', 'bed_types', 'size'].forEach(function (key) {
+				if (item[key]) {
+					var li = document.createElement('li');
+					li.textContent = item[key];
+					meta.appendChild(li);
+				}
+			});
+			var amen = document.createElement('div');
+			amen.className = 'rh-amenities';
+			Object.keys(item.amenities || {}).forEach(function (key) {
+				var chip = document.createElement('span');
+				chip.className = 'rh-chip';
+				chip.textContent = item.amenities[key];
+				amen.appendChild(chip);
+			});
+			body.appendChild(title);
+			body.appendChild(meta);
+			body.appendChild(amen);
+			var price = document.createElement('div');
+			price.className = 'rh-card-price';
+			var strong = document.createElement('strong');
+			strong.textContent = money(item.quote.grand_total);
+			var small = document.createElement('span');
+			small.textContent = item.quote.nights + ' ' + (item.quote.nights === 1 ? rhApp.i18n.night : rhApp.i18n.nights);
+			var units = document.createElement('span');
+			units.textContent = item.available_units + ' ' + rhApp.i18n.units;
+			var btn = document.createElement('button');
+			btn.type = 'button';
+			btn.className = 'rh-btn rh-btn-primary';
+			btn.textContent = rhApp.i18n.select;
+			btn.addEventListener('click', function () {
+				openCheckout(root, item, stay);
+			});
+			price.appendChild(strong);
+			price.appendChild(small);
+			price.appendChild(units);
+			price.appendChild(btn);
+			card.appendChild(media);
+			card.appendChild(body);
+			card.appendChild(price);
+			wrap.appendChild(card);
+		});
+	}
+
+	function totalsList(quote) {
+		var html = '<ul class="rh-totals">';
+		html += '<li><span>' + rhApp.i18n.subtotal + '</span><span>' + money(quote.subtotal) + '</span></li>';
+		html += '<li><span>' + rhApp.i18n.fees + '</span><span>' + money(quote.fees_total) + '</span></li>';
+		html += '<li><span>' + rhApp.i18n.tax + '</span><span>' + money(quote.tax_total) + '</span></li>';
+		html += '<li class="rh-grand"><span>' + rhApp.i18n.total + '</span><span>' + money(quote.grand_total) + '</span></li>';
+		html += '<li><span>' + rhApp.i18n.due + '</span><span>' + money(quote.amount_due) + '</span></li>';
+		html += '</ul>';
+		return html;
+	}
+
+	function openCheckout(root, item, stay) {
+		var box = qs(root, '.rh-checkout');
+		box.hidden = false;
+		var extras = '';
+		request('quote', {
+			method: 'POST',
+			body: {
+				accommodation_id: item.id,
+				check_in: stay.check_in,
+				check_out: stay.check_out,
+				adults: stay.adults,
+				children: stay.children,
+				fee_ids: []
+			}
+		}).then(function (data) {
+			(data.optional_fees || []).forEach(function (fee) {
+				extras += '<label><input type="checkbox" name="fee" value="' + fee.id + '" /> <span>' + fee.name + ' — ' + money(fee.amount) + '</span></label>';
+			});
+			box.innerHTML =
+				'<h3>' + item.title + '</h3>' +
+				'<div class="rh-extras">' + extras + '</div>' +
+				'<form class="rh-guest">' +
+				'<div class="rh-field"><label>' + rhApp.i18n.name + '</label><input name="name" required /></div>' +
+				'<div class="rh-field"><label>' + rhApp.i18n.email + '</label><input type="email" name="email" required /></div>' +
+				'<div class="rh-field"><label>' + rhApp.i18n.phone + '</label><input name="phone" /></div>' +
+				'<div class="rh-field"><label>' + rhApp.i18n.notes + '</label><textarea name="notes" rows="3"></textarea></div>' +
+				'<div class="rh-quote">' + totalsList(data.quote) + '</div>' +
+				'<div class="rh-actions">' +
+				'<button type="button" class="rh-btn rh-btn-ghost rh-back">' + rhApp.i18n.back + '</button>' +
+				'<button type="submit" class="rh-btn rh-btn-primary">' + rhApp.i18n.confirm + '</button>' +
+				'</div></form>';
+
+			function selectedFees() {
+				return Array.prototype.map.call(box.querySelectorAll('input[name="fee"]:checked'), function (el) {
+					return parseInt(el.value, 10);
+				});
+			}
+
+			function refreshQuote() {
+				return request('quote', {
+					method: 'POST',
+					body: {
+						accommodation_id: item.id,
+						check_in: stay.check_in,
+						check_out: stay.check_out,
+						adults: stay.adults,
+						children: stay.children,
+						fee_ids: selectedFees()
+					}
+				}).then(function (fresh) {
+					box.querySelector('.rh-quote').innerHTML = totalsList(fresh.quote);
+					return fresh.quote;
+				});
+			}
+
+			box.querySelectorAll('input[name="fee"]').forEach(function (el) {
+				el.addEventListener('change', function () {
+					refreshQuote().catch(function (err) {
+						showAlert(root, err.message);
+					});
+				});
+			});
+
+			box.querySelector('.rh-back').addEventListener('click', function () {
+				box.hidden = true;
+			});
+
+			box.querySelector('.rh-guest').addEventListener('submit', function (ev) {
+				ev.preventDefault();
+				var form = ev.currentTarget;
+				request('checkout', {
+					method: 'POST',
+					body: {
+						nonce: rhApp.nonce,
+						accommodation_id: item.id,
+						check_in: stay.check_in,
+						check_out: stay.check_out,
+						adults: stay.adults,
+						children: stay.children,
+						fee_ids: selectedFees(),
+						guest: {
+							name: form.name.value,
+							email: form.email.value,
+							phone: form.phone.value,
+							notes: form.notes.value
+						}
+					}
+				}).then(function (result) {
+					return afterCheckout(root, box, result);
+				}).catch(function (err) {
+					showAlert(root, err.message);
+				});
+			});
+		}).catch(function (err) {
+			showAlert(root, err.message);
+		});
+	}
+
+	function afterCheckout(root, box, result) {
+		var reservation = result.reservation;
+		if (reservation.status === 'confirmed' || Number(reservation.amount_due) <= 0) {
+			box.innerHTML = '<div class="rh-confirm-card"><h3>' + reservation.code + '</h3><p>' + reservation.accommodation_title + '</p><p>' + reservation.check_in + ' → ' + reservation.check_out + '</p></div>';
+			return;
+		}
+		var buttons = '';
+		if (rhApp.stripe) {
+			buttons += '<button type="button" class="rh-btn rh-btn-primary" data-pay="stripe">' + rhApp.i18n.pay + ' (Stripe)</button>';
+		}
+		if (rhApp.paypal) {
+			buttons += '<button type="button" class="rh-btn rh-btn-primary" data-pay="paypal">' + rhApp.i18n.pay + ' (PayPal)</button>';
+		}
+		if (!buttons) {
+			buttons = '<p>' + rhApp.i18n.arrival + '</p>';
+		}
+		box.innerHTML = '<h3>' + reservation.code + '</h3>' + totalsList(result.quote) + '<div class="rh-actions">' + buttons + '</div>';
+		box.querySelectorAll('[data-pay]').forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				request('checkout/pay', {
+					method: 'POST',
+					body: {
+						nonce: rhApp.nonce,
+						code: reservation.code,
+						payment_method: btn.getAttribute('data-pay')
+					}
+				}).then(function (pay) {
+					if (pay.redirect) {
+						window.location.href = pay.redirect;
+					}
+				}).catch(function (err) {
+					showAlert(root, err.message);
+				});
+			});
+		});
+	}
+
+	function bindSearch(root) {
+		var form = qs(root, '.rh-search-form');
+		if (!form) {
+			return;
+		}
+		form.addEventListener('submit', function (ev) {
+			ev.preventDefault();
+			showAlert(root, '');
+			qs(root, '.rh-checkout').hidden = true;
+			var stay = {
+				check_in: form.check_in.value,
+				check_out: form.check_out.value,
+				adults: form.adults.value,
+				children: form.children.value
+			};
+			var query = 'search?check_in=' + encodeURIComponent(stay.check_in) +
+				'&check_out=' + encodeURIComponent(stay.check_out) +
+				'&adults=' + encodeURIComponent(stay.adults) +
+				'&children=' + encodeURIComponent(stay.children);
+			request(query).then(function (payload) {
+				renderResults(root, payload, stay);
+			}).catch(function (err) {
+				showAlert(root, err.message);
+			});
+		});
+	}
+
+	function bindConfirm(root) {
+		var code = root.getAttribute('data-code');
+		function paint(row) {
+			var card = qs(root, '.rh-confirm-card');
+			card.hidden = false;
+			card.innerHTML = '<h3>' + row.code + '</h3><p>' + row.status + '</p><p>' + row.accommodation + '</p><p>' + row.check_in + ' → ' + row.check_out + '</p><p>' + money(row.grand_total) + '</p>';
+		}
+		function load(value) {
+			request('reservation/' + encodeURIComponent(value)).then(paint).catch(function (err) {
+				showAlert(root, err.message);
+			});
+		}
+		if (code) {
+			load(code);
+		}
+		var form = qs(root, '.rh-lookup-form');
+		if (form) {
+			form.addEventListener('submit', function (ev) {
+				ev.preventDefault();
+				load(form.code.value);
+			});
+		}
+	}
+
+	document.addEventListener('DOMContentLoaded', function () {
+		if (!window.rhApp) {
+			return;
+		}
+		document.querySelectorAll('[data-rh-wizard="search"]').forEach(bindSearch);
+		document.querySelectorAll('[data-rh-wizard="confirm"]').forEach(bindConfirm);
+	});
+})();

@@ -1,0 +1,280 @@
+<?php
+/**
+ * Reservation persistence.
+ *
+ * @package RentoHost
+ */
+
+namespace RentoHost\Booking;
+
+defined( 'ABSPATH' ) || exit;
+
+use RentoHost\Database\Schema;
+
+/**
+ * Class Store
+ */
+class Store {
+
+	/**
+	 * Insert a reservation and line items.
+	 *
+	 * @param array $data  Reservation data.
+	 * @param array $fees  Fee lines.
+	 * @return int
+	 */
+	public static function insert( array $data, array $fees = array() ): int {
+		global $wpdb;
+
+		$now  = current_time( 'mysql' );
+		$code = self::unique_code();
+
+		$ok = $wpdb->insert(
+			Schema::table( 'reservations' ),
+			array(
+				'code'             => $code,
+				'status'           => $data['status'] ?? 'pending',
+				'accommodation_id' => (int) $data['accommodation_id'],
+				'unit_id'          => isset( $data['unit_id'] ) ? (int) $data['unit_id'] : null,
+				'check_in'         => $data['check_in'],
+				'check_out'        => $data['check_out'],
+				'nights'           => (int) $data['nights'],
+				'adults'           => (int) $data['adults'],
+				'children'         => (int) $data['children'],
+				'guest_name'       => $data['guest_name'],
+				'guest_email'      => $data['guest_email'],
+				'guest_phone'      => $data['guest_phone'] ?? '',
+				'guest_notes'      => $data['guest_notes'] ?? '',
+				'subtotal'         => (float) $data['subtotal'],
+				'fees_total'       => (float) $data['fees_total'],
+				'tax_total'        => (float) $data['tax_total'],
+				'grand_total'      => (float) $data['grand_total'],
+				'amount_due'       => (float) $data['amount_due'],
+				'amount_paid'      => (float) ( $data['amount_paid'] ?? 0 ),
+				'payment_method'   => $data['payment_method'] ?? '',
+				'payment_policy'   => $data['payment_policy'] ?? 'full',
+				'gateway'          => $data['gateway'] ?? '',
+				'gateway_ref'      => $data['gateway_ref'] ?? '',
+				'hold_token'       => $data['hold_token'] ?? '',
+				'currency'         => $data['currency'] ?? 'USD',
+				'created_at'       => $now,
+				'updated_at'       => $now,
+			)
+		);
+
+		if ( ! $ok ) {
+			return 0;
+		}
+
+		$id = (int) $wpdb->insert_id;
+		self::replace_items( $id, $fees );
+		return $id;
+	}
+
+	/**
+	 * Replace reservation extras.
+	 *
+	 * @param int   $reservation_id Reservation ID.
+	 * @param array $fees           Lines.
+	 */
+	public static function replace_items( int $reservation_id, array $fees ): void {
+		global $wpdb;
+		$table = Schema::table( 'reservation_items' );
+		$wpdb->delete( $table, array( 'reservation_id' => $reservation_id ), array( '%d' ) );
+		foreach ( $fees as $fee ) {
+			$wpdb->insert(
+				$table,
+				array(
+					'reservation_id' => $reservation_id,
+					'fee_id'         => isset( $fee['fee_id'] ) ? (int) $fee['fee_id'] : null,
+					'name'           => sanitize_text_field( $fee['name'] ?? '' ),
+					'amount'         => (float) ( $fee['amount'] ?? 0 ),
+					'qty'            => (int) ( $fee['qty'] ?? 1 ),
+				),
+				array( '%d', '%d', '%s', '%f', '%d' )
+			);
+		}
+	}
+
+	/**
+	 * Fetch a reservation with items.
+	 *
+	 * @param int $id Reservation ID.
+	 * @return array|null
+	 */
+	public static function get( int $id ): ?array {
+		global $wpdb;
+		$row = $wpdb->get_row(
+			$wpdb->prepare( 'SELECT * FROM ' . Schema::table( 'reservations' ) . ' WHERE id = %d', $id ),
+			ARRAY_A
+		);
+		if ( ! $row ) {
+			return null;
+		}
+		return self::hydrate( $row );
+	}
+
+	/**
+	 * Fetch by confirmation code.
+	 *
+	 * @param string $code Code.
+	 * @return array|null
+	 */
+	public static function get_by_code( string $code ): ?array {
+		global $wpdb;
+		$row = $wpdb->get_row(
+			$wpdb->prepare( 'SELECT * FROM ' . Schema::table( 'reservations' ) . ' WHERE code = %s', $code ),
+			ARRAY_A
+		);
+		return $row ? self::hydrate( $row ) : null;
+	}
+
+	/**
+	 * Fetch by gateway reference.
+	 *
+	 * @param string $ref Gateway reference.
+	 * @return array|null
+	 */
+	public static function get_by_gateway_ref( string $ref ): ?array {
+		global $wpdb;
+		$row = $wpdb->get_row(
+			$wpdb->prepare( 'SELECT * FROM ' . Schema::table( 'reservations' ) . ' WHERE gateway_ref = %s', $ref ),
+			ARRAY_A
+		);
+		return $row ? self::hydrate( $row ) : null;
+	}
+
+	/**
+	 * Paginated list.
+	 *
+	 * @param array $args Query args.
+	 * @return array{items: array, total: int}
+	 */
+	public static function query( array $args = array() ): array {
+		global $wpdb;
+		$table  = Schema::table( 'reservations' );
+		$page   = max( 1, (int) ( $args['page'] ?? 1 ) );
+		$per    = max( 1, min( 100, (int) ( $args['per_page'] ?? 20 ) ) );
+		$offset = ( $page - 1 ) * $per;
+		$where  = 'WHERE 1=1';
+		$params = array();
+
+		if ( ! empty( $args['status'] ) ) {
+			$where   .= ' AND status = %s';
+			$params[] = sanitize_key( $args['status'] );
+		}
+		if ( ! empty( $args['search'] ) ) {
+			$like     = '%' . $wpdb->esc_like( sanitize_text_field( $args['search'] ) ) . '%';
+			$where   .= ' AND (code LIKE %s OR guest_name LIKE %s OR guest_email LIKE %s)';
+			$params[] = $like;
+			$params[] = $like;
+			$params[] = $like;
+		}
+
+		$count_sql = "SELECT COUNT(*) FROM {$table} {$where}";
+		$list_sql  = "SELECT * FROM {$table} {$where} ORDER BY created_at DESC LIMIT %d OFFSET %d";
+
+		if ( $params ) {
+			$total = (int) $wpdb->get_var( $wpdb->prepare( $count_sql, $params ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+			$rows  = $wpdb->get_results( $wpdb->prepare( $list_sql, array_merge( $params, array( $per, $offset ) ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		} else {
+			$total = (int) $wpdb->get_var( $count_sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+			$rows  = $wpdb->get_results( $wpdb->prepare( $list_sql, $per, $offset ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		}
+
+		$items = array();
+		foreach ( $rows as $row ) {
+			$items[] = self::hydrate( $row );
+		}
+
+		return array(
+			'items' => $items,
+			'total' => $total,
+		);
+	}
+
+	/**
+	 * Update status.
+	 *
+	 * @param int    $id     ID.
+	 * @param string $status Status.
+	 */
+	public static function update_status( int $id, string $status ): void {
+		global $wpdb;
+		$wpdb->update(
+			Schema::table( 'reservations' ),
+			array(
+				'status'     => sanitize_key( $status ),
+				'updated_at' => current_time( 'mysql' ),
+			),
+			array( 'id' => $id ),
+			array( '%s', '%s' ),
+			array( '%d' )
+		);
+	}
+
+	/**
+	 * Store gateway identifiers.
+	 *
+	 * @param int    $id      Reservation ID.
+	 * @param string $gateway Gateway.
+	 * @param string $ref     External reference.
+	 */
+	public static function update_gateway( int $id, string $gateway, string $ref ): void {
+		global $wpdb;
+		$wpdb->update(
+			Schema::table( 'reservations' ),
+			array(
+				'gateway'      => sanitize_key( $gateway ),
+				'gateway_ref'  => sanitize_text_field( $ref ),
+				'updated_at'   => current_time( 'mysql' ),
+			),
+			array( 'id' => $id ),
+			array( '%s', '%s', '%s' ),
+			array( '%d' )
+		);
+	}
+
+	/**
+	 * Unique booking code.
+	 *
+	 * @return string
+	 */
+	public static function unique_code(): string {
+		global $wpdb;
+		$table = Schema::table( 'reservations' );
+		do {
+			$code = 'RH-' . strtoupper( wp_generate_password( 8, false, false ) );
+			$exists = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table} WHERE code = %s", $code ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		} while ( $exists );
+		return $code;
+	}
+
+	/**
+	 * Attach display fields.
+	 *
+	 * @param array $row DB row.
+	 * @return array
+	 */
+	private static function hydrate( array $row ): array {
+		global $wpdb;
+		$items = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT * FROM ' . Schema::table( 'reservation_items' ) . ' WHERE reservation_id = %d',
+				(int) $row['id']
+			),
+			ARRAY_A
+		) ?: array();
+
+		$row['items']               = $items;
+		$row['accommodation_title'] = get_the_title( (int) $row['accommodation_id'] );
+		$row['unit_title']          = $row['unit_id'] ? get_the_title( (int) $row['unit_id'] ) : '';
+		$row['id']                  = (int) $row['id'];
+		$row['accommodation_id']    = (int) $row['accommodation_id'];
+		$row['unit_id']             = $row['unit_id'] ? (int) $row['unit_id'] : null;
+		foreach ( array( 'subtotal', 'fees_total', 'tax_total', 'grand_total', 'amount_due', 'amount_paid' ) as $money ) {
+			$row[ $money ] = (float) $row[ $money ];
+		}
+		return $row;
+	}
+}

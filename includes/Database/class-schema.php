@@ -1,0 +1,156 @@
+<?php
+/**
+ * Custom table schema.
+ *
+ * @package RentoHost
+ */
+
+namespace RentoHost\Database;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Class Schema
+ */
+class Schema {
+
+	/**
+	 * Create or upgrade custom tables.
+	 */
+	public static function install(): void {
+		global $wpdb;
+
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+
+		$charset = $wpdb->get_charset_collate();
+		$prefix  = $wpdb->prefix;
+
+		$ledger = "CREATE TABLE {$prefix}rh_ledger (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			unit_id bigint(20) unsigned NOT NULL,
+			stay_date date NOT NULL,
+			reservation_id bigint(20) unsigned DEFAULT NULL,
+			source varchar(20) NOT NULL DEFAULT 'direct',
+			status varchar(20) NOT NULL DEFAULT 'booked',
+			external_uid varchar(191) DEFAULT NULL,
+			expires_at datetime DEFAULT NULL,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY unit_date (unit_id, stay_date),
+			KEY stay_date (stay_date),
+			KEY reservation_id (reservation_id),
+			KEY status_expires (status, expires_at),
+			KEY source (source)
+		) {$charset};";
+
+		$pricing = "CREATE TABLE {$prefix}rh_pricing_rules (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			accommodation_id bigint(20) unsigned NOT NULL,
+			rule_type varchar(20) NOT NULL DEFAULT 'range',
+			label varchar(191) NOT NULL DEFAULT '',
+			start_date date NOT NULL,
+			end_date date NOT NULL,
+			days_of_week tinyint(3) unsigned NOT NULL DEFAULT 127,
+			price decimal(12,2) NOT NULL DEFAULT 0.00,
+			priority int(11) NOT NULL DEFAULT 10,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY accommodation_dates (accommodation_id, start_date, end_date)
+		) {$charset};";
+
+		$fees = "CREATE TABLE {$prefix}rh_fees (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			accommodation_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			name varchar(191) NOT NULL,
+			description text NULL,
+			amount decimal(12,2) NOT NULL DEFAULT 0.00,
+			calculation varchar(30) NOT NULL DEFAULT 'fixed',
+			required tinyint(1) NOT NULL DEFAULT 0,
+			active tinyint(1) NOT NULL DEFAULT 1,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY accommodation_id (accommodation_id)
+		) {$charset};";
+
+		$reservations = "CREATE TABLE {$prefix}rh_reservations (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			code varchar(40) NOT NULL,
+			status varchar(20) NOT NULL DEFAULT 'pending',
+			accommodation_id bigint(20) unsigned NOT NULL,
+			unit_id bigint(20) unsigned DEFAULT NULL,
+			check_in date NOT NULL,
+			check_out date NOT NULL,
+			nights smallint(5) unsigned NOT NULL DEFAULT 1,
+			adults smallint(5) unsigned NOT NULL DEFAULT 1,
+			children smallint(5) unsigned NOT NULL DEFAULT 0,
+			guest_name varchar(191) NOT NULL DEFAULT '',
+			guest_email varchar(191) NOT NULL DEFAULT '',
+			guest_phone varchar(80) NOT NULL DEFAULT '',
+			guest_notes text NULL,
+			subtotal decimal(12,2) NOT NULL DEFAULT 0.00,
+			fees_total decimal(12,2) NOT NULL DEFAULT 0.00,
+			tax_total decimal(12,2) NOT NULL DEFAULT 0.00,
+			grand_total decimal(12,2) NOT NULL DEFAULT 0.00,
+			amount_due decimal(12,2) NOT NULL DEFAULT 0.00,
+			amount_paid decimal(12,2) NOT NULL DEFAULT 0.00,
+			payment_method varchar(40) NOT NULL DEFAULT '',
+			payment_policy varchar(20) NOT NULL DEFAULT 'full',
+			gateway varchar(40) NOT NULL DEFAULT '',
+			gateway_ref varchar(191) NOT NULL DEFAULT '',
+			hold_token varchar(64) NOT NULL DEFAULT '',
+			currency varchar(10) NOT NULL DEFAULT 'USD',
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY code (code),
+			KEY status (status),
+			KEY unit_dates (unit_id, check_in, check_out),
+			KEY guest_email (guest_email)
+		) {$charset};";
+
+		$items = "CREATE TABLE {$prefix}rh_reservation_items (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			reservation_id bigint(20) unsigned NOT NULL,
+			fee_id bigint(20) unsigned DEFAULT NULL,
+			name varchar(191) NOT NULL,
+			amount decimal(12,2) NOT NULL DEFAULT 0.00,
+			qty smallint(5) unsigned NOT NULL DEFAULT 1,
+			PRIMARY KEY  (id),
+			KEY reservation_id (reservation_id)
+		) {$charset};";
+
+		$ical = "CREATE TABLE {$prefix}rh_ical_sources (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			unit_id bigint(20) unsigned NOT NULL,
+			label varchar(191) NOT NULL DEFAULT '',
+			url text NOT NULL,
+			last_synced datetime DEFAULT NULL,
+			last_status varchar(20) NOT NULL DEFAULT 'pending',
+			last_error text NULL,
+			active tinyint(1) NOT NULL DEFAULT 1,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY unit_id (unit_id)
+		) {$charset};";
+
+		dbDelta( $ledger );
+		dbDelta( $pricing );
+		dbDelta( $fees );
+		dbDelta( $reservations );
+		dbDelta( $items );
+		dbDelta( $ical );
+
+		update_option( 'rh_db_version', RENTOHOST_DB_VERSION );
+	}
+
+	/**
+	 * Table name helper.
+	 *
+	 * @param string $name Unprefixed logical name.
+	 * @return string
+	 */
+	public static function table( string $name ): string {
+		global $wpdb;
+		return $wpdb->prefix . 'rh_' . $name;
+	}
+}

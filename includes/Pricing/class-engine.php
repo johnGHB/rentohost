@@ -1,0 +1,238 @@
+<?php
+/**
+ * Dynamic pricing engine.
+ *
+ * @package RentoHost
+ */
+
+namespace RentoHost\Pricing;
+
+defined( 'ABSPATH' ) || exit;
+
+use RentoHost\Database\Schema;
+use RentoHost\Settings;
+use RentoHost\Support\Dates;
+
+/**
+ * Class Engine
+ */
+class Engine {
+
+	/**
+	 * Quote a stay for an accommodation type.
+	 *
+	 * @param int    $accommodation_id Type ID.
+	 * @param string $check_in         Check-in.
+	 * @param string $check_out        Check-out.
+	 * @param int    $adults           Adults.
+	 * @param int    $children         Children.
+	 * @param int[]  $extra_fee_ids    Optional add-on IDs.
+	 * @return array|\WP_Error
+	 */
+	public static function quote(
+		int $accommodation_id,
+		string $check_in,
+		string $check_out,
+		int $adults = 1,
+		int $children = 0,
+		array $extra_fee_ids = array()
+	) {
+		$nights = Dates::nights( $check_in, $check_out );
+		if ( empty( $nights ) ) {
+			return new \WP_Error( 'rh_invalid_dates', __( 'Invalid stay dates.', 'rentohost' ) );
+		}
+
+		$base = (float) get_post_meta( $accommodation_id, '_rh_base_price', true );
+		if ( $base <= 0 ) {
+			$base = 0;
+		}
+
+		$rules   = self::rules_for( $accommodation_id, $check_in, $check_out );
+		$nightly = array();
+		$subtotal = 0.0;
+
+		foreach ( $nights as $night ) {
+			$price = self::price_for_night( $night, $base, $rules );
+			$nightly[] = array(
+				'date'  => $night,
+				'price' => round( $price, 2 ),
+			);
+			$subtotal += $price;
+		}
+
+		$guests     = $adults + $children;
+		$fee_lines  = self::fee_lines( $accommodation_id, $nights, $guests, $extra_fee_ids );
+		$fees_total = 0.0;
+		foreach ( $fee_lines as $line ) {
+			$fees_total += $line['amount'];
+		}
+
+		$tax_rate   = (float) Settings::get( 'tax_rate', 0 );
+		$taxable    = $subtotal + $fees_total;
+		$tax_total  = $tax_rate > 0 ? round( $taxable * ( $tax_rate / 100 ), 2 ) : 0.0;
+		$grand      = round( $taxable + $tax_total, 2 );
+		$due        = self::amount_due( $grand );
+
+		return array(
+			'nights'       => count( $nights ),
+			'nightly'      => $nightly,
+			'subtotal'     => round( $subtotal, 2 ),
+			'fees'         => $fee_lines,
+			'fees_total'   => round( $fees_total, 2 ),
+			'tax_rate'     => $tax_rate,
+			'tax_total'    => $tax_total,
+			'grand_total'  => $grand,
+			'amount_due'   => $due,
+			'currency'     => Settings::get( 'currency', 'USD' ),
+			'policy'       => Settings::get( 'payment_policy', 'full' ),
+		);
+	}
+
+	/**
+	 * Amount collected now based on payment policy.
+	 *
+	 * @param float $grand Grand total.
+	 * @return float
+	 */
+	public static function amount_due( float $grand ): float {
+		$policy = Settings::get( 'payment_policy', 'full' );
+		if ( 'arrival' === $policy ) {
+			return 0.0;
+		}
+		if ( 'deposit_fixed' === $policy ) {
+			$fixed = (float) Settings::get( 'deposit_amount', 0 );
+			return round( min( $grand, max( 0, $fixed ) ), 2 );
+		}
+		if ( 'deposit_percent' === $policy ) {
+			$pct = (float) Settings::get( 'deposit_percent', 30 );
+			return round( $grand * ( $pct / 100 ), 2 );
+		}
+		return round( $grand, 2 );
+	}
+
+	/**
+	 * Pricing rules overlapping a stay.
+	 *
+	 * @param int    $accommodation_id Type ID.
+	 * @param string $check_in         Check-in.
+	 * @param string $check_out        Check-out.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public static function rules_for( int $accommodation_id, string $check_in, string $check_out ): array {
+		global $wpdb;
+		$table = Schema::table( 'pricing_rules' );
+		$last  = Dates::parse( $check_out );
+		$end   = $last ? $last->modify( '-1 day' )->format( 'Y-m-d' ) : $check_out;
+
+		return $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT * FROM {$table}
+				WHERE accommodation_id = %d
+				AND start_date <= %s
+				AND end_date >= %s
+				ORDER BY priority DESC, id DESC",
+				$accommodation_id,
+				$end,
+				$check_in
+			),
+			ARRAY_A
+		) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
+
+	/**
+	 * Resolve nightly price.
+	 *
+	 * @param string $night Date.
+	 * @param float  $base  Base rate.
+	 * @param array  $rules Rules.
+	 * @return float
+	 */
+	public static function price_for_night( string $night, float $base, array $rules ): float {
+		$bit = Dates::weekday_bit( $night );
+		foreach ( $rules as $rule ) {
+			if ( $night < $rule['start_date'] || $night > $rule['end_date'] ) {
+				continue;
+			}
+			$days = (int) $rule['days_of_week'];
+			if ( $days > 0 && 0 === ( $days & $bit ) ) {
+				continue;
+			}
+			return (float) $rule['price'];
+		}
+		return $base;
+	}
+
+	/**
+	 * Build fee line items.
+	 *
+	 * @param int    $accommodation_id Type ID.
+	 * @param array  $nights           Nights.
+	 * @param int    $guests           Guest count.
+	 * @param int[]  $extra_fee_ids    Optional selected add-ons.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public static function fee_lines( int $accommodation_id, array $nights, int $guests, array $extra_fee_ids ): array {
+		$fees     = Repository::fees_for( $accommodation_id );
+		$selected = array_map( 'intval', $extra_fee_ids );
+		$night_n  = count( $nights );
+		$lines    = array();
+
+		foreach ( $fees as $fee ) {
+			$required = (int) $fee['required'];
+			$id       = (int) $fee['id'];
+			if ( ! $required && ! in_array( $id, $selected, true ) ) {
+				continue;
+			}
+			$amount = self::calculate_fee( (float) $fee['amount'], (string) $fee['calculation'], $night_n, $guests );
+			$lines[] = array(
+				'fee_id'      => $id,
+				'name'        => $fee['name'],
+				'amount'      => round( $amount, 2 ),
+				'required'    => (bool) $required,
+				'calculation' => $fee['calculation'],
+			);
+		}
+
+		return $lines;
+	}
+
+	/**
+	 * Calculate a single fee.
+	 *
+	 * @param float  $amount       Base amount.
+	 * @param string $calculation  Mode.
+	 * @param int    $nights       Night count.
+	 * @param int    $guests       Guest count.
+	 * @return float
+	 */
+	public static function calculate_fee( float $amount, string $calculation, int $nights, int $guests ): float {
+		switch ( $calculation ) {
+			case 'per_night':
+				return $amount * $nights;
+			case 'per_person':
+				return $amount * $guests;
+			case 'per_night_person':
+				return $amount * $nights * $guests;
+			default:
+				return $amount;
+		}
+	}
+
+	/**
+	 * Optional add-ons available at checkout.
+	 *
+	 * @param int $accommodation_id Type ID.
+	 * @return array
+	 */
+	public static function optional_fees( int $accommodation_id ): array {
+		$fees = Repository::fees_for( $accommodation_id );
+		return array_values(
+			array_filter(
+				$fees,
+				static function ( $fee ) {
+					return empty( $fee['required'] );
+				}
+			)
+		);
+	}
+}

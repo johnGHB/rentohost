@@ -1,0 +1,324 @@
+<?php
+/**
+ * Atomic booking engine.
+ *
+ * @package RentoHost
+ */
+
+namespace RentoHost\Booking;
+
+defined( 'ABSPATH' ) || exit;
+
+use RentoHost\Availability\Ledger;
+use RentoHost\Database\Schema;
+use RentoHost\PostTypes\AccommodationType;
+use RentoHost\PostTypes\RoomUnit;
+use RentoHost\Pricing\Engine as PricingEngine;
+use RentoHost\Settings;
+use RentoHost\Support\Dates;
+
+/**
+ * Class Engine
+ */
+class Engine {
+
+	/**
+	 * Create a pending reservation and lock a physical unit.
+	 *
+	 * @param array $payload Checkout payload.
+	 * @return array|\WP_Error
+	 */
+	public static function checkout( array $payload ) {
+		$accommodation_id = (int) ( $payload['accommodation_id'] ?? 0 );
+		$check_in         = sanitize_text_field( $payload['check_in'] ?? '' );
+		$check_out        = sanitize_text_field( $payload['check_out'] ?? '' );
+		$adults           = max( 1, (int) ( $payload['adults'] ?? 1 ) );
+		$children         = max( 0, (int) ( $payload['children'] ?? 0 ) );
+		$fee_ids          = array_map( 'intval', (array) ( $payload['fee_ids'] ?? array() ) );
+		$guest            = is_array( $payload['guest'] ?? null ) ? $payload['guest'] : array();
+		$method           = sanitize_key( $payload['payment_method'] ?? '' );
+
+		$type = get_post( $accommodation_id );
+		if ( ! $type || AccommodationType::SLUG !== $type->post_type || 'publish' !== $type->post_status ) {
+			return new \WP_Error( 'rh_invalid_type', __( 'Unknown accommodation type.', 'rentohost' ), array( 'status' => 400 ) );
+		}
+
+		$max_adults   = (int) get_post_meta( $accommodation_id, '_rh_max_adults', true ) ?: 2;
+		$max_children = (int) get_post_meta( $accommodation_id, '_rh_max_children', true );
+		if ( $adults > $max_adults || $children > $max_children ) {
+			return new \WP_Error( 'rh_occupancy', __( 'Guest count exceeds occupancy limits.', 'rentohost' ), array( 'status' => 400 ) );
+		}
+
+		$min   = max( 1, (int) get_post_meta( $accommodation_id, '_rh_min_nights', true ), (int) Settings::get( 'min_nights', 1 ) );
+		$valid = Dates::validate_stay( $check_in, $check_out, $min );
+		if ( is_wp_error( $valid ) ) {
+			$valid->add_data( array( 'status' => 400 ) );
+			return $valid;
+		}
+
+		$name  = sanitize_text_field( $guest['name'] ?? '' );
+		$email = sanitize_email( $guest['email'] ?? '' );
+		if ( '' === $name || ! is_email( $email ) ) {
+			return new \WP_Error( 'rh_guest', __( 'A valid guest name and email are required.', 'rentohost' ), array( 'status' => 400 ) );
+		}
+
+		$quote = PricingEngine::quote( $accommodation_id, $check_in, $check_out, $adults, $children, $fee_ids );
+		if ( is_wp_error( $quote ) ) {
+			return $quote;
+		}
+
+		$nights = Dates::nights( $check_in, $check_out );
+		$policy = (string) Settings::get( 'payment_policy', 'full' );
+		$hold   = wp_generate_password( 32, false, false );
+		$mins   = max( 5, (int) Settings::get( 'hold_minutes', 15 ) );
+		$exp    = gmdate( 'Y-m-d H:i:s', time() + ( $mins * MINUTE_IN_SECONDS ) );
+		$exp_lt = get_date_from_gmt( $exp );
+
+		$assigned = self::assign_unit_atomically( $accommodation_id, $nights, $hold, $exp_lt );
+		if ( is_wp_error( $assigned ) ) {
+			return $assigned;
+		}
+
+		$reservation_id = Store::insert(
+			array(
+				'status'           => 'pending',
+				'accommodation_id' => $accommodation_id,
+				'unit_id'          => $assigned['unit_id'],
+				'check_in'         => $check_in,
+				'check_out'        => $check_out,
+				'nights'           => count( $nights ),
+				'adults'           => $adults,
+				'children'         => $children,
+				'guest_name'       => $name,
+				'guest_email'      => $email,
+				'guest_phone'      => sanitize_text_field( $guest['phone'] ?? '' ),
+				'guest_notes'      => sanitize_textarea_field( $guest['notes'] ?? '' ),
+				'subtotal'         => $quote['subtotal'],
+				'fees_total'       => $quote['fees_total'],
+				'tax_total'        => $quote['tax_total'],
+				'grand_total'      => $quote['grand_total'],
+				'amount_due'       => $quote['amount_due'],
+				'amount_paid'      => 0,
+				'payment_method'   => $method,
+				'payment_policy'   => $policy,
+				'hold_token'       => $hold,
+				'currency'         => $quote['currency'],
+			),
+			$quote['fees']
+		);
+
+		if ( ! $reservation_id ) {
+			Ledger::release_reservation( 0 );
+			self::release_hold_by_token( $hold );
+			return new \WP_Error( 'rh_save_failed', __( 'Could not save the reservation.', 'rentohost' ), array( 'status' => 500 ) );
+		}
+
+		self::attach_hold_to_reservation( $assigned['unit_id'], $nights, $reservation_id, $hold );
+
+		$reservation = Store::get( $reservation_id );
+
+		if ( 'arrival' === $policy || $quote['amount_due'] <= 0 ) {
+			self::confirm( $reservation_id, 'arrival', 'pay-on-arrival' );
+			$reservation = Store::get( $reservation_id );
+		}
+
+		/**
+		 * Fires after a checkout attempt is stored.
+		 *
+		 * @param array $reservation Reservation row.
+		 */
+		do_action( 'rh_reservation_created', $reservation );
+
+		return array(
+			'reservation' => $reservation,
+			'quote'       => $quote,
+			'hold_until'  => $exp_lt,
+		);
+	}
+
+	/**
+	 * Confirm payment and convert the hold into a booked ledger.
+	 *
+	 * @param int    $reservation_id Reservation ID.
+	 * @param string $gateway        Gateway id.
+	 * @param string $gateway_ref    External reference.
+	 * @param float  $amount_paid    Amount captured.
+	 * @return array|\WP_Error
+	 */
+	public static function confirm( int $reservation_id, string $gateway = '', string $gateway_ref = '', float $amount_paid = -1 ) {
+		global $wpdb;
+
+		$row = Store::get( $reservation_id );
+		if ( ! $row ) {
+			return new \WP_Error( 'rh_missing', __( 'Reservation not found.', 'rentohost' ) );
+		}
+		if ( 'cancelled' === $row['status'] ) {
+			return new \WP_Error( 'rh_cancelled', __( 'Reservation is cancelled.', 'rentohost' ) );
+		}
+		if ( 'confirmed' === $row['status'] ) {
+			return $row;
+		}
+
+		$table = Schema::table( 'reservations' );
+		$now   = current_time( 'mysql' );
+		$paid  = $amount_paid < 0 ? (float) $row['amount_due'] : $amount_paid;
+
+		$wpdb->query( 'START TRANSACTION' );
+
+		$locked = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT * FROM {$table} WHERE id = %d FOR UPDATE",
+				$reservation_id
+			),
+			ARRAY_A
+		); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		if ( ! $locked ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new \WP_Error( 'rh_missing', __( 'Reservation not found.', 'rentohost' ) );
+		}
+
+		Ledger::confirm_hold( $reservation_id, (string) $locked['hold_token'] );
+
+		$wpdb->update(
+			$table,
+			array(
+				'status'       => 'confirmed',
+				'amount_paid'  => $paid,
+				'gateway'      => sanitize_key( $gateway ),
+				'gateway_ref'  => sanitize_text_field( $gateway_ref ),
+				'updated_at'   => $now,
+			),
+			array( 'id' => $reservation_id ),
+			array( '%s', '%f', '%s', '%s', '%s' ),
+			array( '%d' )
+		);
+
+		$wpdb->query( 'COMMIT' );
+
+		$updated = Store::get( $reservation_id );
+		do_action( 'rh_reservation_confirmed', $updated, $row );
+		return $updated;
+	}
+
+	/**
+	 * Cancel a reservation and free inventory.
+	 *
+	 * @param int    $reservation_id Reservation ID.
+	 * @param string $reason         Optional reason.
+	 * @return array|\WP_Error
+	 */
+	public static function cancel( int $reservation_id, string $reason = '' ) {
+		$row = Store::get( $reservation_id );
+		if ( ! $row ) {
+			return new \WP_Error( 'rh_missing', __( 'Reservation not found.', 'rentohost' ) );
+		}
+		if ( 'cancelled' === $row['status'] ) {
+			return $row;
+		}
+
+		Store::update_status( $reservation_id, 'cancelled' );
+		Ledger::release_reservation( $reservation_id );
+
+		$updated = Store::get( $reservation_id );
+		do_action( 'rh_reservation_cancelled', $updated, $reason );
+		return $updated;
+	}
+
+	/**
+	 * Assign the first free unit under a transaction lock.
+	 *
+	 * @param int      $accommodation_id Type ID.
+	 * @param string[] $nights           Nights.
+	 * @param string   $hold_token       Token.
+	 * @param string   $expires_at       Local expiry.
+	 * @return array|\WP_Error
+	 */
+	private static function assign_unit_atomically( int $accommodation_id, array $nights, string $hold_token, string $expires_at ) {
+		global $wpdb;
+
+		$unit_ids = RoomUnit::ids_for_type( $accommodation_id, true );
+		if ( empty( $unit_ids ) ) {
+			return new \WP_Error( 'rh_no_units', __( 'No physical rooms are configured for this type.', 'rentohost' ), array( 'status' => 409 ) );
+		}
+
+		$ledger = Schema::table( 'ledger' );
+		$now    = current_time( 'mysql' );
+		$night_ph = implode( ',', array_fill( 0, count( $nights ), '%s' ) );
+
+		$wpdb->query( 'START TRANSACTION' );
+
+		$occupied = array();
+		$unit_in  = implode( ',', array_map( 'intval', $unit_ids ) );
+		$sql      = $wpdb->prepare(
+			"SELECT DISTINCT unit_id FROM {$ledger}
+			WHERE unit_id IN ({$unit_in})
+			AND stay_date IN ({$night_ph})
+			AND status IN ('booked','hold','blocked')
+			AND (status <> 'hold' OR expires_at IS NULL OR expires_at > %s)
+			FOR UPDATE",
+			array_merge( $nights, array( $now ) )
+		); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		$occupied = array_map( 'intval', (array) $wpdb->get_col( $sql ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		$free     = array_values( array_diff( $unit_ids, $occupied ) );
+
+		if ( empty( $free ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new \WP_Error( 'rh_sold_out', __( 'That stay is no longer available. Please search again.', 'rentohost' ), array( 'status' => 409 ) );
+		}
+
+		$unit_id = (int) $free[0];
+		$ok      = Ledger::insert_nights( $unit_id, $nights, 'hold', 'direct', null, $expires_at, $hold_token );
+
+		if ( ! $ok ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new \WP_Error( 'rh_lock_failed', __( 'Could not lock inventory. Please try again.', 'rentohost' ), array( 'status' => 409 ) );
+		}
+
+		$wpdb->query( 'COMMIT' );
+
+		return array(
+			'unit_id' => $unit_id,
+		);
+	}
+
+	/**
+	 * Stamp reservation ID onto hold rows.
+	 *
+	 * @param int      $unit_id         Unit.
+	 * @param string[] $nights          Nights.
+	 * @param int      $reservation_id  Reservation.
+	 * @param string   $token           Hold token stored as external_uid during insert.
+	 */
+	private static function attach_hold_to_reservation( int $unit_id, array $nights, int $reservation_id, string $token ): void {
+		global $wpdb;
+		$table = Schema::table( 'ledger' );
+		foreach ( $nights as $night ) {
+			$wpdb->update(
+				$table,
+				array(
+					'reservation_id' => $reservation_id,
+					'external_uid'   => $token,
+				),
+				array(
+					'unit_id'   => $unit_id,
+					'stay_date' => $night,
+					'status'    => 'hold',
+				),
+				array( '%d', '%s' ),
+				array( '%d', '%s', '%s' )
+			);
+		}
+	}
+
+	/**
+	 * Release a hold by token if reservation insert failed.
+	 *
+	 * @param string $token Token.
+	 */
+	private static function release_hold_by_token( string $token ): void {
+		global $wpdb;
+		$wpdb->delete( Schema::table( 'ledger' ), array( 'external_uid' => $token ), array( '%s' ) );
+	}
+}

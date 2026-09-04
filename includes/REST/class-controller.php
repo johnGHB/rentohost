@@ -1,0 +1,300 @@
+<?php
+/**
+ * REST API controller.
+ *
+ * @package RentoHost
+ */
+
+namespace RentoHost\REST;
+
+defined( 'ABSPATH' ) || exit;
+
+use RentoHost\Availability\Search;
+use RentoHost\Booking\Engine as BookingEngine;
+use RentoHost\Booking\Store;
+use RentoHost\Payments\PayPal;
+use RentoHost\Payments\Stripe;
+use RentoHost\Pricing\Engine as PricingEngine;
+use RentoHost\Settings;
+
+/**
+ * Class Controller
+ */
+class Controller {
+
+	public const NS = 'rentohost/v1';
+
+	/**
+	 * Register routes.
+	 */
+	public static function register(): void {
+		add_action( 'rest_api_init', array( __CLASS__, 'routes' ) );
+	}
+
+	/**
+	 * Route map.
+	 */
+	public static function routes(): void {
+		register_rest_route(
+			self::NS,
+			'/search',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( __CLASS__, 'search' ),
+				'permission_callback' => '__return_true',
+				'args'                => self::stay_args(),
+			)
+		);
+
+		register_rest_route(
+			self::NS,
+			'/quote',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( __CLASS__, 'quote' ),
+				'permission_callback' => '__return_true',
+			)
+		);
+
+		register_rest_route(
+			self::NS,
+			'/checkout',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( __CLASS__, 'checkout' ),
+				'permission_callback' => '__return_true',
+			)
+		);
+
+		register_rest_route(
+			self::NS,
+			'/checkout/pay',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( __CLASS__, 'pay' ),
+				'permission_callback' => '__return_true',
+			)
+		);
+
+		register_rest_route(
+			self::NS,
+			'/reservation/(?P<code>[A-Z0-9\-]+)',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( __CLASS__, 'reservation' ),
+				'permission_callback' => '__return_true',
+			)
+		);
+
+		register_rest_route(
+			self::NS,
+			'/webhooks/stripe',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( Stripe::class, 'webhook' ),
+				'permission_callback' => '__return_true',
+			)
+		);
+
+		register_rest_route(
+			self::NS,
+			'/webhooks/paypal',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( PayPal::class, 'ipn' ),
+				'permission_callback' => '__return_true',
+			)
+		);
+
+		register_rest_route(
+			self::NS,
+			'/ledger',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( __CLASS__, 'ledger' ),
+				'permission_callback' => array( __CLASS__, 'admin_permission' ),
+			)
+		);
+	}
+
+	/**
+	 * Stay query arguments.
+	 *
+	 * @return array
+	 */
+	private static function stay_args(): array {
+		return array(
+			'check_in'  => array(
+				'required'          => true,
+				'sanitize_callback' => 'sanitize_text_field',
+			),
+			'check_out' => array(
+				'required'          => true,
+				'sanitize_callback' => 'sanitize_text_field',
+			),
+			'adults'    => array(
+				'default'           => 1,
+				'sanitize_callback' => 'absint',
+			),
+			'children'  => array(
+				'default'           => 0,
+				'sanitize_callback' => 'absint',
+			),
+		);
+	}
+
+	/**
+	 * Search availability.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public static function search( \WP_REST_Request $request ) {
+		$result = Search::query(
+			(string) $request->get_param( 'check_in' ),
+			(string) $request->get_param( 'check_out' ),
+			(int) $request->get_param( 'adults' ),
+			(int) $request->get_param( 'children' )
+		);
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		return rest_ensure_response(
+			array(
+				'results'  => $result,
+				'currency' => Settings::get( 'currency', 'USD' ),
+				'symbol'   => Settings::get( 'currency_symbol', '$' ),
+			)
+		);
+	}
+
+	/**
+	 * Quote a selected type with add-ons.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public static function quote( \WP_REST_Request $request ) {
+		$params = $request->get_json_params();
+		$id     = (int) ( $params['accommodation_id'] ?? 0 );
+		$quote  = PricingEngine::quote(
+			$id,
+			sanitize_text_field( $params['check_in'] ?? '' ),
+			sanitize_text_field( $params['check_out'] ?? '' ),
+			(int) ( $params['adults'] ?? 1 ),
+			(int) ( $params['children'] ?? 0 ),
+			array_map( 'intval', (array) ( $params['fee_ids'] ?? array() ) )
+		);
+		if ( is_wp_error( $quote ) ) {
+			return $quote;
+		}
+		return rest_ensure_response(
+			array(
+				'quote'         => $quote,
+				'optional_fees' => PricingEngine::optional_fees( $id ),
+				'content'       => apply_filters( 'the_content', get_post_field( 'post_content', $id ) ),
+			)
+		);
+	}
+
+	/**
+	 * Create a pending reservation.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public static function checkout( \WP_REST_Request $request ) {
+		$params = $request->get_json_params();
+		if ( ! wp_verify_nonce( sanitize_text_field( $params['nonce'] ?? '' ), 'rh_checkout' ) ) {
+			return new \WP_Error( 'rh_nonce', __( 'Session expired. Please refresh and try again.', 'rentohost' ), array( 'status' => 403 ) );
+		}
+		$result = BookingEngine::checkout( $params );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		return rest_ensure_response( $result );
+	}
+
+	/**
+	 * Start a payment session.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public static function pay( \WP_REST_Request $request ) {
+		$params = $request->get_json_params();
+		if ( ! wp_verify_nonce( sanitize_text_field( $params['nonce'] ?? '' ), 'rh_checkout' ) ) {
+			return new \WP_Error( 'rh_nonce', __( 'Session expired. Please refresh and try again.', 'rentohost' ), array( 'status' => 403 ) );
+		}
+
+		$code = sanitize_text_field( $params['code'] ?? '' );
+		$row  = Store::get_by_code( $code );
+		if ( ! $row || 'pending' !== $row['status'] ) {
+			return new \WP_Error( 'rh_pay', __( 'This reservation cannot be paid.', 'rentohost' ), array( 'status' => 400 ) );
+		}
+
+		$method = sanitize_key( $params['payment_method'] ?? '' );
+		if ( 'stripe' === $method ) {
+			return rest_ensure_response( Stripe::create_session( $row ) );
+		}
+		if ( 'paypal' === $method ) {
+			return rest_ensure_response( PayPal::create_order( $row ) );
+		}
+
+		return new \WP_Error( 'rh_gateway', __( 'Unsupported payment method.', 'rentohost' ), array( 'status' => 400 ) );
+	}
+
+	/**
+	 * Public confirmation lookup.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public static function reservation( \WP_REST_Request $request ) {
+		$code = sanitize_text_field( $request['code'] );
+		$row  = Store::get_by_code( $code );
+		if ( ! $row ) {
+			return new \WP_Error( 'rh_missing', __( 'Reservation not found.', 'rentohost' ), array( 'status' => 404 ) );
+		}
+		return rest_ensure_response(
+			array(
+				'code'               => $row['code'],
+				'status'             => $row['status'],
+				'accommodation'      => $row['accommodation_title'],
+				'check_in'           => $row['check_in'],
+				'check_out'          => $row['check_out'],
+				'nights'             => (int) $row['nights'],
+				'adults'             => (int) $row['adults'],
+				'children'           => (int) $row['children'],
+				'guest_name'         => $row['guest_name'],
+				'grand_total'        => (float) $row['grand_total'],
+				'amount_due'         => (float) $row['amount_due'],
+				'amount_paid'        => (float) $row['amount_paid'],
+				'currency'           => $row['currency'],
+			)
+		);
+	}
+
+	/**
+	 * Admin ledger dump for a unit/date window.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response
+	 */
+	public static function ledger( \WP_REST_Request $request ) {
+		$unit = (int) $request->get_param( 'unit_id' );
+		$from = sanitize_text_field( (string) $request->get_param( 'from' ) );
+		$to   = sanitize_text_field( (string) $request->get_param( 'to' ) );
+		$map  = \RentoHost\Availability\Ledger::range_map( $unit, $from, $to );
+		return rest_ensure_response( array( 'days' => $map ) );
+	}
+
+	/**
+	 * Admin-only permission.
+	 *
+	 * @return bool
+	 */
+	public static function admin_permission(): bool {
+		return current_user_can( 'manage_options' );
+	}
+}

@@ -1,0 +1,89 @@
+/* RentoHost admin — scoped to plugin screens */
+.rh-admin .rh-cards {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+	gap: 16px;
+	margin: 20px 0 28px;
+}
+.rh-admin .rh-card {
+	background: #fff;
+	border: 1px solid #d6cbb8;
+	border-radius: 8px;
+	padding: 20px;
+}
+.rh-admin .rh-card strong {
+	display: block;
+	font-size: 28px;
+	color: #1b365d;
+}
+.rh-admin .rh-metabox p {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	max-width: 480px;
+}
+.rh-admin .rh-metabox fieldset {
+	border: 1px solid #dcdcde;
+	padding: 12px;
+	margin-top: 12px;
+}
+.rh-admin .rh-check {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin: 4px 12px 4px 0;
+}
+.rh-admin .rh-form-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+	gap: 12px 20px;
+	max-width: 960px;
+	background: #fff;
+	padding: 16px;
+	border: 1px solid #dcdcde;
+	margin-bottom: 24px;
+}
+.rh-admin .rh-form-grid .rh-weekdays,
+.rh-admin .rh-form-grid .rh-span-2 {
+	grid-column: 1 / -1;
+}
+.rh-admin .rh-inline {
+	margin: 12px 0 20px;
+}
+.rh-occupancy-table-wrap {
+	overflow-x: auto;
+	background: #fff;
+	border: 1px solid #dcdcde;
+}
+.rh-occupancy th,
+.rh-occupancy td {
+	width: 22px;
+	min-width: 22px;
+	height: 22px;
+	padding: 0;
+	text-align: center;
+	font-size: 11px;
+}
+.rh-occupancy td:first-child,
+.rh-occupancy th:first-child {
+	width: 180px;
+	min-width: 180px;
+	text-align: left;
+	padding: 8px;
+	position: sticky;
+	left: 0;
+	background: #fff;
+}
+.rh-occupancy td.is-booked { background: #1b365d; }
+.rh-occupancy td.is-blocked { background: #8a734a; }
+.rh-occupancy td.is-hold { background: #c9a227; }
+.rh-swatch {
+	display: inline-block;
+	width: 12px;
+	height: 12px;
+	margin: 0 4px 0 12px;
+	vertical-align: middle;
+}
+.rh-swatch.is-booked { background: #1b365d; }
+.rh-swatch.is-blocked { background: #8a734a; }
+.rh-swatch.is-hold { background: #c9a227; }

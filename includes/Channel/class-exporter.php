@@ -1,17 +1,16 @@
 <?php
 /**
- * Outbound iCal feeds per physical unit.
+ * Outbound iCal feeds per condo unit.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost\Channel;
+namespace RentByHosting\Channel;
 
 defined( 'ABSPATH' ) || exit;
 
-use RentoHost\Availability\Ledger;
-use RentoHost\PostTypes\RoomUnit;
-use RentoHost\Settings;
+use RentByHosting\Availability\Ledger;
+use RentByHosting\PostTypes\CondoUnit;
 
 /**
  * Class Exporter
@@ -22,36 +21,11 @@ class Exporter {
 	 * Register rewrite + query vars.
 	 */
 	public static function register(): void {
-		add_action( 'init', array( __CLASS__, 'rewrites' ) );
-		add_filter( 'query_vars', array( __CLASS__, 'query_vars' ) );
 		add_action( 'template_redirect', array( __CLASS__, 'render' ) );
 	}
 
 	/**
-	 * Pretty permalink: /rentohost-ical/{unit}/{token}.ics
-	 */
-	public static function rewrites(): void {
-		add_rewrite_rule(
-			'^rentohost-ical/([0-9]+)/([A-Za-z0-9]+)\.ics$',
-			'index.php?rh_ical_unit=$matches[1]&rh_ical_token=$matches[2]',
-			'top'
-		);
-	}
-
-	/**
-	 * Query vars.
-	 *
-	 * @param string[] $vars Vars.
-	 * @return string[]
-	 */
-	public static function query_vars( array $vars ): array {
-		$vars[] = 'rh_ical_unit';
-		$vars[] = 'rh_ical_token';
-		return $vars;
-	}
-
-	/**
-	 * Public feed URL for a unit.
+	 * Public feed URL for a unit (REST — no custom rewrite / .htaccess flush).
 	 *
 	 * @param int $unit_id Unit ID.
 	 * @return string
@@ -62,32 +36,81 @@ class Exporter {
 			$token = wp_generate_password( 24, false, false );
 			update_post_meta( $unit_id, '_rh_ical_token', $token );
 		}
-		return home_url( 'rentohost-ical/' . $unit_id . '/' . $token . '.ics' );
+		return add_query_arg(
+			array(
+				'rh_ical_unit'  => $unit_id,
+				'rh_ical_token' => $token,
+			),
+			home_url( '/' )
+		);
 	}
 
 	/**
-	 * Output ICS.
+	 * REST callback for an outbound feed.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public static function rest_feed( \WP_REST_Request $request ) {
+		$unit_id = (int) $request['unit_id'];
+		$token   = (string) $request->get_param( 'token' );
+		$ics     = self::authorized_feed( $unit_id, $token );
+		if ( is_wp_error( $ics ) ) {
+			return $ics;
+		}
+
+		add_filter(
+			'rest_pre_serve_request',
+			static function () use ( $ics, $unit_id ) {
+				header( 'Content-Type: text/calendar; charset=utf-8' );
+				header( 'Content-Disposition: attachment; filename="unit-' . $unit_id . '.ics"' );
+				echo $ics; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				return true;
+			}
+		);
+
+		return new \WP_REST_Response( null, 200 );
+	}
+
+	/**
+	 * Legacy query-string fallback: ?rh_ical_unit=1&rh_ical_token=...
 	 */
 	public static function render(): void {
-		$unit_id = (int) get_query_var( 'rh_ical_unit' );
-		$token   = (string) get_query_var( 'rh_ical_token' );
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$unit_id = isset( $_GET['rh_ical_unit'] ) ? (int) $_GET['rh_ical_unit'] : 0;
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$token = isset( $_GET['rh_ical_token'] ) ? sanitize_text_field( wp_unslash( $_GET['rh_ical_token'] ) ) : '';
 		if ( ! $unit_id || ! $token ) {
 			return;
 		}
 
-		$stored = (string) get_post_meta( $unit_id, '_rh_ical_token', true );
-		$post   = get_post( $unit_id );
-		if ( ! $post || RoomUnit::SLUG !== $post->post_type || ! hash_equals( $stored, $token ) ) {
+		$ics = self::authorized_feed( $unit_id, $token );
+		if ( is_wp_error( $ics ) ) {
 			status_header( 404 );
 			exit;
 		}
 
-		$ics = self::build( $unit_id );
 		nocache_headers();
 		header( 'Content-Type: text/calendar; charset=utf-8' );
 		header( 'Content-Disposition: attachment; filename="unit-' . $unit_id . '.ics"' );
 		echo $ics; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		exit;
+	}
+
+	/**
+	 * Validate token and build ICS.
+	 *
+	 * @param int    $unit_id Unit ID.
+	 * @param string $token   Export token.
+	 * @return string|\WP_Error
+	 */
+	public static function authorized_feed( int $unit_id, string $token ) {
+		$stored = (string) get_post_meta( $unit_id, '_rh_ical_token', true );
+		$post   = get_post( $unit_id );
+		if ( ! $post || CondoUnit::SLUG !== $post->post_type || ! $stored || ! hash_equals( $stored, $token ) ) {
+			return new \WP_Error( 'rh_ical', __( 'Calendar not found.', 'rentbyhosting' ), array( 'status' => 404 ) );
+		}
+		return self::build( $unit_id );
 	}
 
 	/**
@@ -104,7 +127,7 @@ class Exporter {
 		$lines  = array(
 			'BEGIN:VCALENDAR',
 			'VERSION:2.0',
-			'PRODID:-//RentoHost//PMS//EN',
+			'PRODID:-//RentByHosting//PMS//EN',
 			'CALSCALE:GREGORIAN',
 			'METHOD:PUBLISH',
 			'X-WR-CALNAME:' . self::escape( $title ),
@@ -120,7 +143,7 @@ class Exporter {
 			$lines[] = 'DTSTAMP:' . $stamp;
 			$lines[] = 'DTSTART;VALUE=DATE:' . $start;
 			$lines[] = 'DTEND;VALUE=DATE:' . $end;
-			$lines[] = 'SUMMARY:' . self::escape( sprintf( __( 'Booked: %s', 'rentohost' ), $title ) );
+			$lines[] = 'SUMMARY:' . self::escape( sprintf( __( 'Booked: %s', 'rentbyhosting' ), $title ) );
 			$lines[] = 'TRANSP:OPAQUE';
 			$lines[] = 'END:VEVENT';
 		}

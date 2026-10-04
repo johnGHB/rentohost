@@ -2,16 +2,16 @@
 /**
  * Dynamic pricing engine.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost\Pricing;
+namespace RentByHosting\Pricing;
 
 defined( 'ABSPATH' ) || exit;
 
-use RentoHost\Database\Schema;
-use RentoHost\Settings;
-use RentoHost\Support\Dates;
+use RentByHosting\Database\Schema;
+use RentByHosting\Settings;
+use RentByHosting\Support\Dates;
 
 /**
  * Class Engine
@@ -19,9 +19,9 @@ use RentoHost\Support\Dates;
 class Engine {
 
 	/**
-	 * Quote a stay for an accommodation type.
+	 * Quote a stay for a condo unit.
 	 *
-	 * @param int    $accommodation_id Type ID.
+	 * @param int    $accommodation_id Condo ID.
 	 * @param string $check_in         Check-in.
 	 * @param string $check_out        Check-out.
 	 * @param int    $adults           Adults.
@@ -39,7 +39,7 @@ class Engine {
 	) {
 		$nights = Dates::nights( $check_in, $check_out );
 		if ( empty( $nights ) ) {
-			return new \WP_Error( 'rh_invalid_dates', __( 'Invalid stay dates.', 'rentohost' ) );
+			return new \WP_Error( 'rh_invalid_dates', __( 'Invalid stay dates.', 'rentbyhosting' ) );
 		}
 
 		$base = (float) get_post_meta( $accommodation_id, '_rh_base_price', true );

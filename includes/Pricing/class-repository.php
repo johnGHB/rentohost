@@ -2,14 +2,14 @@
 /**
  * Pricing rules and fees repository.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost\Pricing;
+namespace RentByHosting\Pricing;
 
 defined( 'ABSPATH' ) || exit;
 
-use RentoHost\Database\Schema;
+use RentByHosting\Database\Schema;
 
 /**
  * Class Repository

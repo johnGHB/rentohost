@@ -2,10 +2,10 @@
 /**
  * Settings helper.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost;
+namespace RentByHosting;
 
 defined( 'ABSPATH' ) || exit;
 

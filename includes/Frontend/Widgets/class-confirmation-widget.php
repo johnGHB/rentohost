@@ -2,14 +2,18 @@
 /**
  * Elementor confirmation widget.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost\Frontend\Widgets;
+namespace RentByHosting\Frontend\Widgets;
 
 defined( 'ABSPATH' ) || exit;
 
-use RentoHost\Frontend\Blocks;
+use RentByHosting\Frontend\Blocks;
+
+if ( ! class_exists( '\Elementor\Widget_Base' ) ) {
+	return;
+}
 
 /**
  * Class ConfirmationWidget
@@ -20,14 +24,14 @@ class ConfirmationWidget extends \Elementor\Widget_Base {
 	 * Widget slug.
 	 */
 	public function get_name(): string {
-		return 'rentohost_confirmation';
+		return 'rentbyhosting_confirmation';
 	}
 
 	/**
 	 * Title.
 	 */
 	public function get_title(): string {
-		return __( 'RentoHost Confirmation', 'rentohost' );
+		return __( 'RentByHosting Confirmation', 'rentbyhosting' );
 	}
 
 	/**
@@ -43,7 +47,7 @@ class ConfirmationWidget extends \Elementor\Widget_Base {
 	 * @return string[]
 	 */
 	public function get_categories(): array {
-		return array( 'rentohost', 'general' );
+		return array( 'rentbyhosting', 'general' );
 	}
 
 	/**

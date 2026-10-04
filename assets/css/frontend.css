@@ -1,4 +1,4 @@
-/* RentoHost front-end — style-isolated under .rh-app */
+/* RentByHosting front-end — style-isolated under .rh-app */
 .rh-app {
 	--rh-navy: #1b365d;
 	--rh-gold: #c9a227;
@@ -209,6 +209,32 @@
 .rh-page { padding: 24px 16px 48px; }
 .rh-page-inner { max-width: 980px; margin: 0 auto; }
 .rh-hero img { width: 100%; border-radius: var(--rh-radius); margin-bottom: 16px; }
+.rh-condo-gallery {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+	gap: 10px;
+	margin: 0 0 20px;
+}
+.rh-condo-gallery-item {
+	margin: 0;
+	border-radius: var(--rh-radius);
+	overflow: hidden;
+	background: #d9cfc0;
+}
+.rh-condo-gallery-item img {
+	width: 100%;
+	height: 140px;
+	object-fit: cover;
+}
+.rh-condo-title { margin-top: 0; }
+.rh-condo-details {
+	margin: 0 0 20px;
+	padding-left: 1.2em;
+	color: var(--rh-muted);
+}
+.rh-condo-details li { margin: 0 0 6px; }
+.rh-condo-book { margin: 0 0 28px; }
+.rh-condo-booking { scroll-margin-top: 24px; }
 
 @media (max-width: 800px) {
 	.rh-search-form {

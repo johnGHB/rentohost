@@ -2,15 +2,15 @@
 /**
  * High-performance occupancy ledger.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost\Availability;
+namespace RentByHosting\Availability;
 
 defined( 'ABSPATH' ) || exit;
 
-use RentoHost\Database\Schema;
-use RentoHost\Support\Dates;
+use RentByHosting\Database\Schema;
+use RentByHosting\Support\Dates;
 
 /**
  * Class Ledger

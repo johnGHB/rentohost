@@ -2,29 +2,29 @@
 /**
  * Main plugin orchestrator.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost;
+namespace RentByHosting;
 
 defined( 'ABSPATH' ) || exit;
 
-use RentoHost\Admin\Admin;
-use RentoHost\Availability\Holds;
-use RentoHost\Booking\Reservations;
-use RentoHost\Channel\Exporter;
-use RentoHost\Channel\Importer;
-use RentoHost\Frontend\Assets;
-use RentoHost\Frontend\Blocks;
-use RentoHost\Frontend\Elementor;
-use RentoHost\Frontend\Shortcodes;
-use RentoHost\Frontend\Templates;
-use RentoHost\Notifications\Mailer;
-use RentoHost\Payments\PayPal;
-use RentoHost\Payments\Stripe;
-use RentoHost\PostTypes\AccommodationType;
-use RentoHost\PostTypes\RoomUnit;
-use RentoHost\REST\Controller;
+use RentByHosting\Admin\Admin;
+use RentByHosting\Availability\Holds;
+use RentByHosting\Booking\Reservations;
+use RentByHosting\Channel\Exporter;
+use RentByHosting\Channel\Importer;
+use RentByHosting\Frontend\Assets;
+use RentByHosting\Frontend\Blocks;
+use RentByHosting\Frontend\Elementor;
+use RentByHosting\Frontend\NavMenu;
+use RentByHosting\Frontend\Shortcodes;
+use RentByHosting\Frontend\Templates;
+use RentByHosting\Notifications\Mailer;
+use RentByHosting\Payments\PayPal;
+use RentByHosting\Payments\Stripe;
+use RentByHosting\PostTypes\CondoUnit;
+use RentByHosting\REST\Controller;
 
 /**
  * Class Plugin
@@ -52,9 +52,9 @@ final class Plugin {
 	 * Boot plugin services.
 	 */
 	public function boot(): void {
-		AccommodationType::register();
-		RoomUnit::register();
+		CondoUnit::register();
 		Reservations::register();
+		NavMenu::register();
 		Admin::register();
 		Controller::register();
 		Blocks::register();
@@ -70,34 +70,26 @@ final class Plugin {
 		Mailer::register();
 
 		add_filter( 'cron_schedules', array( $this, 'cron_schedules' ) );
-		add_action( 'init', array( $this, 'maybe_flush_rewrites' ) );
 	}
 
 	/**
 	 * Custom cron intervals.
 	 *
-	 * @param array $schedules Existing schedules.
+	 * @param mixed $schedules Existing schedules.
 	 * @return array
 	 */
-	public function cron_schedules( array $schedules ): array {
+	public function cron_schedules( $schedules ) {
+		if ( ! is_array( $schedules ) ) {
+			$schedules = array();
+		}
 		$schedules['rh_fifteen_minutes'] = array(
 			'interval' => 15 * MINUTE_IN_SECONDS,
-			'display'  => __( 'Every 15 Minutes (RentoHost)', 'rentohost' ),
+			'display'  => __( 'Every 15 Minutes (RentByHosting)', 'rentbyhosting' ),
 		);
 		$schedules['rh_five_minutes']    = array(
 			'interval' => 5 * MINUTE_IN_SECONDS,
-			'display'  => __( 'Every 5 Minutes (RentoHost)', 'rentohost' ),
+			'display'  => __( 'Every 5 Minutes (RentByHosting)', 'rentbyhosting' ),
 		);
 		return $schedules;
-	}
-
-	/**
-	 * Flush rewrite rules once after activation.
-	 */
-	public function maybe_flush_rewrites(): void {
-		if ( get_option( 'rh_flush_rewrite' ) ) {
-			flush_rewrite_rules();
-			delete_option( 'rh_flush_rewrite' );
-		}
 	}
 }

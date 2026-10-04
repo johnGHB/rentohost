@@ -2,14 +2,14 @@
 /**
  * Reservation persistence.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost\Booking;
+namespace RentByHosting\Booking;
 
 defined( 'ABSPATH' ) || exit;
 
-use RentoHost\Database\Schema;
+use RentByHosting\Database\Schema;
 
 /**
  * Class Store
@@ -244,7 +244,7 @@ class Store {
 		global $wpdb;
 		$table = Schema::table( 'reservations' );
 		do {
-			$code = 'RH-' . strtoupper( wp_generate_password( 8, false, false ) );
+			$code = 'RBH-' . strtoupper( wp_generate_password( 8, false, false ) );
 			$exists = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table} WHERE code = %s", $code ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		} while ( $exists );
 		return $code;

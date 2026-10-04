@@ -1,16 +1,15 @@
 <?php
 /**
- * Accommodation and room-unit meta boxes.
+ * Condo unit meta boxes.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost\Admin;
+namespace RentByHosting\Admin;
 
 defined( 'ABSPATH' ) || exit;
 
-use RentoHost\PostTypes\AccommodationType;
-use RentoHost\PostTypes\RoomUnit;
+use RentByHosting\PostTypes\CondoUnit;
 
 /**
  * Class MetaBoxes
@@ -21,142 +20,91 @@ class MetaBoxes {
 	 * Register boxes.
 	 */
 	public static function register(): void {
-		add_meta_box( 'rh_accommodation_details', __( 'Room Details', 'rentohost' ), array( __CLASS__, 'accommodation' ), AccommodationType::SLUG, 'normal', 'high' );
-		add_meta_box( 'rh_unit_details', __( 'Physical Room Mapping', 'rentohost' ), array( __CLASS__, 'unit' ), RoomUnit::SLUG, 'normal', 'high' );
+		add_meta_box( 'rh_condo_presentation', __( 'Condo Presentation', 'rentbyhosting' ), array( __CLASS__, 'presentation' ), CondoUnit::SLUG, 'normal', 'high' );
+		add_meta_box( 'rh_condo_booking', __( 'Booking Details', 'rentbyhosting' ), array( __CLASS__, 'booking' ), CondoUnit::SLUG, 'side', 'high' );
 	}
 
 	/**
-	 * Accommodation type fields.
+	 * Gallery, title line, and details.
 	 *
 	 * @param \WP_Post $post Post.
 	 */
-	public static function accommodation( \WP_Post $post ): void {
-		wp_nonce_field( 'rh_save_accommodation', 'rh_accommodation_nonce' );
-		$base      = get_post_meta( $post->ID, '_rh_base_price', true );
-		$max_a     = get_post_meta( $post->ID, '_rh_max_adults', true );
-		$max_c     = get_post_meta( $post->ID, '_rh_max_children', true );
-		$size      = get_post_meta( $post->ID, '_rh_size', true );
-		$view      = get_post_meta( $post->ID, '_rh_view', true );
-		$beds      = get_post_meta( $post->ID, '_rh_bed_types', true );
-		$min       = get_post_meta( $post->ID, '_rh_min_nights', true );
-		$gallery   = get_post_meta( $post->ID, '_rh_gallery', true );
-		$amenities = get_post_meta( $post->ID, '_rh_amenities', true );
-		if ( ! is_array( $amenities ) ) {
-			$amenities = array();
-		}
-		if ( is_array( $gallery ) ) {
-			$gallery = implode( ',', $gallery );
-		}
+	public static function presentation( \WP_Post $post ): void {
+		wp_nonce_field( 'rh_save_condo', 'rh_condo_nonce' );
+		$gallery    = CondoUnit::gallery_ids( $post->ID );
+		$title_line = (string) get_post_meta( $post->ID, '_rh_title_line', true );
+		$details    = CondoUnit::details( $post->ID );
 		?>
 		<div class="rh-metabox">
 			<p>
-				<label><?php esc_html_e( 'Default nightly rate', 'rentohost' ); ?></label>
+				<label><?php esc_html_e( 'Photo gallery (shown below the featured image)', 'rentbyhosting' ); ?></label>
+				<input type="hidden" class="rh-gallery-ids" name="rh_gallery" value="<?php echo esc_attr( implode( ',', $gallery ) ); ?>" />
+				<button type="button" class="button rh-select-gallery"><?php esc_html_e( 'Add or edit gallery', 'rentbyhosting' ); ?></button>
+			</p>
+			<div class="rh-gallery-preview">
+				<?php foreach ( $gallery as $id ) : ?>
+					<?php echo wp_get_attachment_image( $id, 'thumbnail' ); ?>
+				<?php endforeach; ?>
+			</div>
+			<p>
+				<label><?php esc_html_e( 'Title line (shown below the photo gallery)', 'rentbyhosting' ); ?></label>
+				<input type="text" class="widefat" name="rh_title_line" value="<?php echo esc_attr( $title_line ); ?>" placeholder="<?php esc_attr_e( 'Two-bedroom oceanfront residence', 'rentbyhosting' ); ?>" />
+			</p>
+			<p>
+				<label><?php esc_html_e( 'Condo details (one item per line)', 'rentbyhosting' ); ?></label>
+				<textarea name="rh_details" rows="8" class="widefat" placeholder="<?php esc_attr_e( "Sleeps 6\n2 bedrooms / 2 bathrooms\nFull kitchen\nOcean view balcony", 'rentbyhosting' ); ?>"><?php echo esc_textarea( implode( "\n", $details ) ); ?></textarea>
+			</p>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Pricing and occupancy used at checkout.
+	 *
+	 * @param \WP_Post $post Post.
+	 */
+	public static function booking( \WP_Post $post ): void {
+		$base   = get_post_meta( $post->ID, '_rh_base_price', true );
+		$max_a  = get_post_meta( $post->ID, '_rh_max_adults', true );
+		$max_c  = get_post_meta( $post->ID, '_rh_max_children', true );
+		$min    = get_post_meta( $post->ID, '_rh_min_nights', true );
+		$status = get_post_meta( $post->ID, '_rh_unit_status', true ) ?: 'active';
+		?>
+		<div class="rh-metabox">
+			<p>
+				<label><?php esc_html_e( 'Default nightly rate', 'rentbyhosting' ); ?></label>
 				<input type="number" step="0.01" min="0" name="rh_base_price" value="<?php echo esc_attr( $base ); ?>" />
 			</p>
 			<p>
-				<label><?php esc_html_e( 'Max adults', 'rentohost' ); ?></label>
+				<label><?php esc_html_e( 'Max adults', 'rentbyhosting' ); ?></label>
 				<input type="number" min="1" name="rh_max_adults" value="<?php echo esc_attr( $max_a ?: 2 ); ?>" />
 			</p>
 			<p>
-				<label><?php esc_html_e( 'Max children', 'rentohost' ); ?></label>
+				<label><?php esc_html_e( 'Max children', 'rentbyhosting' ); ?></label>
 				<input type="number" min="0" name="rh_max_children" value="<?php echo esc_attr( $max_c ?: 0 ); ?>" />
 			</p>
 			<p>
-				<label><?php esc_html_e( 'Minimum nights', 'rentohost' ); ?></label>
+				<label><?php esc_html_e( 'Minimum nights', 'rentbyhosting' ); ?></label>
 				<input type="number" min="1" name="rh_min_nights" value="<?php echo esc_attr( $min ?: 1 ); ?>" />
 			</p>
 			<p>
-				<label><?php esc_html_e( 'Size (e.g. 42 m²)', 'rentohost' ); ?></label>
-				<input type="text" name="rh_size" value="<?php echo esc_attr( $size ); ?>" />
-			</p>
-			<p>
-				<label><?php esc_html_e( 'View', 'rentohost' ); ?></label>
-				<input type="text" name="rh_view" value="<?php echo esc_attr( $view ); ?>" placeholder="<?php esc_attr_e( 'Ocean, Garden, City…', 'rentohost' ); ?>" />
-			</p>
-			<p>
-				<label><?php esc_html_e( 'Bed types', 'rentohost' ); ?></label>
-				<input type="text" name="rh_bed_types" value="<?php echo esc_attr( $beds ); ?>" placeholder="<?php esc_attr_e( '1 King + 1 Sofa bed', 'rentohost' ); ?>" />
-			</p>
-			<p>
-				<label><?php esc_html_e( 'Gallery attachment IDs', 'rentohost' ); ?></label>
-				<input type="text" class="rh-gallery-ids" name="rh_gallery" value="<?php echo esc_attr( $gallery ); ?>" />
-				<button type="button" class="button rh-select-gallery"><?php esc_html_e( 'Select images', 'rentohost' ); ?></button>
-			</p>
-			<fieldset>
-				<legend><?php esc_html_e( 'Standard amenities', 'rentohost' ); ?></legend>
-				<?php foreach ( AccommodationType::amenity_catalog() as $key => $label ) : ?>
-					<label class="rh-check">
-						<input type="checkbox" name="rh_amenities[]" value="<?php echo esc_attr( $key ); ?>" <?php checked( in_array( $key, $amenities, true ) ); ?> />
-						<?php echo esc_html( $label ); ?>
-					</label>
-				<?php endforeach; ?>
-			</fieldset>
-		</div>
-		<?php
-	}
-
-	/**
-	 * Physical unit fields.
-	 *
-	 * @param \WP_Post $post Post.
-	 */
-	public static function unit( \WP_Post $post ): void {
-		wp_nonce_field( 'rh_save_unit', 'rh_unit_nonce' );
-		$type   = (int) get_post_meta( $post->ID, '_rh_accommodation_id', true );
-		$code   = get_post_meta( $post->ID, '_rh_unit_code', true );
-		$floor  = get_post_meta( $post->ID, '_rh_floor', true );
-		$status = get_post_meta( $post->ID, '_rh_unit_status', true ) ?: 'active';
-		$types  = AccommodationType::query_published();
-		$drafts = get_posts(
-			array(
-				'post_type'      => AccommodationType::SLUG,
-				'post_status'    => array( 'publish', 'draft' ),
-				'posts_per_page' => -1,
-			)
-		);
-		if ( $drafts ) {
-			$types = $drafts;
-		}
-		?>
-		<div class="rh-metabox">
-			<p>
-				<label><?php esc_html_e( 'Accommodation type', 'rentohost' ); ?></label>
-				<select name="rh_accommodation_id" required>
-					<option value=""><?php esc_html_e( 'Select type…', 'rentohost' ); ?></option>
-					<?php foreach ( $types as $item ) : ?>
-						<option value="<?php echo (int) $item->ID; ?>" <?php selected( $type, $item->ID ); ?>><?php echo esc_html( $item->post_title ); ?></option>
-					<?php endforeach; ?>
-				</select>
-			</p>
-			<p>
-				<label><?php esc_html_e( 'Room code (e.g. Suite 101)', 'rentohost' ); ?></label>
-				<input type="text" name="rh_unit_code" value="<?php echo esc_attr( $code ); ?>" />
-			</p>
-			<p>
-				<label><?php esc_html_e( 'Floor', 'rentohost' ); ?></label>
-				<input type="text" name="rh_floor" value="<?php echo esc_attr( $floor ); ?>" />
-			</p>
-			<p>
-				<label><?php esc_html_e( 'Inventory status', 'rentohost' ); ?></label>
+				<label><?php esc_html_e( 'Inventory status', 'rentbyhosting' ); ?></label>
 				<select name="rh_unit_status">
-					<option value="active" <?php selected( $status, 'active' ); ?>><?php esc_html_e( 'Active', 'rentohost' ); ?></option>
-					<option value="maintenance" <?php selected( $status, 'maintenance' ); ?>><?php esc_html_e( 'Maintenance / Offline', 'rentohost' ); ?></option>
+					<option value="active" <?php selected( $status, 'active' ); ?>><?php esc_html_e( 'Active', 'rentbyhosting' ); ?></option>
+					<option value="maintenance" <?php selected( $status, 'maintenance' ); ?>><?php esc_html_e( 'Maintenance / Offline', 'rentbyhosting' ); ?></option>
 				</select>
-			</p>
-			<p class="description">
-				<?php esc_html_e( 'Physical rooms are never shown in public search. Guests book an accommodation type; the engine assigns a free unit at checkout.', 'rentohost' ); ?>
 			</p>
 		</div>
 		<?php
 	}
 
 	/**
-	 * Save accommodation meta.
+	 * Save condo meta.
 	 *
 	 * @param int $post_id Post ID.
 	 */
-	public static function save_accommodation( int $post_id ): void {
-		if ( ! isset( $_POST['rh_accommodation_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['rh_accommodation_nonce'] ) ), 'rh_save_accommodation' ) ) {
+	public static function save_condo( int $post_id ): void {
+		if ( ! isset( $_POST['rh_condo_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['rh_condo_nonce'] ) ), 'rh_save_condo' ) ) {
 			return;
 		}
 		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
@@ -170,37 +118,15 @@ class MetaBoxes {
 		update_post_meta( $post_id, '_rh_max_adults', max( 1, (int) ( $_POST['rh_max_adults'] ?? 2 ) ) );
 		update_post_meta( $post_id, '_rh_max_children', max( 0, (int) ( $_POST['rh_max_children'] ?? 0 ) ) );
 		update_post_meta( $post_id, '_rh_min_nights', max( 1, (int) ( $_POST['rh_min_nights'] ?? 1 ) ) );
-		update_post_meta( $post_id, '_rh_size', sanitize_text_field( wp_unslash( $_POST['rh_size'] ?? '' ) ) );
-		update_post_meta( $post_id, '_rh_view', sanitize_text_field( wp_unslash( $_POST['rh_view'] ?? '' ) ) );
-		update_post_meta( $post_id, '_rh_bed_types', sanitize_text_field( wp_unslash( $_POST['rh_bed_types'] ?? '' ) ) );
+		update_post_meta( $post_id, '_rh_unit_status', sanitize_key( wp_unslash( $_POST['rh_unit_status'] ?? 'active' ) ) );
+		update_post_meta( $post_id, '_rh_title_line', sanitize_text_field( wp_unslash( $_POST['rh_title_line'] ?? '' ) ) );
 
 		$gallery = sanitize_text_field( wp_unslash( $_POST['rh_gallery'] ?? '' ) );
 		$ids     = array_values( array_filter( array_map( 'absint', explode( ',', $gallery ) ) ) );
 		update_post_meta( $post_id, '_rh_gallery', $ids );
 
-		$amenities = isset( $_POST['rh_amenities'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['rh_amenities'] ) ) : array();
-		update_post_meta( $post_id, '_rh_amenities', $amenities );
-	}
-
-	/**
-	 * Save unit meta.
-	 *
-	 * @param int $post_id Post ID.
-	 */
-	public static function save_unit( int $post_id ): void {
-		if ( ! isset( $_POST['rh_unit_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['rh_unit_nonce'] ) ), 'rh_save_unit' ) ) {
-			return;
-		}
-		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
-			return;
-		}
-		if ( ! current_user_can( 'edit_post', $post_id ) ) {
-			return;
-		}
-
-		update_post_meta( $post_id, '_rh_accommodation_id', (int) ( $_POST['rh_accommodation_id'] ?? 0 ) );
-		update_post_meta( $post_id, '_rh_unit_code', sanitize_text_field( wp_unslash( $_POST['rh_unit_code'] ?? '' ) ) );
-		update_post_meta( $post_id, '_rh_floor', sanitize_text_field( wp_unslash( $_POST['rh_floor'] ?? '' ) ) );
-		update_post_meta( $post_id, '_rh_unit_status', sanitize_key( wp_unslash( $_POST['rh_unit_status'] ?? 'active' ) ) );
+		$raw     = sanitize_textarea_field( wp_unslash( $_POST['rh_details'] ?? '' ) );
+		$details = array_values( array_filter( array_map( 'trim', preg_split( '/\r\n|\r|\n/', $raw ) ) ) );
+		update_post_meta( $post_id, '_rh_details', $details );
 	}
 }

@@ -2,7 +2,7 @@
 /**
  * Shared HTML email chrome.
  *
- * @package RentoHost
+ * @package RentByHosting
  *
  * @var array $reservation Reservation.
  * @var string $body_html Inner HTML.

@@ -2,14 +2,14 @@
 /**
  * Transactional email pipeline.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost\Notifications;
+namespace RentByHosting\Notifications;
 
 defined( 'ABSPATH' ) || exit;
 
-use RentoHost\Settings;
+use RentByHosting\Settings;
 
 /**
  * Class Mailer
@@ -43,7 +43,7 @@ class Mailer {
 			$reservation['guest_email'],
 			sprintf(
 				/* translators: %s: booking code */
-				__( 'Booking pending: %s', 'rentohost' ),
+				__( 'Booking pending: %s', 'rentbyhosting' ),
 				$reservation['code']
 			),
 			self::render( 'guest-pending', $reservation )
@@ -53,7 +53,7 @@ class Mailer {
 			(string) Settings::get( 'admin_email', get_option( 'admin_email' ) ),
 			sprintf(
 				/* translators: %s: booking code */
-				__( 'New reservation attempt: %s', 'rentohost' ),
+				__( 'New reservation attempt: %s', 'rentbyhosting' ),
 				$reservation['code']
 			),
 			self::render( 'admin-new', $reservation )
@@ -71,7 +71,7 @@ class Mailer {
 			$reservation['guest_email'],
 			sprintf(
 				/* translators: %s: booking code */
-				__( 'Payment confirmed: %s', 'rentohost' ),
+				__( 'Payment confirmed: %s', 'rentbyhosting' ),
 				$reservation['code']
 			),
 			self::render( 'guest-confirmed', $reservation )
@@ -82,7 +82,7 @@ class Mailer {
 				(string) Settings::get( 'admin_email', get_option( 'admin_email' ) ),
 				sprintf(
 					/* translators: %s: booking code */
-					__( 'Reservation paid: %s', 'rentohost' ),
+					__( 'Reservation paid: %s', 'rentbyhosting' ),
 					$reservation['code']
 				),
 				self::render( 'admin-new', $reservation )
@@ -101,7 +101,7 @@ class Mailer {
 			$reservation['guest_email'],
 			sprintf(
 				/* translators: %s: booking code */
-				__( 'Reservation cancelled: %s', 'rentohost' ),
+				__( 'Reservation cancelled: %s', 'rentbyhosting' ),
 				$reservation['code']
 			),
 			self::render( 'guest-cancelled', $reservation, array( 'reason' => $reason ) )
@@ -143,9 +143,12 @@ class Mailer {
 	 * @param string $email Default.
 	 * @return string
 	 */
-	public static function from_email( string $email ): string {
+	public static function from_email( $email ) {
 		$from = (string) Settings::get( 'from_email', $email );
-		return is_email( $from ) ? $from : $email;
+		if ( is_email( $from ) ) {
+			return $from;
+		}
+		return is_email( $email ) ? $email : (string) get_option( 'admin_email' );
 	}
 
 	/**
@@ -154,9 +157,9 @@ class Mailer {
 	 * @param string $name Default.
 	 * @return string
 	 */
-	public static function from_name( string $name ): string {
+	public static function from_name( $name ) {
 		$from = (string) Settings::get( 'from_name', $name );
-		return $from ?: $name;
+		return $from ? $from : (string) $name;
 	}
 
 	/**
@@ -168,7 +171,7 @@ class Mailer {
 	 * @return string
 	 */
 	public static function render( string $template, array $reservation, array $extra = array() ): string {
-		$path = RENTOHOST_PATH . 'templates/emails/' . $template . '.php';
+		$path = RENTBYHOSTING_PATH . 'templates/emails/' . $template . '.php';
 		if ( ! is_readable( $path ) ) {
 			return '';
 		}

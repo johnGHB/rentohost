@@ -2,10 +2,10 @@
 /**
  * Elementor integration bootstrap.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost\Frontend;
+namespace RentByHosting\Frontend;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -29,10 +29,13 @@ class Elementor {
 	 * @param \Elementor\Elements_Manager $elements Elements manager.
 	 */
 	public static function category( $elements ): void {
+		if ( ! is_object( $elements ) || ! method_exists( $elements, 'add_category' ) ) {
+			return;
+		}
 		$elements->add_category(
-			'rentohost',
+			'rentbyhosting',
 			array(
-				'title' => __( 'RentoHost', 'rentohost' ),
+				'title' => __( 'RentByHosting', 'rentbyhosting' ),
 				'icon'  => 'fa fa-hotel',
 			)
 		);
@@ -45,7 +48,7 @@ class Elementor {
 	 */
 	public static function widgets( $widgets ): void {
 		static $registered = false;
-		if ( $registered ) {
+		if ( $registered || ! class_exists( '\Elementor\Widget_Base' ) ) {
 			return;
 		}
 		$registered = true;

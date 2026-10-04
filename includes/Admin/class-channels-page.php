@@ -2,16 +2,16 @@
 /**
  * Two-way iCal channel manager.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost\Admin;
+namespace RentByHosting\Admin;
 
 defined( 'ABSPATH' ) || exit;
 
-use RentoHost\Channel\Exporter;
-use RentoHost\Channel\Importer;
-use RentoHost\PostTypes\RoomUnit;
+use RentByHosting\Channel\Exporter;
+use RentByHosting\Channel\Importer;
+use RentByHosting\PostTypes\CondoUnit;
 
 /**
  * Class ChannelsPage
@@ -45,7 +45,7 @@ class ChannelsPage {
 			Importer::sync_all();
 		}
 
-		wp_safe_redirect( admin_url( 'admin.php?page=rentohost-channels' ) );
+		wp_safe_redirect( admin_url( 'admin.php?page=rentbyhosting-channels' ) );
 		exit;
 	}
 
@@ -56,45 +56,43 @@ class ChannelsPage {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
-		$units   = RoomUnit::all();
+		$units   = CondoUnit::all();
 		$sources = Importer::all();
 		?>
 		<div class="wrap rh-admin">
-			<h1><?php esc_html_e( 'Channel Manager (iCal)', 'rentohost' ); ?></h1>
-			<p><?php esc_html_e( 'Export a unique calendar per physical room to Airbnb, Booking.com, or VRBO. Import their feeds to block those nights automatically.', 'rentohost' ); ?></p>
+			<h1><?php esc_html_e( 'Channel Manager (iCal)', 'rentbyhosting' ); ?></h1>
+			<p><?php esc_html_e( 'Export a unique calendar per condo unit to Airbnb, Booking.com, or VRBO. Import their feeds to block those nights automatically.', 'rentbyhosting' ); ?></p>
 
 			<form method="post" style="margin-bottom:1em">
 				<?php wp_nonce_field( 'rh_channels' ); ?>
 				<input type="hidden" name="rh_channel_action" value="sync_all" />
-				<?php submit_button( __( 'Sync all inbound feeds now', 'rentohost' ), 'secondary', '', false ); ?>
+				<?php submit_button( __( 'Sync all inbound feeds now', 'rentbyhosting' ), 'secondary', '', false ); ?>
 			</form>
 
-			<h2><?php esc_html_e( 'Outbound export links', 'rentohost' ); ?></h2>
+			<h2><?php esc_html_e( 'Outbound export links', 'rentbyhosting' ); ?></h2>
 			<table class="widefat striped">
 				<thead>
 					<tr>
-						<th><?php esc_html_e( 'Physical room', 'rentohost' ); ?></th>
-						<th><?php esc_html_e( 'Accommodation type', 'rentohost' ); ?></th>
-						<th><?php esc_html_e( 'iCal URL', 'rentohost' ); ?></th>
+						<th><?php esc_html_e( 'Condo unit', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'iCal URL', 'rentbyhosting' ); ?></th>
 					</tr>
 				</thead>
 				<tbody>
 					<?php foreach ( $units as $unit ) : ?>
 						<tr>
 							<td><?php echo esc_html( get_the_title( $unit ) ); ?></td>
-							<td><?php echo esc_html( get_the_title( (int) get_post_meta( $unit->ID, '_rh_accommodation_id', true ) ) ); ?></td>
 							<td><code><?php echo esc_html( Exporter::url( (int) $unit->ID ) ); ?></code></td>
 						</tr>
 					<?php endforeach; ?>
 				</tbody>
 			</table>
 
-			<h2><?php esc_html_e( 'Inbound feeds', 'rentohost' ); ?></h2>
+			<h2><?php esc_html_e( 'Inbound feeds', 'rentbyhosting' ); ?></h2>
 			<form method="post" class="rh-form-grid">
 				<?php wp_nonce_field( 'rh_channels' ); ?>
 				<input type="hidden" name="rh_channel_action" value="add" />
 				<p>
-					<label><?php esc_html_e( 'Physical room', 'rentohost' ); ?></label>
+					<label><?php esc_html_e( 'Condo unit', 'rentbyhosting' ); ?></label>
 					<select name="unit_id" required>
 						<?php foreach ( $units as $unit ) : ?>
 							<option value="<?php echo (int) $unit->ID; ?>"><?php echo esc_html( get_the_title( $unit ) ); ?></option>
@@ -102,23 +100,23 @@ class ChannelsPage {
 					</select>
 				</p>
 				<p>
-					<label><?php esc_html_e( 'Label', 'rentohost' ); ?></label>
-					<input name="label" placeholder="<?php esc_attr_e( 'Airbnb', 'rentohost' ); ?>" />
+					<label><?php esc_html_e( 'Label', 'rentbyhosting' ); ?></label>
+					<input name="label" placeholder="<?php esc_attr_e( 'Airbnb', 'rentbyhosting' ); ?>" />
 				</p>
 				<p class="rh-span-2">
-					<label><?php esc_html_e( 'iCal URL', 'rentohost' ); ?></label>
+					<label><?php esc_html_e( 'iCal URL', 'rentbyhosting' ); ?></label>
 					<input type="url" name="url" class="regular-text" required />
 				</p>
-				<?php submit_button( __( 'Add inbound feed', 'rentohost' ) ); ?>
+				<?php submit_button( __( 'Add inbound feed', 'rentbyhosting' ) ); ?>
 			</form>
 
 			<table class="widefat striped">
 				<thead>
 					<tr>
-						<th><?php esc_html_e( 'Room', 'rentohost' ); ?></th>
-						<th><?php esc_html_e( 'Label', 'rentohost' ); ?></th>
-						<th><?php esc_html_e( 'Last sync', 'rentohost' ); ?></th>
-						<th><?php esc_html_e( 'Status', 'rentohost' ); ?></th>
+						<th><?php esc_html_e( 'Condo unit', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Label', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Last sync', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Status', 'rentbyhosting' ); ?></th>
 						<th></th>
 					</tr>
 				</thead>
@@ -134,13 +132,13 @@ class ChannelsPage {
 									<?php wp_nonce_field( 'rh_channels' ); ?>
 									<input type="hidden" name="rh_channel_action" value="sync" />
 									<input type="hidden" name="source_id" value="<?php echo (int) $source['id']; ?>" />
-									<button class="button"><?php esc_html_e( 'Sync', 'rentohost' ); ?></button>
+									<button class="button"><?php esc_html_e( 'Sync', 'rentbyhosting' ); ?></button>
 								</form>
 								<form method="post" style="display:inline">
 									<?php wp_nonce_field( 'rh_channels' ); ?>
 									<input type="hidden" name="rh_channel_action" value="delete" />
 									<input type="hidden" name="source_id" value="<?php echo (int) $source['id']; ?>" />
-									<button class="button-link-delete"><?php esc_html_e( 'Delete', 'rentohost' ); ?></button>
+									<button class="button-link-delete"><?php esc_html_e( 'Delete', 'rentbyhosting' ); ?></button>
 								</form>
 							</td>
 						</tr>

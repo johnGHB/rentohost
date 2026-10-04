@@ -2,14 +2,14 @@
 /**
  * Hold expiry cron.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost\Availability;
+namespace RentByHosting\Availability;
 
 defined( 'ABSPATH' ) || exit;
 
-use RentoHost\Database\Schema;
+use RentByHosting\Database\Schema;
 
 /**
  * Class Holds

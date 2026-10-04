@@ -2,16 +2,16 @@
 /**
  * PayPal Standard (HTML redirect + IPN).
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost\Payments;
+namespace RentByHosting\Payments;
 
 defined( 'ABSPATH' ) || exit;
 
-use RentoHost\Booking\Engine as BookingEngine;
-use RentoHost\Booking\Store;
-use RentoHost\Settings;
+use RentByHosting\Booking\Engine as BookingEngine;
+use RentByHosting\Booking\Store;
+use RentByHosting\Settings;
 
 /**
  * Class PayPal
@@ -34,17 +34,18 @@ class PayPal {
 	public static function create_order( array $reservation ) {
 		$email = (string) Settings::get( 'paypal_email', '' );
 		if ( ! Settings::get( 'paypal_enabled' ) || ! is_email( $email ) ) {
-			return new \WP_Error( 'rh_paypal', __( 'PayPal is not configured.', 'rentohost' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'rh_paypal', __( 'PayPal is not configured.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
 
 		$host = Settings::get( 'paypal_sandbox' ) ? 'https://www.sandbox.paypal.com/cgi-bin/webscr' : 'https://www.paypal.com/cgi-bin/webscr';
-		$notify = rest_url( 'rentohost/v1/webhooks/paypal' );
+		$notify = rest_url( 'rentbyhosting/v1/webhooks/paypal' );
 		$return = add_query_arg(
 			array(
-				'rh_pay'  => 'paypal',
-				'rh_code' => $reservation['code'],
+				'rh_confirmation' => '1',
+				'rh_pay'          => 'paypal',
+				'rh_code'         => $reservation['code'],
 			),
-			home_url( '/booking-confirmation/' )
+			home_url( '/' )
 		);
 		$cancel = add_query_arg( 'rh_cancel', $reservation['code'], wp_get_referer() ?: home_url( '/' ) );
 
@@ -55,7 +56,7 @@ class PayPal {
 			'business'      => $email,
 			'item_name'     => sprintf(
 				/* translators: 1: accommodation, 2: code */
-				__( 'Reservation %2$s — %1$s', 'rentohost' ),
+				__( 'Reservation %2$s — %1$s', 'rentbyhosting' ),
 				$reservation['accommodation_title'],
 				$reservation['code']
 			),
@@ -94,7 +95,7 @@ class PayPal {
 
 		$verified = self::verify_ipn( $params );
 		if ( ! $verified ) {
-			return new \WP_Error( 'rh_ipn', __( 'PayPal IPN verification failed.', 'rentohost' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'rh_ipn', __( 'PayPal IPN verification failed.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
 
 		$status  = strtolower( sanitize_text_field( $params['payment_status'] ?? '' ) );
@@ -105,7 +106,7 @@ class PayPal {
 		$expected = (string) Settings::get( 'paypal_email', '' );
 
 		if ( $expected && strcasecmp( $receiver, $expected ) !== 0 ) {
-			return new \WP_Error( 'rh_ipn_email', __( 'PayPal receiver mismatch.', 'rentohost' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'rh_ipn_email', __( 'PayPal receiver mismatch.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
 
 		$row = $id ? Store::get( $id ) : ( $code ? Store::get_by_code( $code ) : null );

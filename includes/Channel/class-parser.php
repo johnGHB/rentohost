@@ -2,10 +2,10 @@
 /**
  * Minimal iCalendar parser for inbound OTA feeds.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost\Channel;
+namespace RentByHosting\Channel;
 
 defined( 'ABSPATH' ) || exit;
 

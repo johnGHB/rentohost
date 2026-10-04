@@ -2,14 +2,18 @@
 /**
  * Elementor search wizard widget.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost\Frontend\Widgets;
+namespace RentByHosting\Frontend\Widgets;
 
 defined( 'ABSPATH' ) || exit;
 
-use RentoHost\Frontend\Blocks;
+use RentByHosting\Frontend\Blocks;
+
+if ( ! class_exists( '\Elementor\Widget_Base' ) ) {
+	return;
+}
 
 /**
  * Class SearchWidget
@@ -20,14 +24,14 @@ class SearchWidget extends \Elementor\Widget_Base {
 	 * Widget slug.
 	 */
 	public function get_name(): string {
-		return 'rentohost_search';
+		return 'rentbyhosting_search';
 	}
 
 	/**
 	 * Title.
 	 */
 	public function get_title(): string {
-		return __( 'RentoHost Search Wizard', 'rentohost' );
+		return __( 'RentByHosting Search Wizard', 'rentbyhosting' );
 	}
 
 	/**
@@ -43,7 +47,7 @@ class SearchWidget extends \Elementor\Widget_Base {
 	 * @return string[]
 	 */
 	public function get_categories(): array {
-		return array( 'rentohost', 'general' );
+		return array( 'rentbyhosting', 'general' );
 	}
 
 	/**
@@ -52,7 +56,7 @@ class SearchWidget extends \Elementor\Widget_Base {
 	 * @return string[]
 	 */
 	public function get_keywords(): array {
-		return array( 'booking', 'hotel', 'search', 'rentohost' );
+		return array( 'booking', 'hotel', 'search', 'rentbyhosting' );
 	}
 
 	/**

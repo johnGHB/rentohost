@@ -2,16 +2,16 @@
 /**
  * Reservations admin list and detail.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost\Admin;
+namespace RentByHosting\Admin;
 
 defined( 'ABSPATH' ) || exit;
 
-use RentoHost\Booking\Engine;
-use RentoHost\Booking\Store;
-use RentoHost\Settings;
+use RentByHosting\Booking\Engine;
+use RentByHosting\Booking\Store;
+use RentByHosting\Settings;
 
 /**
  * Class ReservationsPage
@@ -22,7 +22,7 @@ class ReservationsPage {
 	 * Handle status actions.
 	 */
 	public static function handle(): void {
-		if ( empty( $_GET['page'] ) || 'rentohost-reservations' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( empty( $_GET['page'] ) || 'rentbyhosting-reservations' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			return;
 		}
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -40,7 +40,7 @@ class ReservationsPage {
 		if ( 'cancel' === $action ) {
 			Engine::cancel( $id, 'admin' );
 		}
-		wp_safe_redirect( admin_url( 'admin.php?page=rentohost-reservations&id=' . $id ) );
+		wp_safe_redirect( admin_url( 'admin.php?page=rentbyhosting-reservations&id=' . $id ) );
 		exit;
 	}
 
@@ -69,38 +69,38 @@ class ReservationsPage {
 		);
 		?>
 		<div class="wrap rh-admin">
-			<h1><?php esc_html_e( 'Reservations', 'rentohost' ); ?></h1>
+			<h1><?php esc_html_e( 'Reservations', 'rentbyhosting' ); ?></h1>
 			<form method="get">
-				<input type="hidden" name="page" value="rentohost-reservations" />
+				<input type="hidden" name="page" value="rentbyhosting-reservations" />
 				<select name="status">
-					<option value=""><?php esc_html_e( 'All statuses', 'rentohost' ); ?></option>
+					<option value=""><?php esc_html_e( 'All statuses', 'rentbyhosting' ); ?></option>
 					<?php foreach ( array( 'pending', 'confirmed', 'cancelled', 'expired' ) as $st ) : ?>
 						<option value="<?php echo esc_attr( $st ); ?>" <?php selected( $status, $st ); ?>><?php echo esc_html( ucfirst( $st ) ); ?></option>
 					<?php endforeach; ?>
 				</select>
-				<input type="search" name="s" value="<?php echo esc_attr( $search ); ?>" placeholder="<?php esc_attr_e( 'Code, guest, email', 'rentohost' ); ?>" />
-				<?php submit_button( __( 'Filter', 'rentohost' ), 'secondary', '', false ); ?>
+				<input type="search" name="s" value="<?php echo esc_attr( $search ); ?>" placeholder="<?php esc_attr_e( 'Code, guest, email', 'rentbyhosting' ); ?>" />
+				<?php submit_button( __( 'Filter', 'rentbyhosting' ), 'secondary', '', false ); ?>
 			</form>
 			<table class="widefat striped">
 				<thead>
 					<tr>
-						<th><?php esc_html_e( 'Code', 'rentohost' ); ?></th>
-						<th><?php esc_html_e( 'Guest', 'rentohost' ); ?></th>
-						<th><?php esc_html_e( 'Accommodation', 'rentohost' ); ?></th>
-						<th><?php esc_html_e( 'Dates', 'rentohost' ); ?></th>
-						<th><?php esc_html_e( 'Status', 'rentohost' ); ?></th>
-						<th><?php esc_html_e( 'Total', 'rentohost' ); ?></th>
+						<th><?php esc_html_e( 'Code', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Guest', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Condo unit', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Dates', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Status', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Total', 'rentbyhosting' ); ?></th>
 					</tr>
 				</thead>
 				<tbody>
 					<?php if ( empty( $data['items'] ) ) : ?>
-						<tr><td colspan="6"><?php esc_html_e( 'No reservations found.', 'rentohost' ); ?></td></tr>
+						<tr><td colspan="6"><?php esc_html_e( 'No reservations found.', 'rentbyhosting' ); ?></td></tr>
 					<?php endif; ?>
 					<?php foreach ( $data['items'] as $row ) : ?>
 						<tr>
-							<td><a href="<?php echo esc_url( admin_url( 'admin.php?page=rentohost-reservations&id=' . (int) $row['id'] ) ); ?>"><?php echo esc_html( $row['code'] ); ?></a></td>
+							<td><a href="<?php echo esc_url( admin_url( 'admin.php?page=rentbyhosting-reservations&id=' . (int) $row['id'] ) ); ?>"><?php echo esc_html( $row['code'] ); ?></a></td>
 							<td><?php echo esc_html( $row['guest_name'] ); ?><br /><span class="description"><?php echo esc_html( $row['guest_email'] ); ?></span></td>
-							<td><?php echo esc_html( $row['accommodation_title'] ); ?><br /><span class="description"><?php echo esc_html( $row['unit_title'] ); ?></span></td>
+							<td><?php echo esc_html( $row['accommodation_title'] ); ?></td>
 							<td><?php echo esc_html( $row['check_in'] . ' → ' . $row['check_out'] ); ?></td>
 							<td><?php echo esc_html( $row['status'] ); ?></td>
 							<td><?php echo esc_html( Settings::format_money( (float) $row['grand_total'] ) ); ?></td>
@@ -120,31 +120,31 @@ class ReservationsPage {
 	private static function detail( int $id ): void {
 		$row = Store::get( $id );
 		if ( ! $row ) {
-			echo '<div class="wrap"><p>' . esc_html__( 'Reservation not found.', 'rentohost' ) . '</p></div>';
+			echo '<div class="wrap"><p>' . esc_html__( 'Reservation not found.', 'rentbyhosting' ) . '</p></div>';
 			return;
 		}
-		$confirm = wp_nonce_url( admin_url( 'admin.php?page=rentohost-reservations&id=' . $id . '&rh_action=confirm' ), 'rh_reservation_action' );
-		$cancel  = wp_nonce_url( admin_url( 'admin.php?page=rentohost-reservations&id=' . $id . '&rh_action=cancel' ), 'rh_reservation_action' );
+		$confirm = wp_nonce_url( admin_url( 'admin.php?page=rentbyhosting-reservations&id=' . $id . '&rh_action=confirm' ), 'rh_reservation_action' );
+		$cancel  = wp_nonce_url( admin_url( 'admin.php?page=rentbyhosting-reservations&id=' . $id . '&rh_action=cancel' ), 'rh_reservation_action' );
 		?>
 		<div class="wrap rh-admin">
 			<h1><?php echo esc_html( $row['code'] ); ?></h1>
 			<p>
-				<a href="<?php echo esc_url( $confirm ); ?>" class="button button-primary"><?php esc_html_e( 'Mark confirmed', 'rentohost' ); ?></a>
-				<a href="<?php echo esc_url( $cancel ); ?>" class="button"><?php esc_html_e( 'Cancel reservation', 'rentohost' ); ?></a>
+				<a href="<?php echo esc_url( $confirm ); ?>" class="button button-primary"><?php esc_html_e( 'Mark confirmed', 'rentbyhosting' ); ?></a>
+				<a href="<?php echo esc_url( $cancel ); ?>" class="button"><?php esc_html_e( 'Cancel reservation', 'rentbyhosting' ); ?></a>
 			</p>
 			<table class="form-table">
-				<tr><th><?php esc_html_e( 'Status', 'rentohost' ); ?></th><td><?php echo esc_html( $row['status'] ); ?></td></tr>
-				<tr><th><?php esc_html_e( 'Guest', 'rentohost' ); ?></th><td><?php echo esc_html( $row['guest_name'] . ' · ' . $row['guest_email'] . ' · ' . $row['guest_phone'] ); ?></td></tr>
-				<tr><th><?php esc_html_e( 'Stay', 'rentohost' ); ?></th><td><?php echo esc_html( $row['check_in'] . ' → ' . $row['check_out'] . ' (' . $row['nights'] . ' nights)' ); ?></td></tr>
-				<tr><th><?php esc_html_e( 'Occupancy', 'rentohost' ); ?></th><td><?php echo esc_html( $row['adults'] . ' adults / ' . $row['children'] . ' children' ); ?></td></tr>
-				<tr><th><?php esc_html_e( 'Room', 'rentohost' ); ?></th><td><?php echo esc_html( $row['accommodation_title'] . ' / ' . $row['unit_title'] ); ?></td></tr>
-				<tr><th><?php esc_html_e( 'Notes', 'rentohost' ); ?></th><td><?php echo nl2br( esc_html( (string) $row['guest_notes'] ) ); ?></td></tr>
-				<tr><th><?php esc_html_e( 'Subtotal', 'rentohost' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['subtotal'] ) ); ?></td></tr>
-				<tr><th><?php esc_html_e( 'Fees', 'rentohost' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['fees_total'] ) ); ?></td></tr>
-				<tr><th><?php esc_html_e( 'Tax', 'rentohost' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['tax_total'] ) ); ?></td></tr>
-				<tr><th><?php esc_html_e( 'Grand total', 'rentohost' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['grand_total'] ) ); ?></td></tr>
-				<tr><th><?php esc_html_e( 'Collected / due', 'rentohost' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['amount_paid'] ) . ' / ' . Settings::format_money( (float) $row['amount_due'] ) ); ?></td></tr>
-				<tr><th><?php esc_html_e( 'Gateway', 'rentohost' ); ?></th><td><?php echo esc_html( $row['gateway'] . ' ' . $row['gateway_ref'] ); ?></td></tr>
+				<tr><th><?php esc_html_e( 'Status', 'rentbyhosting' ); ?></th><td><?php echo esc_html( $row['status'] ); ?></td></tr>
+				<tr><th><?php esc_html_e( 'Guest', 'rentbyhosting' ); ?></th><td><?php echo esc_html( $row['guest_name'] . ' · ' . $row['guest_email'] . ' · ' . $row['guest_phone'] ); ?></td></tr>
+				<tr><th><?php esc_html_e( 'Stay', 'rentbyhosting' ); ?></th><td><?php echo esc_html( $row['check_in'] . ' → ' . $row['check_out'] . ' (' . $row['nights'] . ' nights)' ); ?></td></tr>
+				<tr><th><?php esc_html_e( 'Occupancy', 'rentbyhosting' ); ?></th><td><?php echo esc_html( $row['adults'] . ' adults / ' . $row['children'] . ' children' ); ?></td></tr>
+				<tr><th><?php esc_html_e( 'Condo unit', 'rentbyhosting' ); ?></th><td><?php echo esc_html( $row['accommodation_title'] ); ?></td></tr>
+				<tr><th><?php esc_html_e( 'Notes', 'rentbyhosting' ); ?></th><td><?php echo nl2br( esc_html( (string) $row['guest_notes'] ) ); ?></td></tr>
+				<tr><th><?php esc_html_e( 'Subtotal', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['subtotal'] ) ); ?></td></tr>
+				<tr><th><?php esc_html_e( 'Fees', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['fees_total'] ) ); ?></td></tr>
+				<tr><th><?php esc_html_e( 'Tax', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['tax_total'] ) ); ?></td></tr>
+				<tr><th><?php esc_html_e( 'Grand total', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['grand_total'] ) ); ?></td></tr>
+				<tr><th><?php esc_html_e( 'Collected / due', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['amount_paid'] ) . ' / ' . Settings::format_money( (float) $row['amount_due'] ) ); ?></td></tr>
+				<tr><th><?php esc_html_e( 'Gateway', 'rentbyhosting' ); ?></th><td><?php echo esc_html( $row['gateway'] . ' ' . $row['gateway_ref'] ); ?></td></tr>
 			</table>
 		</div>
 		<?php

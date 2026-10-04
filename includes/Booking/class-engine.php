@@ -2,20 +2,19 @@
 /**
  * Atomic booking engine.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost\Booking;
+namespace RentByHosting\Booking;
 
 defined( 'ABSPATH' ) || exit;
 
-use RentoHost\Availability\Ledger;
-use RentoHost\Database\Schema;
-use RentoHost\PostTypes\AccommodationType;
-use RentoHost\PostTypes\RoomUnit;
-use RentoHost\Pricing\Engine as PricingEngine;
-use RentoHost\Settings;
-use RentoHost\Support\Dates;
+use RentByHosting\Availability\Ledger;
+use RentByHosting\Database\Schema;
+use RentByHosting\PostTypes\CondoUnit;
+use RentByHosting\Pricing\Engine as PricingEngine;
+use RentByHosting\Settings;
+use RentByHosting\Support\Dates;
 
 /**
  * Class Engine
@@ -23,7 +22,7 @@ use RentoHost\Support\Dates;
 class Engine {
 
 	/**
-	 * Create a pending reservation and lock a physical unit.
+	 * Create a pending reservation and lock the condo unit.
 	 *
 	 * @param array $payload Checkout payload.
 	 * @return array|\WP_Error
@@ -39,14 +38,14 @@ class Engine {
 		$method           = sanitize_key( $payload['payment_method'] ?? '' );
 
 		$type = get_post( $accommodation_id );
-		if ( ! $type || AccommodationType::SLUG !== $type->post_type || 'publish' !== $type->post_status ) {
-			return new \WP_Error( 'rh_invalid_type', __( 'Unknown accommodation type.', 'rentohost' ), array( 'status' => 400 ) );
+		if ( ! $type || CondoUnit::SLUG !== $type->post_type || 'publish' !== $type->post_status ) {
+			return new \WP_Error( 'rh_invalid_type', __( 'Unknown condo unit.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
 
 		$max_adults   = (int) get_post_meta( $accommodation_id, '_rh_max_adults', true ) ?: 2;
 		$max_children = (int) get_post_meta( $accommodation_id, '_rh_max_children', true );
 		if ( $adults > $max_adults || $children > $max_children ) {
-			return new \WP_Error( 'rh_occupancy', __( 'Guest count exceeds occupancy limits.', 'rentohost' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'rh_occupancy', __( 'Guest count exceeds occupancy limits.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
 
 		$min   = max( 1, (int) get_post_meta( $accommodation_id, '_rh_min_nights', true ), (int) Settings::get( 'min_nights', 1 ) );
@@ -59,7 +58,7 @@ class Engine {
 		$name  = sanitize_text_field( $guest['name'] ?? '' );
 		$email = sanitize_email( $guest['email'] ?? '' );
 		if ( '' === $name || ! is_email( $email ) ) {
-			return new \WP_Error( 'rh_guest', __( 'A valid guest name and email are required.', 'rentohost' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'rh_guest', __( 'A valid guest name and email are required.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
 
 		$quote = PricingEngine::quote( $accommodation_id, $check_in, $check_out, $adults, $children, $fee_ids );
@@ -110,7 +109,7 @@ class Engine {
 		if ( ! $reservation_id ) {
 			Ledger::release_reservation( 0 );
 			self::release_hold_by_token( $hold );
-			return new \WP_Error( 'rh_save_failed', __( 'Could not save the reservation.', 'rentohost' ), array( 'status' => 500 ) );
+			return new \WP_Error( 'rh_save_failed', __( 'Could not save the reservation.', 'rentbyhosting' ), array( 'status' => 500 ) );
 		}
 
 		self::attach_hold_to_reservation( $assigned['unit_id'], $nights, $reservation_id, $hold );
@@ -150,10 +149,10 @@ class Engine {
 
 		$row = Store::get( $reservation_id );
 		if ( ! $row ) {
-			return new \WP_Error( 'rh_missing', __( 'Reservation not found.', 'rentohost' ) );
+			return new \WP_Error( 'rh_missing', __( 'Reservation not found.', 'rentbyhosting' ) );
 		}
 		if ( 'cancelled' === $row['status'] ) {
-			return new \WP_Error( 'rh_cancelled', __( 'Reservation is cancelled.', 'rentohost' ) );
+			return new \WP_Error( 'rh_cancelled', __( 'Reservation is cancelled.', 'rentbyhosting' ) );
 		}
 		if ( 'confirmed' === $row['status'] ) {
 			return $row;
@@ -175,7 +174,7 @@ class Engine {
 
 		if ( ! $locked ) {
 			$wpdb->query( 'ROLLBACK' );
-			return new \WP_Error( 'rh_missing', __( 'Reservation not found.', 'rentohost' ) );
+			return new \WP_Error( 'rh_missing', __( 'Reservation not found.', 'rentbyhosting' ) );
 		}
 
 		Ledger::confirm_hold( $reservation_id, (string) $locked['hold_token'] );
@@ -211,7 +210,7 @@ class Engine {
 	public static function cancel( int $reservation_id, string $reason = '' ) {
 		$row = Store::get( $reservation_id );
 		if ( ! $row ) {
-			return new \WP_Error( 'rh_missing', __( 'Reservation not found.', 'rentohost' ) );
+			return new \WP_Error( 'rh_missing', __( 'Reservation not found.', 'rentbyhosting' ) );
 		}
 		if ( 'cancelled' === $row['status'] ) {
 			return $row;
@@ -226,9 +225,9 @@ class Engine {
 	}
 
 	/**
-	 * Assign the first free unit under a transaction lock.
+	 * Assign the condo unit under a transaction lock.
 	 *
-	 * @param int      $accommodation_id Type ID.
+	 * @param int      $accommodation_id Condo ID.
 	 * @param string[] $nights           Nights.
 	 * @param string   $hold_token       Token.
 	 * @param string   $expires_at       Local expiry.
@@ -237,9 +236,9 @@ class Engine {
 	private static function assign_unit_atomically( int $accommodation_id, array $nights, string $hold_token, string $expires_at ) {
 		global $wpdb;
 
-		$unit_ids = RoomUnit::ids_for_type( $accommodation_id, true );
+		$unit_ids = CondoUnit::inventory_ids( $accommodation_id, true );
 		if ( empty( $unit_ids ) ) {
-			return new \WP_Error( 'rh_no_units', __( 'No physical rooms are configured for this type.', 'rentohost' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'rh_no_units', __( 'This condo unit is not available for booking.', 'rentbyhosting' ), array( 'status' => 409 ) );
 		}
 
 		$ledger = Schema::table( 'ledger' );
@@ -265,7 +264,7 @@ class Engine {
 
 		if ( empty( $free ) ) {
 			$wpdb->query( 'ROLLBACK' );
-			return new \WP_Error( 'rh_sold_out', __( 'That stay is no longer available. Please search again.', 'rentohost' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'rh_sold_out', __( 'That stay is no longer available. Please search again.', 'rentbyhosting' ), array( 'status' => 409 ) );
 		}
 
 		$unit_id = (int) $free[0];
@@ -273,7 +272,7 @@ class Engine {
 
 		if ( ! $ok ) {
 			$wpdb->query( 'ROLLBACK' );
-			return new \WP_Error( 'rh_lock_failed', __( 'Could not lock inventory. Please try again.', 'rentohost' ), array( 'status' => 409 ) );
+			return new \WP_Error( 'rh_lock_failed', __( 'Could not lock inventory. Please try again.', 'rentbyhosting' ), array( 'status' => 409 ) );
 		}
 
 		$wpdb->query( 'COMMIT' );

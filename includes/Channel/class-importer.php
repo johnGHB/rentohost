@@ -2,16 +2,16 @@
 /**
  * Inbound iCal importer (Airbnb, Booking.com, VRBO).
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost\Channel;
+namespace RentByHosting\Channel;
 
 defined( 'ABSPATH' ) || exit;
 
-use RentoHost\Availability\Ledger;
-use RentoHost\Database\Schema;
-use RentoHost\Support\Dates;
+use RentByHosting\Availability\Ledger;
+use RentByHosting\Database\Schema;
+use RentByHosting\Support\Dates;
 
 /**
  * Class Importer
@@ -120,14 +120,14 @@ class Importer {
 		$table = Schema::table( 'ical_sources' );
 		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $id ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		if ( ! $row ) {
-			return new \WP_Error( 'rh_ical', __( 'iCal source not found.', 'rentohost' ) );
+			return new \WP_Error( 'rh_ical', __( 'iCal source not found.', 'rentbyhosting' ) );
 		}
 
 		$response = wp_remote_get(
 			$row['url'],
 			array(
 				'timeout'    => 20,
-				'user-agent' => 'RentoHost-PMS/' . RENTOHOST_VERSION,
+				'user-agent' => 'RentByHosting-PMS/' . RENTBYHOSTING_VERSION,
 			)
 		);
 
@@ -161,7 +161,7 @@ class Importer {
 				array( '%s', '%s', '%s' ),
 				array( '%d' )
 			);
-			return new \WP_Error( 'rh_ical_http', __( 'Could not download the iCal feed.', 'rentohost' ) );
+			return new \WP_Error( 'rh_ical_http', __( 'Could not download the iCal feed.', 'rentbyhosting' ) );
 		}
 
 		$events = Parser::events( $body );

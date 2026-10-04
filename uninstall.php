@@ -2,7 +2,7 @@
 /**
  * Fired when the plugin is uninstalled.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
 defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
@@ -25,14 +25,13 @@ foreach ( $tables as $table ) {
 $options = array(
 	'rh_settings',
 	'rh_db_version',
-	'rh_flush_rewrite',
 );
 
 foreach ( $options as $option ) {
 	delete_option( $option );
 }
 
-$post_types = array( 'rh_accommodation', 'rh_room_unit' );
+$post_types = array( 'rh_condo_unit', 'rh_accommodation', 'rh_room_unit' );
 foreach ( $post_types as $post_type ) {
 	$ids = get_posts(
 		array(

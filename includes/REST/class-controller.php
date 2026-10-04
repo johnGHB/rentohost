@@ -2,27 +2,28 @@
 /**
  * REST API controller.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost\REST;
+namespace RentByHosting\REST;
 
 defined( 'ABSPATH' ) || exit;
 
-use RentoHost\Availability\Search;
-use RentoHost\Booking\Engine as BookingEngine;
-use RentoHost\Booking\Store;
-use RentoHost\Payments\PayPal;
-use RentoHost\Payments\Stripe;
-use RentoHost\Pricing\Engine as PricingEngine;
-use RentoHost\Settings;
+use RentByHosting\Availability\Search;
+use RentByHosting\Booking\Engine as BookingEngine;
+use RentByHosting\Booking\Store;
+use RentByHosting\Channel\Exporter;
+use RentByHosting\Payments\PayPal;
+use RentByHosting\Payments\Stripe;
+use RentByHosting\Pricing\Engine as PricingEngine;
+use RentByHosting\Settings;
 
 /**
  * Class Controller
  */
 class Controller {
 
-	public const NS = 'rentohost/v1';
+	public const NS = 'rentbyhosting/v1';
 
 	/**
 	 * Register routes.
@@ -108,6 +109,16 @@ class Controller {
 
 		register_rest_route(
 			self::NS,
+			'/ical/(?P<unit_id>\d+)',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( Exporter::class, 'rest_feed' ),
+				'permission_callback' => '__return_true',
+			)
+		);
+
+		register_rest_route(
+			self::NS,
 			'/ledger',
 			array(
 				'methods'             => 'GET',
@@ -140,6 +151,10 @@ class Controller {
 				'default'           => 0,
 				'sanitize_callback' => 'absint',
 			),
+			'condo_id'  => array(
+				'default'           => 0,
+				'sanitize_callback' => 'absint',
+			),
 		);
 	}
 
@@ -154,7 +169,8 @@ class Controller {
 			(string) $request->get_param( 'check_in' ),
 			(string) $request->get_param( 'check_out' ),
 			(int) $request->get_param( 'adults' ),
-			(int) $request->get_param( 'children' )
+			(int) $request->get_param( 'children' ),
+			(int) $request->get_param( 'condo_id' )
 		);
 		if ( is_wp_error( $result ) ) {
 			return $result;
@@ -206,7 +222,7 @@ class Controller {
 	public static function checkout( \WP_REST_Request $request ) {
 		$params = $request->get_json_params();
 		if ( ! wp_verify_nonce( sanitize_text_field( $params['nonce'] ?? '' ), 'rh_checkout' ) ) {
-			return new \WP_Error( 'rh_nonce', __( 'Session expired. Please refresh and try again.', 'rentohost' ), array( 'status' => 403 ) );
+			return new \WP_Error( 'rh_nonce', __( 'Session expired. Please refresh and try again.', 'rentbyhosting' ), array( 'status' => 403 ) );
 		}
 		$result = BookingEngine::checkout( $params );
 		if ( is_wp_error( $result ) ) {
@@ -224,13 +240,13 @@ class Controller {
 	public static function pay( \WP_REST_Request $request ) {
 		$params = $request->get_json_params();
 		if ( ! wp_verify_nonce( sanitize_text_field( $params['nonce'] ?? '' ), 'rh_checkout' ) ) {
-			return new \WP_Error( 'rh_nonce', __( 'Session expired. Please refresh and try again.', 'rentohost' ), array( 'status' => 403 ) );
+			return new \WP_Error( 'rh_nonce', __( 'Session expired. Please refresh and try again.', 'rentbyhosting' ), array( 'status' => 403 ) );
 		}
 
 		$code = sanitize_text_field( $params['code'] ?? '' );
 		$row  = Store::get_by_code( $code );
 		if ( ! $row || 'pending' !== $row['status'] ) {
-			return new \WP_Error( 'rh_pay', __( 'This reservation cannot be paid.', 'rentohost' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'rh_pay', __( 'This reservation cannot be paid.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
 
 		$method = sanitize_key( $params['payment_method'] ?? '' );
@@ -241,7 +257,7 @@ class Controller {
 			return rest_ensure_response( PayPal::create_order( $row ) );
 		}
 
-		return new \WP_Error( 'rh_gateway', __( 'Unsupported payment method.', 'rentohost' ), array( 'status' => 400 ) );
+		return new \WP_Error( 'rh_gateway', __( 'Unsupported payment method.', 'rentbyhosting' ), array( 'status' => 400 ) );
 	}
 
 	/**
@@ -254,7 +270,7 @@ class Controller {
 		$code = sanitize_text_field( $request['code'] );
 		$row  = Store::get_by_code( $code );
 		if ( ! $row ) {
-			return new \WP_Error( 'rh_missing', __( 'Reservation not found.', 'rentohost' ), array( 'status' => 404 ) );
+			return new \WP_Error( 'rh_missing', __( 'Reservation not found.', 'rentbyhosting' ), array( 'status' => 404 ) );
 		}
 		return rest_ensure_response(
 			array(
@@ -285,7 +301,7 @@ class Controller {
 		$unit = (int) $request->get_param( 'unit_id' );
 		$from = sanitize_text_field( (string) $request->get_param( 'from' ) );
 		$to   = sanitize_text_field( (string) $request->get_param( 'to' ) );
-		$map  = \RentoHost\Availability\Ledger::range_map( $unit, $from, $to );
+		$map  = \RentByHosting\Availability\Ledger::range_map( $unit, $from, $to );
 		return rest_ensure_response( array( 'days' => $map ) );
 	}
 

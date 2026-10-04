@@ -2,14 +2,14 @@
 /**
  * Front-end template routing.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost\Frontend;
+namespace RentByHosting\Frontend;
 
 defined( 'ABSPATH' ) || exit;
 
-use RentoHost\PostTypes\AccommodationType;
+use RentByHosting\PostTypes\CondoUnit;
 
 /**
  * Class Templates
@@ -17,65 +17,37 @@ use RentoHost\PostTypes\AccommodationType;
 class Templates {
 
 	/**
-	 * Register rewrites and template filters.
+	 * Register template filters. No rewrite rules — those hard-flush .htaccess on Bitnami/Lightsail.
 	 */
 	public static function register(): void {
-		add_action( 'init', array( __CLASS__, 'rewrites' ) );
-		add_filter( 'query_vars', array( __CLASS__, 'query_vars' ) );
 		add_filter( 'template_include', array( __CLASS__, 'template_include' ) );
-		add_filter( 'the_content', array( __CLASS__, 'single_booking' ) );
 	}
 
 	/**
-	 * Confirmation permalink.
-	 */
-	public static function rewrites(): void {
-		add_rewrite_rule( '^booking-confirmation/?$', 'index.php?rh_confirmation=1', 'top' );
-	}
-
-	/**
-	 * Query vars.
+	 * Whether the confirmation view was requested via query string.
 	 *
-	 * @param string[] $vars Vars.
-	 * @return string[]
+	 * @return bool
 	 */
-	public static function query_vars( array $vars ): array {
-		$vars[] = 'rh_confirmation';
-		return $vars;
+	public static function is_confirmation_request(): bool {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		return isset( $_GET['rh_confirmation'] ) || (bool) get_query_var( 'rh_confirmation', false );
 	}
 
 	/**
-	 * Load plugin templates.
+	 * Load plugin templates for confirmation and condo singles.
 	 *
-	 * @param string $template Template.
-	 * @return string
+	 * @param mixed $template Template.
+	 * @return mixed
 	 */
-	public static function template_include( string $template ): string {
-		if ( get_query_var( 'rh_confirmation' ) ) {
-			$custom = RENTOHOST_PATH . 'templates/page-confirmation.php';
-			if ( is_readable( $custom ) ) {
-				return $custom;
-			}
+	public static function template_include( $template ) {
+		if ( self::is_confirmation_request() ) {
+			$custom = RENTBYHOSTING_PATH . 'templates/page-confirmation.php';
+			return is_readable( $custom ) ? $custom : $template;
 		}
-		if ( is_singular( AccommodationType::SLUG ) ) {
-			$custom = RENTOHOST_PATH . 'templates/single-accommodation.php';
-			if ( is_readable( $custom ) ) {
-				return $custom;
-			}
+		if ( is_singular( CondoUnit::SLUG ) ) {
+			$custom = RENTBYHOSTING_PATH . 'templates/single-condo-unit.php';
+			return is_readable( $custom ) ? $custom : $template;
 		}
 		return $template;
-	}
-
-	/**
-	 * Append a compact search widget on accommodation singles.
-	 *
-	 * @param string $content Content.
-	 * @return string
-	 */
-	public static function single_booking( string $content ): string {
-		if ( ! is_singular( AccommodationType::SLUG ) || ! in_the_loop() || ! is_main_query() ) {
-			return $content;
-		}
-		return $content . Blocks::render_search();
 	}
 }

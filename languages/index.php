@@ -2,7 +2,7 @@
 /**
  * Silence is golden.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
 defined( 'ABSPATH' ) || exit;

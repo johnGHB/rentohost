@@ -2,14 +2,15 @@
 /**
  * Activation, deactivation, and schema installation.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost;
+namespace RentByHosting;
 
 defined( 'ABSPATH' ) || exit;
 
-use RentoHost\Database\Schema;
+use RentByHosting\Database\Schema;
+use RentByHosting\PostTypes\CondoUnit;
 
 /**
  * Class Installer
@@ -20,13 +21,17 @@ class Installer {
 	 * Run on plugin activation.
 	 */
 	public static function activate(): void {
-		add_filter( 'cron_schedules', array( Plugin::instance(), 'cron_schedules' ) );
-		Schema::install();
-		self::schedule_events();
-		update_option( 'rh_flush_rewrite', 1 );
+		try {
+			add_filter( 'cron_schedules', array( Plugin::instance(), 'cron_schedules' ) );
+			Schema::install();
+			CondoUnit::register_post_type();
+			self::schedule_events();
 
-		if ( ! get_option( 'rh_settings' ) ) {
-			update_option( 'rh_settings', self::default_settings() );
+			if ( ! get_option( 'rh_settings' ) ) {
+				update_option( 'rh_settings', self::default_settings() );
+			}
+		} catch ( \Throwable $e ) {
+			error_log( 'RentByHosting activation error: ' . $e->getMessage() );
 		}
 	}
 

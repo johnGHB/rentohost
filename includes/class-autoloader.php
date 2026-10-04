@@ -2,10 +2,10 @@
 /**
  * PSR-4 style autoloader mapped to WordPress class-*.php filenames.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost;
+namespace RentByHosting;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -26,8 +26,8 @@ class Autoloader {
 	 *
 	 * @param string $class Fully-qualified class name.
 	 */
-	public static function load( string $class ): void {
-		if ( 0 !== strpos( $class, __NAMESPACE__ . '\\' ) ) {
+	public static function load( $class ): void {
+		if ( ! is_string( $class ) || 0 !== strpos( $class, __NAMESPACE__ . '\\' ) ) {
 			return;
 		}
 
@@ -35,11 +35,17 @@ class Autoloader {
 		$parts    = explode( '\\', $relative );
 		$file     = array_pop( $parts );
 		$dir      = $parts ? implode( '/', $parts ) . '/' : '';
-		$slug     = strtolower( preg_replace( '/([a-z])([A-Z])/', '$1-$2', $file ) );
-		$path     = RENTOHOST_PATH . 'includes/' . $dir . 'class-' . $slug . '.php';
+		$base     = RENTBYHOSTING_PATH . 'includes/' . $dir;
+		$hyphen   = strtolower( preg_replace( '/([a-z])([A-Z])/', '$1-$2', $file ) );
+		$plain    = strtolower( $file );
 
-		if ( is_readable( $path ) ) {
-			require_once $path;
+		// PayPal → class-pay-pal.php (hyphenated) or class-paypal.php (plain).
+		foreach ( array_unique( array( $hyphen, $plain ) ) as $slug ) {
+			$path = $base . 'class-' . $slug . '.php';
+			if ( is_readable( $path ) ) {
+				require_once $path;
+				return;
+			}
 		}
 	}
 }

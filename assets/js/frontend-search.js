@@ -62,33 +62,20 @@
 			var title = document.createElement('h3');
 			title.textContent = item.title;
 			var meta = document.createElement('ul');
-			meta.className = 'rh-meta';
-			['view', 'bed_types', 'size'].forEach(function (key) {
-				if (item[key]) {
-					var li = document.createElement('li');
-					li.textContent = item[key];
-					meta.appendChild(li);
-				}
-			});
-			var amen = document.createElement('div');
-			amen.className = 'rh-amenities';
-			Object.keys(item.amenities || {}).forEach(function (key) {
-				var chip = document.createElement('span');
-				chip.className = 'rh-chip';
-				chip.textContent = item.amenities[key];
-				amen.appendChild(chip);
+			meta.className = 'rh-meta rh-condo-details';
+			(item.details || []).forEach(function (line) {
+				var li = document.createElement('li');
+				li.textContent = line;
+				meta.appendChild(li);
 			});
 			body.appendChild(title);
 			body.appendChild(meta);
-			body.appendChild(amen);
 			var price = document.createElement('div');
 			price.className = 'rh-card-price';
 			var strong = document.createElement('strong');
 			strong.textContent = money(item.quote.grand_total);
 			var small = document.createElement('span');
 			small.textContent = item.quote.nights + ' ' + (item.quote.nights === 1 ? rhApp.i18n.night : rhApp.i18n.nights);
-			var units = document.createElement('span');
-			units.textContent = item.available_units + ' ' + rhApp.i18n.units;
 			var btn = document.createElement('button');
 			btn.type = 'button';
 			btn.className = 'rh-btn rh-btn-primary';
@@ -98,7 +85,6 @@
 			});
 			price.appendChild(strong);
 			price.appendChild(small);
-			price.appendChild(units);
 			price.appendChild(btn);
 			card.appendChild(media);
 			card.appendChild(body);
@@ -268,10 +254,14 @@
 				adults: form.adults.value,
 				children: form.children.value
 			};
+			var condoId = root.getAttribute('data-condo-id') || '';
 			var query = 'search?check_in=' + encodeURIComponent(stay.check_in) +
 				'&check_out=' + encodeURIComponent(stay.check_out) +
 				'&adults=' + encodeURIComponent(stay.adults) +
 				'&children=' + encodeURIComponent(stay.children);
+			if (condoId) {
+				query += '&condo_id=' + encodeURIComponent(condoId);
+			}
 			request(query).then(function (payload) {
 				renderResults(root, payload, stay);
 			}).catch(function (err) {

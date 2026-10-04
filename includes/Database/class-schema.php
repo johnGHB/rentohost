@@ -2,10 +2,10 @@
 /**
  * Custom table schema.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost\Database;
+namespace RentByHosting\Database;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -20,7 +20,14 @@ class Schema {
 	public static function install(): void {
 		global $wpdb;
 
-		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		$upgrade = ABSPATH . 'wp-admin/includes/upgrade.php';
+		if ( ! is_readable( $upgrade ) ) {
+			return;
+		}
+		require_once $upgrade;
+		if ( ! function_exists( 'dbDelta' ) ) {
+			return;
+		}
 
 		$charset = $wpdb->get_charset_collate();
 		$prefix  = $wpdb->prefix;
@@ -140,7 +147,7 @@ class Schema {
 		dbDelta( $items );
 		dbDelta( $ical );
 
-		update_option( 'rh_db_version', RENTOHOST_DB_VERSION );
+		update_option( 'rh_db_version', RENTBYHOSTING_DB_VERSION );
 	}
 
 	/**

@@ -1,4 +1,4 @@
-/* RentoHost admin — scoped to plugin screens */
+/* RentByHosting admin — scoped to plugin screens */
 .rh-admin .rh-cards {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -20,7 +20,20 @@
 	display: flex;
 	flex-direction: column;
 	gap: 6px;
-	max-width: 480px;
+	max-width: 640px;
+}
+.rh-admin .rh-gallery-preview {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 0 0 16px;
+}
+.rh-admin .rh-gallery-preview img {
+	width: 72px;
+	height: 72px;
+	object-fit: cover;
+	border-radius: 6px;
+	border: 1px solid #dcdcde;
 }
 .rh-admin .rh-metabox fieldset {
 	border: 1px solid #dcdcde;

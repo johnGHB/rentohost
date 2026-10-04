@@ -2,14 +2,14 @@
 /**
  * Front-end asset loader.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost\Frontend;
+namespace RentByHosting\Frontend;
 
 defined( 'ABSPATH' ) || exit;
 
-use RentoHost\Settings;
+use RentByHosting\Settings;
 
 /**
  * Class Assets
@@ -30,10 +30,17 @@ class Assets {
 		if ( is_admin() ) {
 			return;
 		}
-		$load = is_singular( 'rh_accommodation' ) || get_query_var( 'rh_confirmation' );
+		$load = is_singular( 'rh_condo_unit' ) || get_query_var( 'rh_confirmation' );
 		if ( ! $load && is_singular() ) {
 			$post = get_post();
-			if ( $post && ( has_shortcode( $post->post_content, 'rentohost_search' ) || has_block( 'rentohost/search-wizard', $post ) || has_block( 'rentohost/confirmation', $post ) ) ) {
+			if ( $post && (
+				has_shortcode( $post->post_content, 'rentbyhosting_search' )
+				|| has_shortcode( $post->post_content, 'rentohost_search' )
+				|| has_block( 'rentbyhosting/search-wizard', $post )
+				|| has_block( 'rentbyhosting/confirmation', $post )
+				|| has_block( 'rentohost/search-wizard', $post )
+				|| has_block( 'rentohost/confirmation', $post )
+			) ) {
 				$load = true;
 			}
 		}
@@ -46,13 +53,13 @@ class Assets {
 	 * Enqueue CSS/JS.
 	 */
 	public static function enqueue(): void {
-		wp_enqueue_style( 'rh-frontend', RENTOHOST_URL . 'assets/css/frontend.css', array(), RENTOHOST_VERSION );
-		wp_enqueue_script( 'rh-frontend', RENTOHOST_URL . 'assets/js/frontend-search.js', array(), RENTOHOST_VERSION, true );
+		wp_enqueue_style( 'rh-frontend', RENTBYHOSTING_URL . 'assets/css/frontend.css', array(), RENTBYHOSTING_VERSION );
+		wp_enqueue_script( 'rh-frontend', RENTBYHOSTING_URL . 'assets/js/frontend-search.js', array(), RENTBYHOSTING_VERSION, true );
 		wp_localize_script(
 			'rh-frontend',
 			'rhApp',
 			array(
-				'rest'     => esc_url_raw( rest_url( 'rentohost/v1/' ) ),
+				'rest'     => esc_url_raw( rest_url( 'rentbyhosting/v1/' ) ),
 				'nonce'    => wp_create_nonce( 'rh_checkout' ),
 				'symbol'   => Settings::get( 'currency_symbol', '$' ),
 				'position' => Settings::get( 'currency_position', 'before' ),
@@ -60,30 +67,30 @@ class Assets {
 				'paypal'   => (bool) Settings::get( 'paypal_enabled' ),
 				'policy'   => Settings::get( 'payment_policy', 'full' ),
 				'i18n'     => array(
-					'searching'   => __( 'Searching availability…', 'rentohost' ),
-					'none'        => __( 'No rooms available for those dates and occupancy.', 'rentohost' ),
-					'error'       => __( 'Something went wrong. Please try again.', 'rentohost' ),
-					'select'      => __( 'Select', 'rentohost' ),
-					'from'        => __( 'From', 'rentohost' ),
-					'night'       => __( 'night', 'rentohost' ),
-					'nights'      => __( 'nights', 'rentohost' ),
-					'units'       => __( 'available', 'rentohost' ),
-					'continue'    => __( 'Continue', 'rentohost' ),
-					'back'        => __( 'Back', 'rentohost' ),
-					'pay'         => __( 'Pay now', 'rentohost' ),
-					'confirm'     => __( 'Confirm reservation', 'rentohost' ),
-					'arrival'     => __( 'Pay on arrival', 'rentohost' ),
-					'adults'      => __( 'Adults', 'rentohost' ),
-					'children'    => __( 'Children', 'rentohost' ),
-					'subtotal'    => __( 'Room subtotal', 'rentohost' ),
-					'fees'        => __( 'Fees', 'rentohost' ),
-					'tax'         => __( 'Tax', 'rentohost' ),
-					'total'       => __( 'Total', 'rentohost' ),
-					'due'         => __( 'Due now', 'rentohost' ),
-					'name'        => __( 'Full name', 'rentohost' ),
-					'email'       => __( 'Email', 'rentohost' ),
-					'phone'       => __( 'Phone', 'rentohost' ),
-					'notes'       => __( 'Notes', 'rentohost' ),
+					'searching'   => __( 'Searching availability…', 'rentbyhosting' ),
+					'none'        => __( 'No condo units available for those dates and occupancy.', 'rentbyhosting' ),
+					'error'       => __( 'Something went wrong. Please try again.', 'rentbyhosting' ),
+					'select'      => __( 'Select', 'rentbyhosting' ),
+					'from'        => __( 'From', 'rentbyhosting' ),
+					'night'       => __( 'night', 'rentbyhosting' ),
+					'nights'      => __( 'nights', 'rentbyhosting' ),
+					'units'       => __( 'available', 'rentbyhosting' ),
+					'continue'    => __( 'Continue', 'rentbyhosting' ),
+					'back'        => __( 'Back', 'rentbyhosting' ),
+					'pay'         => __( 'Pay now', 'rentbyhosting' ),
+					'confirm'     => __( 'Confirm reservation', 'rentbyhosting' ),
+					'arrival'     => __( 'Pay on arrival', 'rentbyhosting' ),
+					'adults'      => __( 'Adults', 'rentbyhosting' ),
+					'children'    => __( 'Children', 'rentbyhosting' ),
+					'subtotal'    => __( 'Stay subtotal', 'rentbyhosting' ),
+					'fees'        => __( 'Fees', 'rentbyhosting' ),
+					'tax'         => __( 'Tax', 'rentbyhosting' ),
+					'total'       => __( 'Total', 'rentbyhosting' ),
+					'due'         => __( 'Due now', 'rentbyhosting' ),
+					'name'        => __( 'Full name', 'rentbyhosting' ),
+					'email'       => __( 'Email', 'rentbyhosting' ),
+					'phone'       => __( 'Phone', 'rentbyhosting' ),
+					'notes'       => __( 'Notes', 'rentbyhosting' ),
 				),
 			)
 		);

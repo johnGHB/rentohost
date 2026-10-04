@@ -2,10 +2,10 @@
 /**
  * Reservation lifecycle hooks.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost\Booking;
+namespace RentByHosting\Booking;
 
 defined( 'ABSPATH' ) || exit;
 

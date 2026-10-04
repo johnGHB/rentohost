@@ -2,10 +2,10 @@
 /**
  * Gutenberg blocks.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost\Frontend;
+namespace RentByHosting\Frontend;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -25,18 +25,22 @@ class Blocks {
 	 * Dynamic block types.
 	 */
 	public static function register_blocks(): void {
+		if ( ! function_exists( 'register_block_type' ) ) {
+			return;
+		}
+
 		wp_register_script(
 			'rh-blocks',
-			RENTOHOST_URL . 'assets/js/blocks.js',
+			RENTBYHOSTING_URL . 'assets/js/blocks.js',
 			array( 'wp-blocks', 'wp-element', 'wp-block-editor', 'wp-components', 'wp-i18n' ),
-			RENTOHOST_VERSION,
+			RENTBYHOSTING_VERSION,
 			true
 		);
 
 		register_block_type(
-			'rentohost/search-wizard',
+			'rentbyhosting/search-wizard',
 			array(
-				'api_version'     => 3,
+				'api_version'     => 2,
 				'editor_script'   => 'rh-blocks',
 				'render_callback' => array( __CLASS__, 'render_search' ),
 				'supports'        => array(
@@ -46,14 +50,29 @@ class Blocks {
 		);
 
 		register_block_type(
-			'rentohost/confirmation',
+			'rentbyhosting/confirmation',
 			array(
-				'api_version'     => 3,
+				'api_version'     => 2,
 				'editor_script'   => 'rh-blocks',
 				'render_callback' => array( __CLASS__, 'render_confirmation' ),
 				'supports'        => array(
 					'html' => false,
 				),
+			)
+		);
+
+		register_block_type(
+			'rentohost/search-wizard',
+			array(
+				'api_version'     => 2,
+				'render_callback' => array( __CLASS__, 'render_search' ),
+			)
+		);
+		register_block_type(
+			'rentohost/confirmation',
+			array(
+				'api_version'     => 2,
+				'render_callback' => array( __CLASS__, 'render_confirmation' ),
 			)
 		);
 	}
@@ -66,7 +85,7 @@ class Blocks {
 	public static function render_search(): string {
 		Assets::enqueue();
 		ob_start();
-		include RENTOHOST_PATH . 'templates/search-wizard.php';
+		include RENTBYHOSTING_PATH . 'templates/search-wizard.php';
 		return (string) ob_get_clean();
 	}
 
@@ -78,7 +97,7 @@ class Blocks {
 	public static function render_confirmation(): string {
 		Assets::enqueue();
 		ob_start();
-		include RENTOHOST_PATH . 'templates/confirmation.php';
+		include RENTBYHOSTING_PATH . 'templates/confirmation.php';
 		return (string) ob_get_clean();
 	}
 }

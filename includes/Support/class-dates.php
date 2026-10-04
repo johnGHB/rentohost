@@ -2,10 +2,10 @@
 /**
  * Date helpers in the site timezone.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost\Support;
+namespace RentByHosting\Support;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -78,18 +78,18 @@ class Dates {
 	public static function validate_stay( string $check_in, string $check_out, int $min_nights = 1 ) {
 		$nights = self::nights( $check_in, $check_out );
 		if ( empty( $nights ) ) {
-			return new \WP_Error( 'rh_invalid_dates', __( 'Check-out must be after check-in.', 'rentohost' ) );
+			return new \WP_Error( 'rh_invalid_dates', __( 'Check-out must be after check-in.', 'rentbyhosting' ) );
 		}
 		$today = ( new \DateTimeImmutable( 'now', wp_timezone() ) )->format( 'Y-m-d' );
 		if ( $check_in < $today ) {
-			return new \WP_Error( 'rh_past_dates', __( 'Check-in cannot be in the past.', 'rentohost' ) );
+			return new \WP_Error( 'rh_past_dates', __( 'Check-in cannot be in the past.', 'rentbyhosting' ) );
 		}
 		if ( count( $nights ) < $min_nights ) {
 			return new \WP_Error(
 				'rh_min_nights',
 				sprintf(
 					/* translators: %d: minimum nights */
-					__( 'This stay requires at least %d night(s).', 'rentohost' ),
+					__( 'This stay requires at least %d night(s).', 'rentbyhosting' ),
 					$min_nights
 				)
 			);

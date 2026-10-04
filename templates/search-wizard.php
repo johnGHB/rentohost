@@ -2,34 +2,35 @@
 /**
  * Search / checkout wizard shell.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
 defined( 'ABSPATH' ) || exit;
 
 $today = ( new DateTimeImmutable( 'now', wp_timezone() ) )->format( 'Y-m-d' );
 $tomorrow = ( new DateTimeImmutable( 'now', wp_timezone() ) )->modify( '+1 day' )->format( 'Y-m-d' );
+$condo_id = is_singular( \RentByHosting\PostTypes\CondoUnit::SLUG ) ? (int) get_the_ID() : 0;
 ?>
-<div class="rh-app" data-rh-wizard="search">
+<div class="rh-app" data-rh-wizard="search" data-condo-id="<?php echo (int) $condo_id; ?>">
 	<form class="rh-search-form" novalidate>
 		<div class="rh-field">
-			<label for="rh-check-in"><?php esc_html_e( 'Check-in', 'rentohost' ); ?></label>
+			<label for="rh-check-in"><?php esc_html_e( 'Check-in', 'rentbyhosting' ); ?></label>
 			<input id="rh-check-in" type="date" name="check_in" required min="<?php echo esc_attr( $today ); ?>" value="<?php echo esc_attr( $today ); ?>" />
 		</div>
 		<div class="rh-field">
-			<label for="rh-check-out"><?php esc_html_e( 'Check-out', 'rentohost' ); ?></label>
+			<label for="rh-check-out"><?php esc_html_e( 'Check-out', 'rentbyhosting' ); ?></label>
 			<input id="rh-check-out" type="date" name="check_out" required min="<?php echo esc_attr( $tomorrow ); ?>" value="<?php echo esc_attr( $tomorrow ); ?>" />
 		</div>
 		<div class="rh-field">
-			<label for="rh-adults"><?php esc_html_e( 'Adults', 'rentohost' ); ?></label>
+			<label for="rh-adults"><?php esc_html_e( 'Adults', 'rentbyhosting' ); ?></label>
 			<input id="rh-adults" type="number" name="adults" min="1" max="20" value="2" />
 		</div>
 		<div class="rh-field">
-			<label for="rh-children"><?php esc_html_e( 'Children', 'rentohost' ); ?></label>
+			<label for="rh-children"><?php esc_html_e( 'Children', 'rentbyhosting' ); ?></label>
 			<input id="rh-children" type="number" name="children" min="0" max="20" value="0" />
 		</div>
 		<div class="rh-field rh-field-submit">
-			<button type="submit" class="rh-btn rh-btn-primary"><?php esc_html_e( 'Search rooms', 'rentohost' ); ?></button>
+			<button type="submit" class="rh-btn rh-btn-primary"><?php echo $condo_id ? esc_html__( 'Check availability', 'rentbyhosting' ) : esc_html__( 'Search condo units', 'rentbyhosting' ); ?></button>
 		</div>
 	</form>
 	<div class="rh-alert" hidden></div>

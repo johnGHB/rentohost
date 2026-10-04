@@ -2,16 +2,16 @@
 /**
  * Stripe Checkout + webhooks (no SDK).
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost\Payments;
+namespace RentByHosting\Payments;
 
 defined( 'ABSPATH' ) || exit;
 
-use RentoHost\Booking\Engine as BookingEngine;
-use RentoHost\Booking\Store;
-use RentoHost\Settings;
+use RentByHosting\Booking\Engine as BookingEngine;
+use RentByHosting\Booking\Store;
+use RentByHosting\Settings;
 
 /**
  * Class Stripe
@@ -34,18 +34,19 @@ class Stripe {
 	public static function create_session( array $reservation ) {
 		$secret = (string) Settings::get( 'stripe_sk', '' );
 		if ( ! Settings::get( 'stripe_enabled' ) || '' === $secret ) {
-			return new \WP_Error( 'rh_stripe', __( 'Stripe is not configured.', 'rentohost' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'rh_stripe', __( 'Stripe is not configured.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
 
 		$amount   = max( 0.5, (float) $reservation['amount_due'] );
 		$currency = strtolower( (string) $reservation['currency'] );
 		$success  = add_query_arg(
 			array(
-				'rh_pay'   => 'stripe',
-				'rh_code'  => $reservation['code'],
-				'rh_token' => $reservation['hold_token'],
+				'rh_confirmation' => '1',
+				'rh_pay'          => 'stripe',
+				'rh_code'         => $reservation['code'],
+				'rh_token'        => $reservation['hold_token'],
 			),
-			home_url( '/booking-confirmation/' )
+			home_url( '/' )
 		);
 		$cancel = add_query_arg( 'rh_cancel', $reservation['code'], wp_get_referer() ?: home_url( '/' ) );
 
@@ -62,7 +63,7 @@ class Stripe {
 			'line_items[0][price_data][unit_amount]' => (int) round( $amount * 100 ),
 			'line_items[0][price_data][product_data][name]' => sprintf(
 				/* translators: 1: accommodation, 2: booking code */
-				__( 'Reservation %2$s — %1$s', 'rentohost' ),
+				__( 'Reservation %2$s — %1$s', 'rentbyhosting' ),
 				$reservation['accommodation_title'],
 				$reservation['code']
 			),
@@ -85,7 +86,7 @@ class Stripe {
 
 		$data = json_decode( wp_remote_retrieve_body( $response ), true );
 		if ( empty( $data['url'] ) ) {
-			$message = $data['error']['message'] ?? __( 'Stripe session could not be created.', 'rentohost' );
+			$message = $data['error']['message'] ?? __( 'Stripe session could not be created.', 'rentbyhosting' );
 			return new \WP_Error( 'rh_stripe', $message, array( 'status' => 502 ) );
 		}
 
@@ -109,7 +110,7 @@ class Stripe {
 		$secret    = (string) Settings::get( 'stripe_whsec', '' );
 
 		if ( $secret && $sig_header && ! self::verify_signature( $payload, $sig_header, $secret ) ) {
-			return new \WP_Error( 'rh_sig', __( 'Invalid Stripe signature.', 'rentohost' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'rh_sig', __( 'Invalid Stripe signature.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
 
 		$event = json_decode( $payload, true );

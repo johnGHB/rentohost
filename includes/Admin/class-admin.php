@@ -2,12 +2,14 @@
 /**
  * Admin menus and notices.
  *
- * @package RentoHost
+ * @package RentByHosting
  */
 
-namespace RentoHost\Admin;
+namespace RentByHosting\Admin;
 
 defined( 'ABSPATH' ) || exit;
+
+use RentByHosting\PostTypes\CondoUnit;
 
 /**
  * Class Admin
@@ -26,12 +28,9 @@ class Admin {
 		add_action( 'admin_init', array( FeesPage::class, 'handle' ) );
 		add_action( 'admin_init', array( ChannelsPage::class, 'handle' ) );
 		add_action( 'add_meta_boxes', array( MetaBoxes::class, 'register' ) );
-		add_action( 'save_post_rh_accommodation', array( MetaBoxes::class, 'save_accommodation' ) );
-		add_action( 'save_post_rh_room_unit', array( MetaBoxes::class, 'save_unit' ) );
-		add_filter( 'manage_rh_accommodation_posts_columns', array( __CLASS__, 'type_columns' ) );
-		add_action( 'manage_rh_accommodation_posts_custom_column', array( __CLASS__, 'type_column' ), 10, 2 );
-		add_filter( 'manage_rh_room_unit_posts_columns', array( __CLASS__, 'unit_columns' ) );
-		add_action( 'manage_rh_room_unit_posts_custom_column', array( __CLASS__, 'unit_column' ), 10, 2 );
+		add_action( 'save_post_' . CondoUnit::SLUG, array( MetaBoxes::class, 'save_condo' ) );
+		add_filter( 'manage_' . CondoUnit::SLUG . '_posts_columns', array( __CLASS__, 'condo_columns' ) );
+		add_action( 'manage_' . CondoUnit::SLUG . '_posts_custom_column', array( __CLASS__, 'condo_column' ), 10, 2 );
 	}
 
 	/**
@@ -39,22 +38,22 @@ class Admin {
 	 */
 	public static function menu(): void {
 		add_menu_page(
-			__( 'RentoHost', 'rentohost' ),
-			__( 'RentoHost', 'rentohost' ),
+			__( 'RentByHosting', 'rentbyhosting' ),
+			__( 'RentByHosting', 'rentbyhosting' ),
 			'manage_options',
-			'rentohost',
+			'rentbyhosting',
 			array( Dashboard::class, 'render' ),
 			'dashicons-building',
 			26
 		);
 
-		add_submenu_page( 'rentohost', __( 'Dashboard', 'rentohost' ), __( 'Dashboard', 'rentohost' ), 'manage_options', 'rentohost', array( Dashboard::class, 'render' ) );
-		add_submenu_page( 'rentohost', __( 'Reservations', 'rentohost' ), __( 'Reservations', 'rentohost' ), 'manage_options', 'rentohost-reservations', array( ReservationsPage::class, 'render' ) );
-		add_submenu_page( 'rentohost', __( 'Pricing', 'rentohost' ), __( 'Pricing', 'rentohost' ), 'manage_options', 'rentohost-pricing', array( PricingPage::class, 'render' ) );
-		add_submenu_page( 'rentohost', __( 'Fees & Add-ons', 'rentohost' ), __( 'Fees & Add-ons', 'rentohost' ), 'manage_options', 'rentohost-fees', array( FeesPage::class, 'render' ) );
-		add_submenu_page( 'rentohost', __( 'Occupancy Calendar', 'rentohost' ), __( 'Occupancy', 'rentohost' ), 'manage_options', 'rentohost-calendar', array( CalendarPage::class, 'render' ) );
-		add_submenu_page( 'rentohost', __( 'Channel Manager', 'rentohost' ), __( 'Channel Manager', 'rentohost' ), 'manage_options', 'rentohost-channels', array( ChannelsPage::class, 'render' ) );
-		add_submenu_page( 'rentohost', __( 'Settings', 'rentohost' ), __( 'Settings', 'rentohost' ), 'manage_options', 'rentohost-settings', array( SettingsPage::class, 'render' ) );
+		add_submenu_page( 'rentbyhosting', __( 'Dashboard', 'rentbyhosting' ), __( 'Dashboard', 'rentbyhosting' ), 'manage_options', 'rentbyhosting', array( Dashboard::class, 'render' ) );
+		add_submenu_page( 'rentbyhosting', __( 'Reservations', 'rentbyhosting' ), __( 'Reservations', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-reservations', array( ReservationsPage::class, 'render' ) );
+		add_submenu_page( 'rentbyhosting', __( 'Pricing', 'rentbyhosting' ), __( 'Pricing', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-pricing', array( PricingPage::class, 'render' ) );
+		add_submenu_page( 'rentbyhosting', __( 'Fees & Add-ons', 'rentbyhosting' ), __( 'Fees & Add-ons', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-fees', array( FeesPage::class, 'render' ) );
+		add_submenu_page( 'rentbyhosting', __( 'Occupancy Calendar', 'rentbyhosting' ), __( 'Occupancy', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-calendar', array( CalendarPage::class, 'render' ) );
+		add_submenu_page( 'rentbyhosting', __( 'Channel Manager', 'rentbyhosting' ), __( 'Channel Manager', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-channels', array( ChannelsPage::class, 'render' ) );
+		add_submenu_page( 'rentbyhosting', __( 'Settings', 'rentbyhosting' ), __( 'Settings', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-settings', array( SettingsPage::class, 'render' ) );
 	}
 
 	/**
@@ -62,20 +61,21 @@ class Admin {
 	 *
 	 * @param string $hook Hook suffix.
 	 */
-	public static function assets( string $hook ): void {
+	public static function assets( $hook ): void {
+		$hook = is_string( $hook ) ? $hook : '';
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
 		$screen_id = $screen->id ?? '';
-		$is_rh     = false !== strpos( $hook, 'rentohost' ) || in_array( $screen_id, array( 'rh_accommodation', 'rh_room_unit' ), true );
+		$is_rh     = false !== strpos( $hook, 'rentbyhosting' ) || CondoUnit::SLUG === $screen_id;
 		if ( ! $is_rh && ! in_array( $hook, array( 'post.php', 'post-new.php' ), true ) ) {
 			return;
 		}
 
-		wp_enqueue_style( 'rh-admin', RENTOHOST_URL . 'assets/css/admin.css', array(), RENTOHOST_VERSION );
+		wp_enqueue_style( 'rh-admin', RENTBYHOSTING_URL . 'assets/css/admin.css', array(), RENTBYHOSTING_VERSION );
 		wp_enqueue_media();
-		wp_enqueue_script( 'rh-admin', RENTOHOST_URL . 'assets/js/admin.js', array( 'jquery' ), RENTOHOST_VERSION, true );
+		wp_enqueue_script( 'rh-admin', RENTBYHOSTING_URL . 'assets/js/admin.js', array( 'jquery' ), RENTBYHOSTING_VERSION, true );
 
-		if ( false !== strpos( $hook, 'rentohost-pricing' ) || false !== strpos( $hook, 'rentohost-calendar' ) ) {
-			wp_enqueue_script( 'rh-admin-calendar', RENTOHOST_URL . 'assets/js/admin-calendar.js', array( 'rh-admin' ), RENTOHOST_VERSION, true );
+		if ( false !== strpos( $hook, 'rentbyhosting-pricing' ) || false !== strpos( $hook, 'rentbyhosting-calendar' ) ) {
+			wp_enqueue_script( 'rh-admin-calendar', RENTBYHOSTING_URL . 'assets/js/admin-calendar.js', array( 'rh-admin' ), RENTBYHOSTING_VERSION, true );
 		}
 
 		wp_localize_script(
@@ -83,34 +83,45 @@ class Admin {
 			'rhAdmin',
 			array(
 				'ajax'  => admin_url( 'admin-ajax.php' ),
-				'rest'  => esc_url_raw( rest_url( 'rentohost/v1/' ) ),
+				'rest'  => esc_url_raw( rest_url( 'rentbyhosting/v1/' ) ),
 				'nonce' => wp_create_nonce( 'wp_rest' ),
 			)
 		);
 	}
 
 	/**
-	 * Type list columns.
+	 * Condo list columns.
 	 *
 	 * @param array $columns Columns.
 	 * @return array
 	 */
-	public static function type_columns( array $columns ): array {
-		$columns['rh_price']     = __( 'Base Rate', 'rentohost' );
-		$columns['rh_occupancy'] = __( 'Occupancy', 'rentohost' );
-		$columns['rh_units']     = __( 'Rooms', 'rentohost' );
+	public static function condo_columns( $columns ) {
+		if ( ! is_array( $columns ) ) {
+			return $columns;
+		}
+		$columns['rh_thumb']      = __( 'Image', 'rentbyhosting' );
+		$columns['rh_title_line'] = __( 'Title line', 'rentbyhosting' );
+		$columns['rh_price']      = __( 'Base Rate', 'rentbyhosting' );
+		$columns['rh_occupancy']  = __( 'Occupancy', 'rentbyhosting' );
+		$columns['rh_status']     = __( 'Status', 'rentbyhosting' );
 		return $columns;
 	}
 
 	/**
-	 * Type column values.
+	 * Condo column values.
 	 *
 	 * @param string $column  Column.
 	 * @param int    $post_id ID.
 	 */
-	public static function type_column( string $column, int $post_id ): void {
+	public static function condo_column( string $column, int $post_id ): void {
+		if ( 'rh_thumb' === $column ) {
+			echo get_the_post_thumbnail( $post_id, array( 48, 48 ) ) ?: '—';
+		}
+		if ( 'rh_title_line' === $column ) {
+			echo esc_html( (string) get_post_meta( $post_id, '_rh_title_line', true ) ?: '—' );
+		}
 		if ( 'rh_price' === $column ) {
-			echo esc_html( \RentoHost\Settings::format_money( (float) get_post_meta( $post_id, '_rh_base_price', true ) ) );
+			echo esc_html( \RentByHosting\Settings::format_money( (float) get_post_meta( $post_id, '_rh_base_price', true ) ) );
 		}
 		if ( 'rh_occupancy' === $column ) {
 			printf(
@@ -118,34 +129,6 @@ class Admin {
 				(int) get_post_meta( $post_id, '_rh_max_adults', true ),
 				(int) get_post_meta( $post_id, '_rh_max_children', true )
 			);
-		}
-		if ( 'rh_units' === $column ) {
-			echo (int) count( \RentoHost\PostTypes\RoomUnit::ids_for_type( $post_id, false ) );
-		}
-	}
-
-	/**
-	 * Unit columns.
-	 *
-	 * @param array $columns Columns.
-	 * @return array
-	 */
-	public static function unit_columns( array $columns ): array {
-		$columns['rh_type']   = __( 'Accommodation Type', 'rentohost' );
-		$columns['rh_status'] = __( 'Status', 'rentohost' );
-		return $columns;
-	}
-
-	/**
-	 * Unit column values.
-	 *
-	 * @param string $column  Column.
-	 * @param int    $post_id ID.
-	 */
-	public static function unit_column( string $column, int $post_id ): void {
-		if ( 'rh_type' === $column ) {
-			$type = (int) get_post_meta( $post_id, '_rh_accommodation_id', true );
-			echo $type ? esc_html( get_the_title( $type ) ) : '—';
 		}
 		if ( 'rh_status' === $column ) {
 			$status = get_post_meta( $post_id, '_rh_unit_status', true ) ?: 'active';

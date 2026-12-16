@@ -36,6 +36,17 @@ class Installer {
 	}
 
 	/**
+	 * Upgrade schema when the stored DB version lags.
+	 */
+	public static function maybe_upgrade(): void {
+		$current = (string) get_option( 'rh_db_version', '' );
+		if ( $current === (string) RENTBYHOSTING_DB_VERSION ) {
+			return;
+		}
+		Schema::install();
+	}
+
+	/**
 	 * Run on plugin deactivation.
 	 */
 	public static function deactivate(): void {

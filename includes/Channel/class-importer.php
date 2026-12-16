@@ -170,12 +170,15 @@ class Importer {
 
 		Ledger::clear_source( $unit, $key );
 
+		$channel = sanitize_text_field( (string) ( $row['label'] ?? '' ) );
 		foreach ( $events as $event ) {
 			$nights = Dates::nights( $event['start'], $event['end'] );
 			if ( empty( $nights ) ) {
 				continue;
 			}
-			Ledger::insert_nights( $unit, $nights, 'blocked', $key, null, null, $event['uid'], true );
+			$summary = sanitize_text_field( (string) ( $event['summary'] ?? '' ) );
+			$label   = $summary !== '' ? $summary : ( $channel !== '' ? $channel : __( 'Channel booking', 'rentbyhosting' ) );
+			Ledger::insert_nights( $unit, $nights, 'blocked', $key, null, null, $event['uid'], true, $label );
 		}
 
 		$wpdb->update(

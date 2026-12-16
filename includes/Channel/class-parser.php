@@ -18,7 +18,7 @@ class Parser {
 	 * Extract VEVENT start/end dates.
 	 *
 	 * @param string $ics Raw ICS.
-	 * @return array<int, array{uid:string,start:string,end:string}>
+	 * @return array<int, array{uid:string,start:string,end:string,summary:string}>
 	 */
 	public static function events( string $ics ): array {
 		$ics    = str_replace( array( "\r\n", "\r" ), "\n", $ics );
@@ -30,9 +30,10 @@ class Parser {
 			if ( 0 === $index ) {
 				continue;
 			}
-			$uid   = self::prop( $chunk, 'UID' );
-			$start = self::date_prop( $chunk, 'DTSTART' );
-			$end   = self::date_prop( $chunk, 'DTEND' );
+			$uid     = self::prop( $chunk, 'UID' );
+			$start   = self::date_prop( $chunk, 'DTSTART' );
+			$end     = self::date_prop( $chunk, 'DTEND' );
+			$summary = self::unescape( self::prop( $chunk, 'SUMMARY' ) );
 			if ( ! $start ) {
 				continue;
 			}
@@ -40,13 +41,25 @@ class Parser {
 				$end = gmdate( 'Y-m-d', strtotime( $start . ' +1 day' ) );
 			}
 			$events[] = array(
-				'uid'   => $uid ?: ( 'import-' . md5( $start . $end . $index ) ),
-				'start' => $start,
-				'end'   => $end,
+				'uid'     => $uid ?: ( 'import-' . md5( $start . $end . $index ) ),
+				'start'   => $start,
+				'end'     => $end,
+				'summary' => $summary,
 			);
 		}
 
 		return $events;
+	}
+
+	/**
+	 * Unescape ICS text values.
+	 *
+	 * @param string $value Raw value.
+	 * @return string
+	 */
+	private static function unescape( string $value ): string {
+		$value = str_replace( array( '\\\\', '\\;', '\\,', '\\n', '\\N' ), array( '\\', ';', ',', "\n", "\n" ), $value );
+		return trim( $value );
 	}
 
 	/**

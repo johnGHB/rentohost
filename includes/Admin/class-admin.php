@@ -48,10 +48,10 @@ class Admin {
 		);
 
 		add_submenu_page( 'rentbyhosting', __( 'Dashboard', 'rentbyhosting' ), __( 'Dashboard', 'rentbyhosting' ), 'manage_options', 'rentbyhosting', array( Dashboard::class, 'render' ) );
+		add_submenu_page( 'rentbyhosting', __( 'Calendar', 'rentbyhosting' ), __( 'Calendar', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-calendar', array( CalendarPage::class, 'render' ) );
 		add_submenu_page( 'rentbyhosting', __( 'Reservations', 'rentbyhosting' ), __( 'Reservations', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-reservations', array( ReservationsPage::class, 'render' ) );
 		add_submenu_page( 'rentbyhosting', __( 'Pricing', 'rentbyhosting' ), __( 'Pricing', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-pricing', array( PricingPage::class, 'render' ) );
 		add_submenu_page( 'rentbyhosting', __( 'Fees & Add-ons', 'rentbyhosting' ), __( 'Fees & Add-ons', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-fees', array( FeesPage::class, 'render' ) );
-		add_submenu_page( 'rentbyhosting', __( 'Occupancy Calendar', 'rentbyhosting' ), __( 'Occupancy', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-calendar', array( CalendarPage::class, 'render' ) );
 		add_submenu_page( 'rentbyhosting', __( 'Channel Manager', 'rentbyhosting' ), __( 'Channel Manager', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-channels', array( ChannelsPage::class, 'render' ) );
 		add_submenu_page( 'rentbyhosting', __( 'Settings', 'rentbyhosting' ), __( 'Settings', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-settings', array( SettingsPage::class, 'render' ) );
 	}

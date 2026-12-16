@@ -52,6 +52,7 @@ final class Plugin {
 	 * Boot plugin services.
 	 */
 	public function boot(): void {
+		Installer::maybe_upgrade();
 		CondoUnit::register();
 		Reservations::register();
 		NavMenu::register();

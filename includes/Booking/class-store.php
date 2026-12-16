@@ -194,6 +194,47 @@ class Store {
 	}
 
 	/**
+	 * Reservations that overlap a date window for the given units.
+	 *
+	 * @param int[]  $unit_ids Unit IDs.
+	 * @param string $from     Inclusive start.
+	 * @param string $to       Inclusive end (calendar month end).
+	 * @return array<int, array>
+	 */
+	public static function overlapping_stays( array $unit_ids, string $from, string $to ): array {
+		global $wpdb;
+
+		$unit_ids = array_values( array_filter( array_map( 'intval', $unit_ids ) ) );
+		if ( empty( $unit_ids ) ) {
+			return array();
+		}
+
+		$table   = Schema::table( 'reservations' );
+		$unit_in = implode( ',', $unit_ids );
+		$to_next = gmdate( 'Y-m-d', strtotime( $to . ' +1 day' ) );
+
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT * FROM {$table}
+				WHERE unit_id IN ({$unit_in})
+				AND status IN ('pending','confirmed')
+				AND check_in < %s
+				AND check_out > %s
+				ORDER BY check_in ASC",
+				$to_next,
+				$from
+			),
+			ARRAY_A
+		) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		$items = array();
+		foreach ( $rows as $row ) {
+			$items[] = self::hydrate( $row );
+		}
+		return $items;
+	}
+
+	/**
 	 * Update status.
 	 *
 	 * @param int    $id     ID.

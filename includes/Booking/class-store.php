@@ -48,6 +48,14 @@ class Store {
 				'subtotal'         => (float) $data['subtotal'],
 				'fees_total'       => (float) $data['fees_total'],
 				'tax_total'        => (float) $data['tax_total'],
+				'tax_base'         => (float) ( $data['tax_base'] ?? 0 ),
+				'tax_state'        => (float) ( $data['tax_state'] ?? 0 ),
+				'tax_county'       => (float) ( $data['tax_county'] ?? 0 ),
+				'tax_city'         => (float) ( $data['tax_city'] ?? 0 ),
+				'tax_base_rate'    => (float) ( $data['tax_base_rate'] ?? 0 ),
+				'tax_state_rate'   => (float) ( $data['tax_state_rate'] ?? 0 ),
+				'tax_county_rate'  => (float) ( $data['tax_county_rate'] ?? 0 ),
+				'tax_city_rate'    => (float) ( $data['tax_city_rate'] ?? 0 ),
 				'grand_total'      => (float) $data['grand_total'],
 				'amount_due'       => (float) $data['amount_due'],
 				'amount_paid'      => (float) ( $data['amount_paid'] ?? 0 ),
@@ -313,9 +321,55 @@ class Store {
 		$row['id']                  = (int) $row['id'];
 		$row['accommodation_id']    = (int) $row['accommodation_id'];
 		$row['unit_id']             = $row['unit_id'] ? (int) $row['unit_id'] : null;
-		foreach ( array( 'subtotal', 'fees_total', 'tax_total', 'grand_total', 'amount_due', 'amount_paid' ) as $money ) {
-			$row[ $money ] = (float) $row[ $money ];
+		foreach ( array( 'subtotal', 'fees_total', 'tax_total', 'tax_base', 'tax_state', 'tax_county', 'tax_city', 'tax_base_rate', 'tax_state_rate', 'tax_county_rate', 'tax_city_rate', 'grand_total', 'amount_due', 'amount_paid' ) as $money ) {
+			$row[ $money ] = isset( $row[ $money ] ) ? (float) $row[ $money ] : 0.0;
 		}
+		$row['taxes'] = self::tax_lines_from_row( $row );
 		return $row;
+	}
+
+	/**
+	 * Stored tax lines for a reservation.
+	 *
+	 * @param array $row Reservation row.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public static function tax_lines_from_row( array $row ): array {
+		$labels = array(
+			'base'   => __( 'Base tax', 'rentbyhosting' ),
+			'state'  => __( 'State tax', 'rentbyhosting' ),
+			'county' => __( 'County tax', 'rentbyhosting' ),
+			'city'   => __( 'City tax', 'rentbyhosting' ),
+		);
+		$lines         = array();
+		$has_breakdown = false;
+
+		foreach ( $labels as $key => $label ) {
+			$amount = (float) ( $row[ 'tax_' . $key ] ?? 0 );
+			$rate   = (float) ( $row[ 'tax_' . $key . '_rate' ] ?? 0 );
+			if ( $rate <= 0 && $amount <= 0 ) {
+				continue;
+			}
+			$has_breakdown = true;
+			$lines[]       = array(
+				'key'    => $key,
+				'label'  => $label,
+				'rate'   => $rate,
+				'amount' => $amount,
+			);
+		}
+
+		if ( ! $has_breakdown ) {
+			return array(
+				array(
+					'key'    => 'tax',
+					'label'  => __( 'Tax', 'rentbyhosting' ),
+					'rate'   => 0.0,
+					'amount' => (float) ( $row['tax_total'] ?? 0 ),
+				),
+			);
+		}
+
+		return $lines;
 	}
 }

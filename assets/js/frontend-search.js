@@ -9,6 +9,12 @@
 		return rhApp.position === 'after' ? value + rhApp.symbol : rhApp.symbol + value;
 	}
 
+	function escapeHtml(value) {
+		return String(value).replace(/[&<>"']/g, function (ch) {
+			return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+		});
+	}
+
 	function qs(root, sel) {
 		return root.querySelector(sel);
 	}
@@ -113,11 +119,38 @@
 		});
 	}
 
+	function taxLines(quote) {
+		var html = '';
+		var lines = quote.taxes || [];
+		var shown = false;
+		lines.forEach(function (line) {
+			if (Number(line.rate) <= 0 && Number(line.amount) <= 0) {
+				return;
+			}
+			shown = true;
+			var labels = {
+				base: rhApp.i18n.taxBase,
+				state: rhApp.i18n.taxState,
+				county: rhApp.i18n.taxCounty,
+				city: rhApp.i18n.taxCity
+			};
+			var label = labels[line.key] || line.label || rhApp.i18n.tax;
+			if (Number(line.rate) > 0) {
+				label += ' (' + Number(line.rate) + '%)';
+			}
+			html += '<li><span>' + escapeHtml(label) + '</span><span>' + money(line.amount) + '</span></li>';
+		});
+		if (!shown) {
+			html += '<li><span>' + rhApp.i18n.tax + '</span><span>' + money(quote.tax_total) + '</span></li>';
+		}
+		return html;
+	}
+
 	function totalsList(quote) {
 		var html = '<ul class="rh-totals">';
 		html += '<li><span>' + rhApp.i18n.subtotal + '</span><span>' + money(quote.subtotal) + '</span></li>';
 		html += '<li><span>' + rhApp.i18n.fees + '</span><span>' + money(quote.fees_total) + '</span></li>';
-		html += '<li><span>' + rhApp.i18n.tax + '</span><span>' + money(quote.tax_total) + '</span></li>';
+		html += taxLines(quote);
 		html += '<li class="rh-grand"><span>' + rhApp.i18n.total + '</span><span>' + money(quote.grand_total) + '</span></li>';
 		html += '<li><span>' + rhApp.i18n.due + '</span><span>' + money(quote.amount_due) + '</span></li>';
 		html += '</ul>';
@@ -299,7 +332,14 @@
 		function paint(row) {
 			var card = qs(root, '.rh-confirm-card');
 			card.hidden = false;
-			card.innerHTML = '<h3>' + row.code + '</h3><p>' + row.status + '</p><p>' + row.accommodation + '</p><p>' + row.check_in + ' → ' + row.check_out + '</p><p>' + money(row.grand_total) + '</p>';
+			card.innerHTML = '<h3>' + row.code + '</h3><p>' + row.status + '</p><p>' + row.accommodation + '</p><p>' + row.check_in + ' → ' + row.check_out + '</p>' + totalsList({
+				subtotal: row.subtotal,
+				fees_total: row.fees_total,
+				taxes: row.taxes,
+				tax_total: row.tax_total,
+				grand_total: row.grand_total,
+				amount_due: row.amount_due
+			});
 		}
 		function load(value) {
 			request('reservation/' + encodeURIComponent(value)).then(paint).catch(function (err) {

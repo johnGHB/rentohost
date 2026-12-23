@@ -95,6 +95,14 @@ class Engine {
 				'subtotal'         => $quote['subtotal'],
 				'fees_total'       => $quote['fees_total'],
 				'tax_total'        => $quote['tax_total'],
+				'tax_base'         => self::tax_amount( $quote, 'base' ),
+				'tax_state'        => self::tax_amount( $quote, 'state' ),
+				'tax_county'       => self::tax_amount( $quote, 'county' ),
+				'tax_city'         => self::tax_amount( $quote, 'city' ),
+				'tax_base_rate'    => self::tax_rate( $quote, 'base' ),
+				'tax_state_rate'   => self::tax_rate( $quote, 'state' ),
+				'tax_county_rate'  => self::tax_rate( $quote, 'county' ),
+				'tax_city_rate'    => self::tax_rate( $quote, 'city' ),
 				'grand_total'      => $quote['grand_total'],
 				'amount_due'       => $quote['amount_due'],
 				'amount_paid'      => 0,
@@ -319,5 +327,37 @@ class Engine {
 	private static function release_hold_by_token( string $token ): void {
 		global $wpdb;
 		$wpdb->delete( Schema::table( 'ledger' ), array( 'external_uid' => $token ), array( '%s' ) );
+	}
+
+	/**
+	 * Tax amount for a quote line.
+	 *
+	 * @param array  $quote Quote.
+	 * @param string $key   base|state|county|city.
+	 * @return float
+	 */
+	private static function tax_amount( array $quote, string $key ): float {
+		foreach ( (array) ( $quote['taxes'] ?? array() ) as $line ) {
+			if ( ( $line['key'] ?? '' ) === $key ) {
+				return (float) ( $line['amount'] ?? 0 );
+			}
+		}
+		return 0.0;
+	}
+
+	/**
+	 * Tax rate for a quote line.
+	 *
+	 * @param array  $quote Quote.
+	 * @param string $key   base|state|county|city.
+	 * @return float
+	 */
+	private static function tax_rate( array $quote, string $key ): float {
+		foreach ( (array) ( $quote['taxes'] ?? array() ) as $line ) {
+			if ( ( $line['key'] ?? '' ) === $key ) {
+				return (float) ( $line['rate'] ?? 0 );
+			}
+		}
+		return 0.0;
 	}
 }

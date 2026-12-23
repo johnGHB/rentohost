@@ -30,6 +30,7 @@ class Installer {
 			if ( ! get_option( 'rh_settings' ) ) {
 				update_option( 'rh_settings', self::default_settings() );
 			}
+			self::migrate_tax_settings();
 		} catch ( \Throwable $e ) {
 			error_log( 'RentByHosting activation error: ' . $e->getMessage() );
 		}
@@ -40,10 +41,52 @@ class Installer {
 	 */
 	public static function maybe_upgrade(): void {
 		$current = (string) get_option( 'rh_db_version', '' );
-		if ( $current === (string) RENTBYHOSTING_DB_VERSION ) {
+		if ( $current !== (string) RENTBYHOSTING_DB_VERSION ) {
+			Schema::install();
+		}
+		self::migrate_tax_settings();
+	}
+
+	/**
+	 * Keep the Settings tax as the reservation base rate and add location rates.
+	 */
+	public static function migrate_tax_settings(): void {
+		$stored = get_option( 'rh_settings', array() );
+		if ( ! is_array( $stored ) ) {
 			return;
 		}
-		Schema::install();
+
+		$changed = false;
+		foreach ( array( 'tax_state', 'tax_county', 'tax_city' ) as $key ) {
+			if ( ! isset( $stored[ $key ] ) ) {
+				$stored[ $key ] = 0;
+				$changed        = true;
+			}
+		}
+
+		if ( empty( $stored['tax_base_ready'] ) ) {
+			$base   = (float) ( $stored['tax_rate'] ?? 0 );
+			$state  = (float) $stored['tax_state'];
+			$county = (float) $stored['tax_county'];
+			$city   = (float) $stored['tax_city'];
+
+			if ( $base > 0 && abs( $state - $base ) < 0.0001 && $county <= 0 && $city <= 0 ) {
+				$stored['tax_state'] = 0;
+				$state               = 0.0;
+			}
+
+			$combined = $state + $county + $city;
+			if ( $combined > 0 && abs( $base - $combined ) < 0.0001 ) {
+				$stored['tax_rate'] = 0;
+			}
+
+			$stored['tax_base_ready'] = 1;
+			$changed                  = true;
+		}
+
+		if ( $changed ) {
+			update_option( 'rh_settings', $stored );
+		}
 	}
 
 	/**
@@ -80,6 +123,9 @@ class Installer {
 			'check_in_time'      => '15:00',
 			'check_out_time'     => '11:00',
 			'tax_rate'           => 0,
+			'tax_state'          => 0,
+			'tax_county'         => 0,
+			'tax_city'           => 0,
 			'payment_policy'     => 'full',
 			'deposit_amount'     => 0,
 			'deposit_percent'    => 30,

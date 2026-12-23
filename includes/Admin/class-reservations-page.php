@@ -141,7 +141,15 @@ class ReservationsPage {
 				<tr><th><?php esc_html_e( 'Notes', 'rentbyhosting' ); ?></th><td><?php echo nl2br( esc_html( (string) $row['guest_notes'] ) ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Subtotal', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['subtotal'] ) ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Fees', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['fees_total'] ) ); ?></td></tr>
-				<tr><th><?php esc_html_e( 'Tax', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['tax_total'] ) ); ?></td></tr>
+				<?php foreach ( (array) ( $row['taxes'] ?? array() ) as $tax ) : ?>
+					<?php
+					$label = (string) ( $tax['label'] ?? __( 'Tax', 'rentbyhosting' ) );
+					if ( ! empty( $tax['rate'] ) ) {
+						$label .= ' (' . number_format_i18n( (float) $tax['rate'], 4 ) . '%)';
+					}
+					?>
+					<tr><th><?php echo esc_html( $label ); ?></th><td><?php echo esc_html( Settings::format_money( (float) ( $tax['amount'] ?? 0 ) ) ); ?></td></tr>
+				<?php endforeach; ?>
 				<tr><th><?php esc_html_e( 'Grand total', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['grand_total'] ) ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Collected / due', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['amount_paid'] ) . ' / ' . Settings::format_money( (float) $row['amount_due'] ) ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Gateway', 'rentbyhosting' ); ?></th><td><?php echo esc_html( $row['gateway'] . ' ' . $row['gateway_ref'] ); ?></td></tr>

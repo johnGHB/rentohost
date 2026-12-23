@@ -65,4 +65,18 @@ class Settings {
 		$formatted = number_format_i18n( $amount, 2 );
 		return 'after' === $position ? $formatted . $symbol : $symbol . $formatted;
 	}
+
+	/**
+	 * Base, state, county, and city tax percentages.
+	 *
+	 * @return array{base:float,state:float,county:float,city:float}
+	 */
+	public static function tax_rates(): array {
+		return array(
+			'base'   => max( 0, (float) self::get( 'tax_rate', 0 ) ),
+			'state'  => max( 0, (float) self::get( 'tax_state', 0 ) ),
+			'county' => max( 0, (float) self::get( 'tax_county', 0 ) ),
+			'city'   => max( 0, (float) self::get( 'tax_city', 0 ) ),
+		);
+	}
 }

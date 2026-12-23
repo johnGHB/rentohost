@@ -67,11 +67,17 @@ class Engine {
 			$fees_total += $line['amount'];
 		}
 
-		$tax_rate   = (float) Settings::get( 'tax_rate', 0 );
-		$taxable    = $subtotal + $fees_total;
-		$tax_total  = $tax_rate > 0 ? round( $taxable * ( $tax_rate / 100 ), 2 ) : 0.0;
-		$grand      = round( $taxable + $tax_total, 2 );
-		$due        = self::amount_due( $grand );
+		$taxable = $subtotal + $fees_total;
+		$taxes   = self::tax_lines( $taxable );
+		$tax_total = 0.0;
+		$tax_rate  = 0.0;
+		foreach ( $taxes as $line ) {
+			$tax_total += $line['amount'];
+			$tax_rate  += $line['rate'];
+		}
+		$tax_total = round( $tax_total, 2 );
+		$grand     = round( $taxable + $tax_total, 2 );
+		$due       = self::amount_due( $grand );
 
 		return array(
 			'nights'       => count( $nights ),
@@ -79,13 +85,44 @@ class Engine {
 			'subtotal'     => round( $subtotal, 2 ),
 			'fees'         => $fee_lines,
 			'fees_total'   => round( $fees_total, 2 ),
-			'tax_rate'     => $tax_rate,
+			'taxes'        => $taxes,
+			'tax_rate'     => round( $tax_rate, 4 ),
 			'tax_total'    => $tax_total,
 			'grand_total'  => $grand,
 			'amount_due'   => $due,
 			'currency'     => Settings::get( 'currency', 'USD' ),
 			'policy'       => Settings::get( 'payment_policy', 'full' ),
 		);
+	}
+
+	/**
+	 * Base, state, county, and city tax lines for a taxable amount.
+	 *
+	 * @param float $taxable Stay subtotal plus fees.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public static function tax_lines( float $taxable ): array {
+		$rates  = Settings::tax_rates();
+		$labels = array(
+			'base'   => __( 'Base tax', 'rentbyhosting' ),
+			'state'  => __( 'State tax', 'rentbyhosting' ),
+			'county' => __( 'County tax', 'rentbyhosting' ),
+			'city'   => __( 'City tax', 'rentbyhosting' ),
+		);
+		$lines  = array();
+
+		foreach ( $labels as $key => $label ) {
+			$rate   = (float) $rates[ $key ];
+			$amount = $rate > 0 ? round( $taxable * ( $rate / 100 ), 2 ) : 0.0;
+			$lines[] = array(
+				'key'    => $key,
+				'label'  => $label,
+				'rate'   => $rate,
+				'amount' => $amount,
+			);
+		}
+
+		return $lines;
 	}
 
 	/**

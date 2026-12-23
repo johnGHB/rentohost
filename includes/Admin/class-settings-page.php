@@ -57,6 +57,10 @@ class SettingsPage {
 			}
 		}
 
+		if ( isset( $current['tax_rate'] ) ) {
+			$current['tax_rate'] = max( 0, min( 100, round( (float) $current['tax_rate'], 4 ) ) );
+		}
+
 		$current['stripe_enabled']   = empty( $posted['stripe_enabled'] ) ? 0 : 1;
 		$current['stripe_test_mode'] = empty( $posted['stripe_test_mode'] ) ? 0 : 1;
 		$current['paypal_enabled']   = empty( $posted['paypal_enabled'] ) ? 0 : 1;
@@ -109,8 +113,11 @@ class SettingsPage {
 						</td>
 					</tr>
 					<tr>
-						<th><?php esc_html_e( 'Tax rate (%)', 'rentbyhosting' ); ?></th>
-						<td><input type="number" step="0.01" name="rh[tax_rate]" value="<?php echo esc_attr( $s['tax_rate'] ); ?>" /></td>
+						<th><?php esc_html_e( 'Base tax (%)', 'rentbyhosting' ); ?></th>
+						<td>
+							<input type="number" step="0.0001" min="0" max="100" name="rh[tax_rate]" value="<?php echo esc_attr( $s['tax_rate'] ); ?>" />
+							<p class="description"><?php esc_html_e( 'Applied to every reservation. Set to 0 to skip the base tax. State, county, and city rates from the Taxes screen are added on top when they are set.', 'rentbyhosting' ); ?></p>
+						</td>
 					</tr>
 					<tr>
 						<th><?php esc_html_e( 'Default minimum nights', 'rentbyhosting' ); ?></th>

@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -19,6 +19,7 @@ RentByHosting manages each condo unit as a bookable listing.
 * Published condo units appear on the homepage navigation
 * Airbnb-style multi-unit calendar for direct and synced channel stays
 * Date-range and weekday dynamic pricing
+* Base tax from Settings plus state, county, and city rates on each reservation
 * Mandatory fees and optional add-ons
 * Ledger-backed availability search
 * Two-way iCal channel manager
@@ -31,7 +32,7 @@ RentByHosting manages each condo unit as a bookable listing.
 1. Upload the `rentbyhosting` folder to `/wp-content/plugins/`
 2. Activate RentByHosting PMS
 3. Add condo units (featured image, gallery, title line, details, and rates)
-4. Configure pricing, fees, and payment settings
+4. Configure pricing, taxes, fees, and payment settings
 5. Visit a condo unit page or add the Search Wizard block to start taking bookings
 
 == REST API ==
@@ -47,6 +48,14 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.1 =
+* Keep the Settings tax as the base rate for every reservation, including 0
+* Add a nonzero base tax to quotes, booking totals, and checkout with the location taxes
+
+= 1.3.0 =
+* Add a Taxes submenu below Pricing for state, county, and city rates
+* Apply those rates to each reservation and show the amounts with the other booking costs
 
 = 1.2.0 =
 * Add Airbnb-style Calendar menu item under Dashboard

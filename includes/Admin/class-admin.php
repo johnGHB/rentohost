@@ -25,6 +25,7 @@ class Admin {
 		add_action( 'admin_init', array( SettingsPage::class, 'handle' ) );
 		add_action( 'admin_init', array( ReservationsPage::class, 'handle' ) );
 		add_action( 'admin_init', array( PricingPage::class, 'handle' ) );
+		add_action( 'admin_init', array( TaxPage::class, 'handle' ) );
 		add_action( 'admin_init', array( FeesPage::class, 'handle' ) );
 		add_action( 'admin_init', array( ChannelsPage::class, 'handle' ) );
 		add_action( 'add_meta_boxes', array( MetaBoxes::class, 'register' ) );
@@ -51,6 +52,7 @@ class Admin {
 		add_submenu_page( 'rentbyhosting', __( 'Calendar', 'rentbyhosting' ), __( 'Calendar', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-calendar', array( CalendarPage::class, 'render' ) );
 		add_submenu_page( 'rentbyhosting', __( 'Reservations', 'rentbyhosting' ), __( 'Reservations', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-reservations', array( ReservationsPage::class, 'render' ) );
 		add_submenu_page( 'rentbyhosting', __( 'Pricing', 'rentbyhosting' ), __( 'Pricing', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-pricing', array( PricingPage::class, 'render' ) );
+		add_submenu_page( 'rentbyhosting', __( 'Taxes', 'rentbyhosting' ), __( 'Taxes', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-taxes', array( TaxPage::class, 'render' ) );
 		add_submenu_page( 'rentbyhosting', __( 'Fees & Add-ons', 'rentbyhosting' ), __( 'Fees & Add-ons', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-fees', array( FeesPage::class, 'render' ) );
 		add_submenu_page( 'rentbyhosting', __( 'Channel Manager', 'rentbyhosting' ), __( 'Channel Manager', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-channels', array( ChannelsPage::class, 'render' ) );
 		add_submenu_page( 'rentbyhosting', __( 'Settings', 'rentbyhosting' ), __( 'Settings', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-settings', array( SettingsPage::class, 'render' ) );

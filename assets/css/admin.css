@@ -117,13 +117,15 @@
 .rh-airbnb-cal {
 	--rh-cal-unit: 200px;
 	--rh-cal-day: 44px;
+	--rh-cal-head: 56px;
 	background: #fff;
 	border: 1px solid #dcdcde;
 	border-radius: 12px;
 	overflow: hidden;
 }
 .rh-airbnb-scroll {
-	overflow-x: auto;
+	overflow: auto;
+	max-height: calc(100vh - 220px);
 }
 .rh-airbnb-head,
 .rh-airbnb-row {
@@ -133,8 +135,8 @@
 }
 .rh-airbnb-head {
 	position: sticky;
-	top: 32px;
-	z-index: 3;
+	top: 0;
+	z-index: 4;
 	background: #f6f7f7;
 	border-bottom: 1px solid #dcdcde;
 }
@@ -150,6 +152,7 @@
 	border-right: 1px solid #dcdcde;
 }
 .rh-airbnb-corner {
+	z-index: 5;
 	background: #f6f7f7;
 	font-weight: 600;
 	color: #1d2327;

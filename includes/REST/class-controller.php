@@ -59,6 +59,16 @@ class Controller {
 
 		register_rest_route(
 			self::NS,
+			'/nonce',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( __CLASS__, 'nonce' ),
+				'permission_callback' => '__return_true',
+			)
+		);
+
+		register_rest_route(
+			self::NS,
 			'/checkout',
 			array(
 				'methods'             => 'POST',
@@ -191,7 +201,7 @@ class Controller {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public static function quote( \WP_REST_Request $request ) {
-		$params = $request->get_json_params();
+		$params = self::payload( $request );
 		$id     = (int) ( $params['accommodation_id'] ?? 0 );
 		$quote  = PricingEngine::quote(
 			$id,
@@ -214,14 +224,57 @@ class Controller {
 	}
 
 	/**
+	 * Fresh checkout nonce for cached pages and logged-in REST requests.
+	 *
+	 * @return \WP_REST_Response
+	 */
+	public static function nonce() {
+		return rest_ensure_response(
+			array(
+				'nonce'     => wp_create_nonce( 'rh_checkout' ),
+				'restNonce' => wp_create_nonce( 'wp_rest' ),
+			)
+		);
+	}
+
+	/**
+	 * JSON body, falling back to request params.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return array<string, mixed>
+	 */
+	private static function payload( \WP_REST_Request $request ): array {
+		$params = $request->get_json_params();
+		if ( ! is_array( $params ) ) {
+			$params = $request->get_params();
+		}
+		return is_array( $params ) ? $params : array();
+	}
+
+	/**
+	 * Whether the checkout nonce is valid.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return bool
+	 */
+	private static function valid_checkout_nonce( \WP_REST_Request $request ): bool {
+		$params = self::payload( $request );
+		$nonce  = sanitize_text_field( (string) ( $params['nonce'] ?? '' ) );
+		if ( '' === $nonce ) {
+			$nonce = sanitize_text_field( (string) $request->get_header( 'X-RH-Nonce' ) );
+		}
+		return (bool) wp_verify_nonce( $nonce, 'rh_checkout' );
+	}
+
+	/**
 	 * Create a pending reservation.
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public static function checkout( \WP_REST_Request $request ) {
-		$params = $request->get_json_params();
-		if ( ! wp_verify_nonce( sanitize_text_field( $params['nonce'] ?? '' ), 'rh_checkout' ) ) {
+		$params = self::payload( $request );
+		if ( ! self::valid_checkout_nonce( $request ) ) {
 			return new \WP_Error( 'rh_nonce', __( 'Session expired. Please refresh and try again.', 'rentbyhosting' ), array( 'status' => 403 ) );
 		}
 		$result = BookingEngine::checkout( $params );
@@ -238,8 +291,8 @@ class Controller {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public static function pay( \WP_REST_Request $request ) {
-		$params = $request->get_json_params();
-		if ( ! wp_verify_nonce( sanitize_text_field( $params['nonce'] ?? '' ), 'rh_checkout' ) ) {
+		$params = self::payload( $request );
+		if ( ! self::valid_checkout_nonce( $request ) ) {
 			return new \WP_Error( 'rh_nonce', __( 'Session expired. Please refresh and try again.', 'rentbyhosting' ), array( 'status' => 403 ) );
 		}
 

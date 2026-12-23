@@ -59,8 +59,9 @@ class Assets {
 			'rh-frontend',
 			'rhApp',
 			array(
-				'rest'     => esc_url_raw( rest_url( 'rentbyhosting/v1/' ) ),
-				'nonce'    => wp_create_nonce( 'rh_checkout' ),
+				'rest'      => esc_url_raw( rest_url( 'rentbyhosting/v1/' ) ),
+				'nonce'     => wp_create_nonce( 'rh_checkout' ),
+				'restNonce' => wp_create_nonce( 'wp_rest' ),
 				'symbol'   => Settings::get( 'currency_symbol', '$' ),
 				'position' => Settings::get( 'currency_position', 'before' ),
 				'stripe'   => (bool) Settings::get( 'stripe_enabled' ),

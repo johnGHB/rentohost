@@ -24,11 +24,19 @@
 
 	function request(path, options) {
 		options = options || {};
+		var headers = {
+			'Content-Type': 'application/json'
+		};
+		if (rhApp.restNonce) {
+			headers['X-WP-Nonce'] = rhApp.restNonce;
+		}
+		if (options.body && options.body.nonce) {
+			headers['X-RH-Nonce'] = options.body.nonce;
+		}
 		return fetch(rhApp.rest + path, {
 			method: options.method || 'GET',
-			headers: {
-				'Content-Type': 'application/json'
-			},
+			credentials: 'same-origin',
+			headers: headers,
 			body: options.body ? JSON.stringify(options.body) : undefined
 		}).then(function (res) {
 			return res.json().then(function (data) {
@@ -38,6 +46,18 @@
 				}
 				return data;
 			});
+		});
+	}
+
+	function refreshNonce() {
+		return request('nonce').then(function (data) {
+			if (data && data.nonce) {
+				rhApp.nonce = data.nonce;
+			}
+			if (data && data.restNonce) {
+				rhApp.restNonce = data.restNonce;
+			}
+			return rhApp.nonce;
 		});
 	}
 
@@ -174,23 +194,25 @@
 			box.querySelector('.rh-guest').addEventListener('submit', function (ev) {
 				ev.preventDefault();
 				var form = ev.currentTarget;
-				request('checkout', {
-					method: 'POST',
-					body: {
-						nonce: rhApp.nonce,
-						accommodation_id: item.id,
-						check_in: stay.check_in,
-						check_out: stay.check_out,
-						adults: stay.adults,
-						children: stay.children,
-						fee_ids: selectedFees(),
-						guest: {
-							name: form.name.value,
-							email: form.email.value,
-							phone: form.phone.value,
-							notes: form.notes.value
+				refreshNonce().then(function (nonce) {
+					return request('checkout', {
+						method: 'POST',
+						body: {
+							nonce: nonce,
+							accommodation_id: item.id,
+							check_in: stay.check_in,
+							check_out: stay.check_out,
+							adults: stay.adults,
+							children: stay.children,
+							fee_ids: selectedFees(),
+							guest: {
+								name: form.name.value,
+								email: form.email.value,
+								phone: form.phone.value,
+								notes: form.notes.value
+							}
 						}
-					}
+					});
 				}).then(function (result) {
 					return afterCheckout(root, box, result);
 				}).catch(function (err) {
@@ -221,13 +243,15 @@
 		box.innerHTML = '<h3>' + reservation.code + '</h3>' + totalsList(result.quote) + '<div class="rh-actions">' + buttons + '</div>';
 		box.querySelectorAll('[data-pay]').forEach(function (btn) {
 			btn.addEventListener('click', function () {
-				request('checkout/pay', {
-					method: 'POST',
-					body: {
-						nonce: rhApp.nonce,
-						code: reservation.code,
-						payment_method: btn.getAttribute('data-pay')
-					}
+				refreshNonce().then(function (nonce) {
+					return request('checkout/pay', {
+						method: 'POST',
+						body: {
+							nonce: nonce,
+							code: reservation.code,
+							payment_method: btn.getAttribute('data-pay')
+						}
+					});
 				}).then(function (pay) {
 					if (pay.redirect) {
 						window.location.href = pay.redirect;

@@ -181,6 +181,23 @@
 	align-items: flex-start;
 	margin-bottom: 8px;
 }
+.rh-extras input[type="checkbox"] {
+	width: auto;
+	margin-top: 4px;
+	flex: 0 0 auto;
+}
+.rh-extras label span {
+	flex: 1 1 auto;
+}
+.rh-fee-meta {
+	display: block;
+	margin-top: 2px;
+	color: var(--rh-muted);
+	font-size: 0.85rem;
+}
+.rh-totals .rh-fee span:first-child {
+	padding-right: 12px;
+}
 .rh-totals {
 	list-style: none;
 	margin: 16px 0;
@@ -233,9 +250,6 @@
 	color: var(--rh-muted);
 }
 .rh-condo-details li { margin: 0 0 6px; }
-.rh-condo-book { margin: 0 0 28px; }
-.rh-condo-booking { scroll-margin-top: 24px; }
-
 @media (max-width: 800px) {
 	.rh-search-form {
 		grid-template-columns: 1fr 1fr;

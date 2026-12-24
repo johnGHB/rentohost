@@ -146,10 +146,60 @@
 		return html;
 	}
 
+	function feeTypeLabel(required) {
+		return required ? (rhApp.i18n.feeMandatory || 'Mandatory') : (rhApp.i18n.feeOptional || 'Optional add-on');
+	}
+
+	function feeCalcLabel(calculation) {
+		var labels = {
+			fixed: rhApp.i18n.feeFixed || 'Fixed per stay',
+			per_night: rhApp.i18n.feePerNight || 'Per night',
+			per_person: rhApp.i18n.feePerPerson || 'Per person',
+			per_night_person: rhApp.i18n.feePerNightPerson || 'Per person / night'
+		};
+		return labels[calculation] || calculation || labels.fixed;
+	}
+
+	function feeMeta(fee) {
+		return feeTypeLabel(!!Number(fee.required)) + ' · ' + feeCalcLabel(fee.calculation);
+	}
+
+	function feeLines(quote) {
+		var html = '';
+		var lines = quote.fees || [];
+		if (!lines.length) {
+			if (Number(quote.fees_total) > 0) {
+				html += '<li><span>' + rhApp.i18n.fees + '</span><span>' + money(quote.fees_total) + '</span></li>';
+			}
+			return html;
+		}
+		lines.forEach(function (fee) {
+			html += '<li class="rh-fee"><span>' + escapeHtml(fee.name || rhApp.i18n.fees) +
+				'<small class="rh-fee-meta">' + escapeHtml(feeMeta(fee)) + '</small></span><span>' +
+				money(fee.amount) + '</span></li>';
+		});
+		return html;
+	}
+
+	function calculatedFeeAmount(fee, stay, nights) {
+		var amount = Number(fee.amount || 0);
+		var guests = Number(stay.adults || 0) + Number(stay.children || 0);
+		if (fee.calculation === 'per_night') {
+			return amount * nights;
+		}
+		if (fee.calculation === 'per_person') {
+			return amount * guests;
+		}
+		if (fee.calculation === 'per_night_person') {
+			return amount * nights * guests;
+		}
+		return amount;
+	}
+
 	function totalsList(quote) {
 		var html = '<ul class="rh-totals">';
 		html += '<li><span>' + rhApp.i18n.subtotal + '</span><span>' + money(quote.subtotal) + '</span></li>';
-		html += '<li><span>' + rhApp.i18n.fees + '</span><span>' + money(quote.fees_total) + '</span></li>';
+		html += feeLines(quote);
 		html += taxLines(quote);
 		html += '<li class="rh-grand"><span>' + rhApp.i18n.total + '</span><span>' + money(quote.grand_total) + '</span></li>';
 		html += '<li><span>' + rhApp.i18n.due + '</span><span>' + money(quote.amount_due) + '</span></li>';
@@ -173,7 +223,12 @@
 			}
 		}).then(function (data) {
 			(data.optional_fees || []).forEach(function (fee) {
-				extras += '<label><input type="checkbox" name="fee" value="' + fee.id + '" /> <span>' + fee.name + ' — ' + money(fee.amount) + '</span></label>';
+				var detail = feeMeta(fee) + ' · ' + money(calculatedFeeAmount(fee, stay, Number(data.quote.nights || 1)));
+				if (fee.description) {
+					detail += ' · ' + fee.description;
+				}
+				extras += '<label><input type="checkbox" name="fee" value="' + fee.id + '" /> <span>' +
+					escapeHtml(fee.name) + '<small class="rh-fee-meta">' + escapeHtml(detail) + '</small></span></label>';
 			});
 			box.innerHTML =
 				'<h3>' + item.title + '</h3>' +

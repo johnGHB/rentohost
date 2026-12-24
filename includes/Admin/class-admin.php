@@ -78,6 +78,25 @@ class Admin {
 
 		if ( false !== strpos( $hook, 'rentbyhosting-pricing' ) || false !== strpos( $hook, 'rentbyhosting-calendar' ) ) {
 			wp_enqueue_script( 'rh-admin-calendar', RENTBYHOSTING_URL . 'assets/js/admin-calendar.js', array( 'rh-admin' ), RENTBYHOSTING_VERSION, true );
+			wp_localize_script(
+				'rh-admin-calendar',
+				'rhPricingCal',
+				array(
+					'prev'     => __( 'Previous month', 'rentbyhosting' ),
+					'next'     => __( 'Next month', 'rentbyhosting' ),
+					'today'    => __( 'Today', 'rentbyhosting' ),
+					'help'     => __( 'Use the form below to set range and weekday rates. The Calendar screen shows live inventory.', 'rentbyhosting' ),
+					'weekdays' => array(
+						__( 'Sun', 'rentbyhosting' ),
+						__( 'Mon', 'rentbyhosting' ),
+						__( 'Tue', 'rentbyhosting' ),
+						__( 'Wed', 'rentbyhosting' ),
+						__( 'Thu', 'rentbyhosting' ),
+						__( 'Fri', 'rentbyhosting' ),
+						__( 'Sat', 'rentbyhosting' ),
+					),
+				)
+			);
 		}
 
 		wp_localize_script(

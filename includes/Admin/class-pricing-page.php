@@ -97,7 +97,7 @@ class PricingPage {
 				<p><?php esc_html_e( 'Base nightly rate:', 'rentbyhosting' ); ?> <strong><?php echo esc_html( Settings::format_money( (float) get_post_meta( $aid, '_rh_base_price', true ) ) ); ?></strong></p>
 				<p class="description"><?php esc_html_e( 'Rules override the base rate for matching dates. Higher priority wins. Recurring rules only apply on the selected weekdays inside the date range.', 'rentbyhosting' ); ?></p>
 
-				<div id="rh-pricing-calendar" class="rh-calendar" data-accommodation="<?php echo (int) $aid; ?>"></div>
+				<div id="rh-pricing-calendar" class="rh-calendar rh-pricing-calendar" data-accommodation="<?php echo (int) $aid; ?>"></div>
 
 				<h2><?php esc_html_e( 'Add rule', 'rentbyhosting' ); ?></h2>
 				<form method="post" class="rh-form-grid">

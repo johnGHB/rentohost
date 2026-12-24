@@ -57,8 +57,18 @@
 	margin-bottom: 24px;
 }
 .rh-admin .rh-form-grid .rh-weekdays,
-.rh-admin .rh-form-grid .rh-span-2 {
+.rh-admin .rh-form-grid .rh-span-2,
+.rh-admin .rh-form-grid .rh-priority-field {
 	grid-column: 1 / -1;
+}
+.rh-admin .rh-priority-input {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+.rh-admin .rh-priority-input input[type="number"] {
+	width: 6em;
 }
 .rh-admin .rh-inline {
 	margin: 12px 0 20px;

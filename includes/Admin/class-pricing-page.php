@@ -127,9 +127,12 @@ class PricingPage {
 						<label><?php esc_html_e( 'Nightly price', 'rentbyhosting' ); ?></label>
 						<input type="number" step="0.01" name="price" required />
 					</p>
-					<p>
+					<p class="rh-priority-field">
 						<label><?php esc_html_e( 'Priority', 'rentbyhosting' ); ?></label>
-						<input type="number" name="priority" value="10" />
+						<span class="rh-priority-input">
+							<input type="number" name="priority" value="10" />
+							<span class="description"><?php esc_html_e( 'A priority of 20, 30, 40, etc. is higher than 10', 'rentbyhosting' ); ?></span>
+						</span>
 					</p>
 					<p class="rh-weekdays">
 						<label><?php esc_html_e( 'Days of week', 'rentbyhosting' ); ?></label>

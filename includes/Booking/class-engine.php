@@ -58,16 +58,24 @@ class Engine {
 
 		$profile = Accounts::current_profile();
 		if ( $profile ) {
+			$first = sanitize_text_field( $profile['first_name'] );
+			$last  = sanitize_text_field( $profile['last_name'] );
 			$name  = sanitize_text_field( $profile['name'] );
 			$email = sanitize_email( $profile['email'] );
 			$phone = sanitize_text_field( $profile['phone'] );
 		} else {
-			$name  = sanitize_text_field( $guest['name'] ?? '' );
+			$first = sanitize_text_field( $guest['first_name'] ?? '' );
+			$last  = sanitize_text_field( $guest['last_name'] ?? '' );
+			$name  = Accounts::full_name( $first, $last );
 			$email = sanitize_email( $guest['email'] ?? '' );
 			$phone = sanitize_text_field( $guest['phone'] ?? '' );
 		}
-		if ( '' === $name || ! is_email( $email ) ) {
-			return new \WP_Error( 'rh_guest', __( 'A valid guest name and email are required.', 'rentbyhosting' ), array( 'status' => 400 ) );
+		if ( $profile ) {
+			if ( '' === $name || ! is_email( $email ) ) {
+				return new \WP_Error( 'rh_guest', __( 'A valid guest name and email are required.', 'rentbyhosting' ), array( 'status' => 400 ) );
+			}
+		} elseif ( '' === $first || '' === $last || ! is_email( $email ) ) {
+			return new \WP_Error( 'rh_guest', __( 'A valid first name, last name, and email are required.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
 
 		$quote = PricingEngine::quote( $accommodation_id, $check_in, $check_out, $adults, $children, $fee_ids );
@@ -87,7 +95,7 @@ class Engine {
 			return $assigned;
 		}
 
-		$user_id = $profile ? (int) $profile['id'] : Accounts::create_or_link( $name, $email );
+		$user_id = $profile ? (int) $profile['id'] : Accounts::create_or_link( $first, $last, $email );
 		if ( $user_id ) {
 			Accounts::claim_reservations( $user_id, $email );
 			Accounts::save_phone( $user_id, $phone );

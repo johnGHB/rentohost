@@ -90,8 +90,12 @@ $page_url = is_singular() ? (string) get_permalink() : home_url( '/' );
 				<input type="hidden" name="rh_account_action" value="register" />
 				<?php wp_nonce_field( 'rh_account', 'rh_account_nonce' ); ?>
 				<div class="rh-field">
-					<label for="rh-name"><?php esc_html_e( 'Full name', 'rentbyhosting' ); ?></label>
-					<input id="rh-name" type="text" name="rh_name" autocomplete="name" required />
+					<label for="rh-first-name"><?php esc_html_e( 'First name', 'rentbyhosting' ); ?></label>
+					<input id="rh-first-name" type="text" name="rh_first_name" autocomplete="given-name" required />
+				</div>
+				<div class="rh-field">
+					<label for="rh-last-name"><?php esc_html_e( 'Last name', 'rentbyhosting' ); ?></label>
+					<input id="rh-last-name" type="text" name="rh_last_name" autocomplete="family-name" required />
 				</div>
 				<div class="rh-field">
 					<label for="rh-email"><?php esc_html_e( 'Email', 'rentbyhosting' ); ?></label>

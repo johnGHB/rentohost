@@ -240,7 +240,8 @@
 			});
 			var loggedInGuest = !!(rhApp.guest && rhApp.guest.id);
 			var identityFields = loggedInGuest ? '' :
-				'<div class="rh-field"><label>' + rhApp.i18n.name + ' <span class="rh-required" aria-hidden="true">*</span></label><input name="name" required aria-required="true" autocomplete="name" /></div>' +
+				'<div class="rh-field"><label>' + (rhApp.i18n.firstName || 'First name') + ' <span class="rh-required" aria-hidden="true">*</span></label><input name="first_name" required aria-required="true" autocomplete="given-name" /></div>' +
+				'<div class="rh-field"><label>' + (rhApp.i18n.lastName || 'Last name') + ' <span class="rh-required" aria-hidden="true">*</span></label><input name="last_name" required aria-required="true" autocomplete="family-name" /></div>' +
 				'<div class="rh-field"><label>' + rhApp.i18n.email + ' <span class="rh-required" aria-hidden="true">*</span></label><input type="email" name="email" required aria-required="true" autocomplete="email" /></div>' +
 				'<div class="rh-field"><label>' + rhApp.i18n.phone + '</label><input name="phone" autocomplete="tel" /></div>';
 			box.innerHTML =
@@ -295,7 +296,8 @@
 				ev.preventDefault();
 				var form = ev.currentTarget;
 				if (!loggedInGuest) {
-					form.name.value = form.name.value.trim();
+					form.first_name.value = form.first_name.value.trim();
+					form.last_name.value = form.last_name.value.trim();
 					form.email.value = form.email.value.trim();
 					if (!form.reportValidity()) {
 						return;
@@ -313,7 +315,8 @@
 							children: stay.children,
 							fee_ids: selectedFees(),
 							guest: {
-								name: loggedInGuest ? rhApp.guest.name : form.name.value,
+								first_name: loggedInGuest ? (rhApp.guest.first_name || '') : form.first_name.value,
+								last_name: loggedInGuest ? (rhApp.guest.last_name || '') : form.last_name.value,
 								email: loggedInGuest ? rhApp.guest.email : form.email.value,
 								phone: loggedInGuest ? (rhApp.guest.phone || '') : form.phone.value,
 								notes: form.notes.value

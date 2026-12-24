@@ -70,7 +70,7 @@ class Accounts {
 	/**
 	 * Logged-in WordPress user details for checkout, or null when the visitor is a guest.
 	 *
-	 * @return array{id:int,name:string,email:string,phone:string}|null
+	 * @return array{id:int,first_name:string,last_name:string,name:string,email:string,phone:string}|null
 	 */
 	public static function current_profile(): ?array {
 		if ( ! is_user_logged_in() ) {
@@ -82,7 +82,9 @@ class Accounts {
 			return null;
 		}
 
-		$name = trim( (string) $user->first_name . ' ' . (string) $user->last_name );
+		$first = trim( (string) $user->first_name );
+		$last  = trim( (string) $user->last_name );
+		$name  = self::full_name( $first, $last );
 		if ( '' === $name ) {
 			$name = (string) $user->display_name;
 		}
@@ -96,11 +98,24 @@ class Accounts {
 		}
 
 		return array(
-			'id'    => (int) $user->ID,
-			'name'  => $name,
-			'email' => (string) $user->user_email,
-			'phone' => $phone,
+			'id'         => (int) $user->ID,
+			'first_name' => $first,
+			'last_name'  => $last,
+			'name'       => $name,
+			'email'      => (string) $user->user_email,
+			'phone'      => $phone,
 		);
+	}
+
+	/**
+	 * Combine a first and last name.
+	 *
+	 * @param string $first First name.
+	 * @param string $last  Last name.
+	 * @return string
+	 */
+	public static function full_name( string $first, string $last ): string {
+		return trim( $first . ' ' . $last );
 	}
 
 	/**
@@ -120,11 +135,12 @@ class Accounts {
 	/**
 	 * Create a WordPress user for a guest, or return the existing user with that email.
 	 *
-	 * @param string $name  Guest name.
+	 * @param string $first First name.
+	 * @param string $last  Last name.
 	 * @param string $email Guest email.
 	 * @return int User ID, or 0 on failure.
 	 */
-	public static function create_or_link( string $name, string $email ): int {
+	public static function create_or_link( string $first, string $last, string $email ): int {
 		$email = sanitize_email( $email );
 		if ( ! is_email( $email ) ) {
 			return 0;
@@ -136,7 +152,7 @@ class Accounts {
 			return (int) $existing->ID;
 		}
 
-		$user_id = self::insert_user( $name, $email, wp_generate_password( 24, true, true ) );
+		$user_id = self::insert_user( $first, $last, $email, wp_generate_password( 24, true, true ) );
 		if ( ! $user_id ) {
 			return 0;
 		}
@@ -168,7 +184,7 @@ class Accounts {
 			'login_failed'      => array( 'error', __( 'The email or password is incorrect.', 'rentbyhosting' ) ),
 			'login_missing'     => array( 'error', __( 'Enter your email and password to log in.', 'rentbyhosting' ) ),
 			'register_exists'   => array( 'error', __( 'An account already exists for that email. Please log in.', 'rentbyhosting' ) ),
-			'register_invalid'  => array( 'error', __( 'Enter your name, a valid email, and a password of at least 8 characters.', 'rentbyhosting' ) ),
+			'register_invalid'  => array( 'error', __( 'Enter your first name, last name, a valid email, and a password of at least 8 characters.', 'rentbyhosting' ) ),
 			'password_mismatch' => array( 'error', __( 'The passwords do not match.', 'rentbyhosting' ) ),
 			'register_failed'   => array( 'error', __( 'Could not create the account. Please try again.', 'rentbyhosting' ) ),
 		);
@@ -233,12 +249,13 @@ class Accounts {
 	 * Create a WordPress user from the account registration form.
 	 */
 	private static function register_guest(): void {
-		$name     = sanitize_text_field( wp_unslash( $_POST['rh_name'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$first    = sanitize_text_field( wp_unslash( $_POST['rh_first_name'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$last     = sanitize_text_field( wp_unslash( $_POST['rh_last_name'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$email    = sanitize_email( wp_unslash( $_POST['rh_email'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$password = (string) wp_unslash( $_POST['rh_password'] ?? '' ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 		$confirm  = (string) wp_unslash( $_POST['rh_password_confirm'] ?? '' ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 
-		if ( '' === $name || ! is_email( $email ) || strlen( $password ) < 8 ) {
+		if ( '' === $first || '' === $last || ! is_email( $email ) || strlen( $password ) < 8 ) {
 			self::redirect( 'register_invalid' );
 		}
 		if ( $password !== $confirm ) {
@@ -248,7 +265,7 @@ class Accounts {
 			self::redirect( 'register_exists' );
 		}
 
-		$user_id = self::insert_user( $name, $email, $password );
+		$user_id = self::insert_user( $first, $last, $email, $password );
 		if ( ! $user_id ) {
 			self::redirect( 'register_failed' );
 		}
@@ -262,22 +279,22 @@ class Accounts {
 	/**
 	 * Insert a subscriber user.
 	 *
-	 * @param string $name     Display name.
+	 * @param string $first    First name.
+	 * @param string $last     Last name.
 	 * @param string $email    Email.
 	 * @param string $password Password.
 	 * @return int
 	 */
-	private static function insert_user( string $name, string $email, string $password ): int {
-		$parts = preg_split( '/\s+/', trim( $name ) ) ?: array();
-		$first = sanitize_text_field( (string) ( $parts[0] ?? '' ) );
-		$last  = sanitize_text_field( trim( implode( ' ', array_slice( $parts, 1 ) ) ) );
+	private static function insert_user( string $first, string $last, string $email, string $password ): int {
+		$first = sanitize_text_field( $first );
+		$last  = sanitize_text_field( $last );
 
 		$user_id = wp_insert_user(
 			array(
 				'user_login'   => self::unique_username( $email ),
 				'user_email'   => $email,
 				'user_pass'    => $password,
-				'display_name' => $name,
+				'display_name' => self::full_name( $first, $last ),
 				'first_name'   => $first,
 				'last_name'    => $last,
 				'role'         => 'subscriber',

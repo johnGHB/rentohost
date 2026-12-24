@@ -216,6 +216,14 @@
 	gap: 8px;
 	margin-top: 16px;
 }
+.rh-zelle-note {
+	margin-top: 12px;
+	padding: 12px 14px;
+	border-radius: 8px;
+	background: var(--rh-paper);
+	border: 1px solid var(--rh-line);
+	color: var(--rh-ink);
+}
 .rh-confirm-card {
 	margin-top: 16px;
 	padding: 20px;

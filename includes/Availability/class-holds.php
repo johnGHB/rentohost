@@ -38,6 +38,7 @@ class Holds {
 				"SELECT id FROM {$table}
 				WHERE status = 'pending'
 				AND hold_token <> ''
+				AND gateway <> 'zelle'
 				AND updated_at < DATE_SUB(%s, INTERVAL 30 MINUTE)",
 				$now
 			)

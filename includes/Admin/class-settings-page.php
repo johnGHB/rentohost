@@ -49,6 +49,7 @@ class SettingsPage {
 			'stripe_sk'         => 'sanitize_text_field',
 			'stripe_whsec'      => 'sanitize_text_field',
 			'paypal_email'      => 'sanitize_email',
+			'zelle_identity'    => 'sanitize_text_field',
 		);
 
 		foreach ( $map as $key => $cb ) {
@@ -156,7 +157,10 @@ class SettingsPage {
 				<table class="form-table">
 					<tr>
 						<th><?php esc_html_e( 'Enable Stripe', 'rentbyhosting' ); ?></th>
-						<td><label><input type="checkbox" name="rh[stripe_enabled]" value="1" <?php checked( $s['stripe_enabled'] ); ?> /> <?php esc_html_e( 'Accept Stripe Checkout', 'rentbyhosting' ); ?></label></td>
+						<td>
+							<label><input type="checkbox" name="rh[stripe_enabled]" value="1" <?php checked( $s['stripe_enabled'] ); ?> /> <?php esc_html_e( 'Accept Stripe Checkout', 'rentbyhosting' ); ?></label>
+							<p class="description"><?php esc_html_e( 'Stripe is enabled by default. Add the publishable and secret keys to take card payments.', 'rentbyhosting' ); ?></p>
+						</td>
 					</tr>
 					<tr>
 						<th><?php esc_html_e( 'Test mode', 'rentbyhosting' ); ?></th>
@@ -183,7 +187,10 @@ class SettingsPage {
 				<table class="form-table">
 					<tr>
 						<th><?php esc_html_e( 'Enable PayPal', 'rentbyhosting' ); ?></th>
-						<td><label><input type="checkbox" name="rh[paypal_enabled]" value="1" <?php checked( $s['paypal_enabled'] ); ?> /> <?php esc_html_e( 'Accept PayPal Standard', 'rentbyhosting' ); ?></label></td>
+						<td>
+							<label><input type="checkbox" name="rh[paypal_enabled]" value="1" <?php checked( $s['paypal_enabled'] ); ?> /> <?php esc_html_e( 'Accept PayPal Standard', 'rentbyhosting' ); ?></label>
+							<p class="description"><?php esc_html_e( 'PayPal is enabled by default. Add the PayPal email to take PayPal payments.', 'rentbyhosting' ); ?></p>
+						</td>
 					</tr>
 					<tr>
 						<th><?php esc_html_e( 'Sandbox', 'rentbyhosting' ); ?></th>
@@ -194,6 +201,17 @@ class SettingsPage {
 						<td>
 							<input class="regular-text" name="rh[paypal_email]" value="<?php echo esc_attr( $s['paypal_email'] ); ?>" />
 							<p class="description"><?php echo esc_html( rest_url( 'rentbyhosting/v1/webhooks/paypal' ) ); ?></p>
+						</td>
+					</tr>
+				</table>
+
+				<h2><?php esc_html_e( 'Zelle', 'rentbyhosting' ); ?></h2>
+				<table class="form-table">
+					<tr>
+						<th><?php esc_html_e( 'Zelle identity', 'rentbyhosting' ); ?></th>
+						<td>
+							<input class="regular-text" name="rh[zelle_identity]" value="<?php echo esc_attr( $s['zelle_identity'] ?? '' ); ?>" />
+							<p class="description"><?php esc_html_e( 'Email or phone number guests should send Zelle payments to. Checkout shows Pay now (Zelle) when this is set. Confirm the reservation after the Zelle payment arrives.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
 				</table>

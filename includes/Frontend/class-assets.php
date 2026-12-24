@@ -66,6 +66,7 @@ class Assets {
 				'position' => Settings::get( 'currency_position', 'before' ),
 				'stripe'   => (bool) Settings::get( 'stripe_enabled' ),
 				'paypal'   => (bool) Settings::get( 'paypal_enabled' ),
+				'zelle'    => (string) Settings::get( 'zelle_identity', '' ),
 				'policy'   => Settings::get( 'payment_policy', 'full' ),
 				'i18n'     => array(
 					'searching'   => __( 'Searching availability…', 'rentbyhosting' ),
@@ -79,6 +80,8 @@ class Assets {
 					'continue'    => __( 'Continue', 'rentbyhosting' ),
 					'back'        => __( 'Back', 'rentbyhosting' ),
 					'pay'         => __( 'Pay now', 'rentbyhosting' ),
+					'payZelle'    => __( 'Pay now (Zelle)', 'rentbyhosting' ),
+					'zellePay'    => __( 'Pay %1$s with Zelle to %2$s. Include reservation code %3$s in the memo. This reservation stays pending until the payment is confirmed.', 'rentbyhosting' ),
 					'confirm'     => __( 'Confirm reservation', 'rentbyhosting' ),
 					'arrival'     => __( 'Pay on arrival', 'rentbyhosting' ),
 					'adults'      => __( 'Adults', 'rentbyhosting' ),

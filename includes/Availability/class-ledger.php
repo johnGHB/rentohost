@@ -268,6 +268,22 @@ class Ledger {
 	}
 
 	/**
+	 * Keep a reservation hold until it is confirmed or cancelled.
+	 *
+	 * @param int $reservation_id Reservation ID.
+	 */
+	public static function keep_hold( int $reservation_id ): void {
+		global $wpdb;
+		$wpdb->query(
+			$wpdb->prepare(
+				'UPDATE ' . Schema::table( 'ledger' ) . ' SET expires_at = NULL WHERE reservation_id = %d AND status = %s',
+				$reservation_id,
+				'hold'
+			)
+		);
+	}
+
+	/**
 	 * Convert hold rows into booked rows.
 	 *
 	 * @param int    $reservation_id Reservation ID.

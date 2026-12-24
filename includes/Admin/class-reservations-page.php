@@ -132,6 +132,9 @@ class ReservationsPage {
 				<a href="<?php echo esc_url( $confirm ); ?>" class="button button-primary"><?php esc_html_e( 'Mark confirmed', 'rentbyhosting' ); ?></a>
 				<a href="<?php echo esc_url( $cancel ); ?>" class="button"><?php esc_html_e( 'Cancel reservation', 'rentbyhosting' ); ?></a>
 			</p>
+			<?php if ( 'pending' === $row['status'] && 'zelle' === $row['gateway'] ) : ?>
+				<p class="description"><?php esc_html_e( 'This reservation is waiting for a Zelle payment. Mark it confirmed after the payment is received.', 'rentbyhosting' ); ?></p>
+			<?php endif; ?>
 			<table class="form-table">
 				<tr><th><?php esc_html_e( 'Status', 'rentbyhosting' ); ?></th><td><?php echo esc_html( $row['status'] ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Guest', 'rentbyhosting' ); ?></th><td><?php echo esc_html( $row['guest_name'] . ' · ' . $row['guest_email'] . ' · ' . $row['guest_phone'] ); ?></td></tr>

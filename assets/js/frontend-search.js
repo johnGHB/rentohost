@@ -325,10 +325,13 @@
 		if (rhApp.paypal) {
 			buttons += '<button type="button" class="rh-btn rh-btn-primary" data-pay="paypal">' + rhApp.i18n.pay + ' (PayPal)</button>';
 		}
+		if (rhApp.zelle) {
+			buttons += '<button type="button" class="rh-btn rh-btn-primary" data-pay="zelle">' + (rhApp.i18n.payZelle || 'Pay now (Zelle)') + '</button>';
+		}
 		if (!buttons) {
 			buttons = '<p>' + rhApp.i18n.arrival + '</p>';
 		}
-		box.innerHTML = '<h3>' + reservation.code + '</h3>' + totalsList(result.quote) + '<div class="rh-actions">' + buttons + '</div>';
+		box.innerHTML = '<h3>' + reservation.code + '</h3>' + totalsList(result.quote) + '<div class="rh-actions">' + buttons + '</div><div class="rh-zelle-note" hidden></div>';
 		box.querySelectorAll('[data-pay]').forEach(function (btn) {
 			btn.addEventListener('click', function () {
 				refreshNonce().then(function (nonce) {
@@ -343,12 +346,28 @@
 				}).then(function (pay) {
 					if (pay.redirect) {
 						window.location.href = pay.redirect;
+						return;
+					}
+					if (pay.method === 'zelle') {
+						showZelleNote(box, reservation, pay);
 					}
 				}).catch(function (err) {
 					showAlert(root, err.message);
 				});
 			});
 		});
+	}
+
+	function showZelleNote(box, reservation, pay) {
+		var note = box.querySelector('.rh-zelle-note');
+		if (!note) {
+			return;
+		}
+		var amount = money(pay.amount_due || reservation.amount_due);
+		var identity = pay.identity || rhApp.zelle || '';
+		var template = rhApp.i18n.zellePay || 'Pay %1$s with Zelle to %2$s. Include reservation code %3$s in the memo. This reservation stays pending until the payment is confirmed.';
+		note.hidden = false;
+		note.textContent = template.replace('%1$s', amount).replace('%2$s', identity).replace('%3$s', reservation.code);
 	}
 
 	function bindSearch(root) {

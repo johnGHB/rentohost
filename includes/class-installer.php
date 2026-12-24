@@ -31,6 +31,7 @@ class Installer {
 				update_option( 'rh_settings', self::default_settings() );
 			}
 			self::migrate_tax_settings();
+			self::migrate_gateway_defaults();
 		} catch ( \Throwable $e ) {
 			error_log( 'RentByHosting activation error: ' . $e->getMessage() );
 		}
@@ -45,6 +46,7 @@ class Installer {
 			Schema::install();
 		}
 		self::migrate_tax_settings();
+		self::migrate_gateway_defaults();
 	}
 
 	/**
@@ -90,6 +92,24 @@ class Installer {
 	}
 
 	/**
+	 * Turn Stripe and PayPal on once for installs that still use the old off defaults.
+	 */
+	public static function migrate_gateway_defaults(): void {
+		$stored = get_option( 'rh_settings', array() );
+		if ( ! is_array( $stored ) || empty( $stored ) ) {
+			return;
+		}
+		if ( ! empty( $stored['gateways_default_ready'] ) ) {
+			return;
+		}
+
+		$stored['stripe_enabled']         = 1;
+		$stored['paypal_enabled']         = 1;
+		$stored['gateways_default_ready'] = 1;
+		update_option( 'rh_settings', $stored );
+	}
+
+	/**
 	 * Run on plugin deactivation.
 	 */
 	public static function deactivate(): void {
@@ -116,33 +136,35 @@ class Installer {
 	 */
 	public static function default_settings(): array {
 		return array(
-			'currency'           => 'USD',
-			'currency_symbol'    => '$',
-			'currency_position'  => 'before',
-			'date_format'        => 'Y-m-d',
-			'check_in_time'      => '15:00',
-			'check_out_time'     => '11:00',
-			'tax_rate'           => 0,
-			'tax_state'          => 0,
-			'tax_county'         => 0,
-			'tax_city'           => 0,
-			'payment_policy'     => 'full',
-			'deposit_amount'     => 0,
-			'deposit_percent'    => 30,
-			'hold_minutes'       => 15,
-			'min_nights'         => 1,
-			'admin_email'        => get_option( 'admin_email' ),
-			'from_name'          => get_bloginfo( 'name' ),
-			'from_email'         => get_option( 'admin_email' ),
-			'stripe_enabled'     => 0,
-			'stripe_test_mode'   => 1,
-			'stripe_pk'          => '',
-			'stripe_sk'          => '',
-			'stripe_whsec'       => '',
-			'paypal_enabled'     => 0,
-			'paypal_sandbox'     => 1,
-			'paypal_email'       => '',
-			'ical_token_salt'    => wp_generate_password( 32, false, false ),
+			'currency'               => 'USD',
+			'currency_symbol'        => '$',
+			'currency_position'      => 'before',
+			'date_format'            => 'Y-m-d',
+			'check_in_time'          => '15:00',
+			'check_out_time'         => '11:00',
+			'tax_rate'               => 0,
+			'tax_state'              => 0,
+			'tax_county'             => 0,
+			'tax_city'               => 0,
+			'payment_policy'         => 'full',
+			'deposit_amount'         => 0,
+			'deposit_percent'        => 30,
+			'hold_minutes'           => 15,
+			'min_nights'             => 1,
+			'admin_email'            => get_option( 'admin_email' ),
+			'from_name'              => get_bloginfo( 'name' ),
+			'from_email'             => get_option( 'admin_email' ),
+			'stripe_enabled'         => 1,
+			'stripe_test_mode'       => 1,
+			'stripe_pk'              => '',
+			'stripe_sk'              => '',
+			'stripe_whsec'           => '',
+			'paypal_enabled'         => 1,
+			'paypal_sandbox'         => 1,
+			'paypal_email'           => '',
+			'zelle_identity'         => '',
+			'gateways_default_ready' => 1,
+			'ical_token_salt'        => wp_generate_password( 32, false, false ),
 		);
 	}
 }

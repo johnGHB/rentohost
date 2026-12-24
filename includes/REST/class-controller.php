@@ -15,6 +15,7 @@ use RentByHosting\Booking\Store;
 use RentByHosting\Channel\Exporter;
 use RentByHosting\Payments\PayPal;
 use RentByHosting\Payments\Stripe;
+use RentByHosting\Payments\Zelle;
 use RentByHosting\Pricing\Engine as PricingEngine;
 use RentByHosting\Settings;
 
@@ -308,6 +309,13 @@ class Controller {
 		}
 		if ( 'paypal' === $method ) {
 			return rest_ensure_response( PayPal::create_order( $row ) );
+		}
+		if ( 'zelle' === $method ) {
+			$result = Zelle::instructions( $row );
+			if ( is_wp_error( $result ) ) {
+				return $result;
+			}
+			return rest_ensure_response( $result );
 		}
 
 		return new \WP_Error( 'rh_gateway', __( 'Unsupported payment method.', 'rentbyhosting' ), array( 'status' => 400 ) );

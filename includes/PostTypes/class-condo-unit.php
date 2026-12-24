@@ -79,6 +79,11 @@ class CondoUnit {
 		if ( ! $token ) {
 			update_post_meta( $post_id, '_rh_ical_token', wp_generate_password( 24, false, false ) );
 		}
+
+		\RentByHosting\Installer::copy_unit_taxes(
+			$post_id,
+			\RentByHosting\Settings::default_location_taxes()
+		);
 	}
 
 	/**

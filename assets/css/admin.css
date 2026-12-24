@@ -63,6 +63,9 @@
 .rh-admin .rh-inline {
 	margin: 12px 0 20px;
 }
+.rh-admin .rh-tax-table input[type="number"] {
+	width: 8em;
+}
 .rh-occupancy-table-wrap {
 	overflow-x: auto;
 	background: #fff;

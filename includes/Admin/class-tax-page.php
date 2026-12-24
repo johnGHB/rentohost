@@ -1,6 +1,6 @@
 <?php
 /**
- * State, county, and city tax rates.
+ * Per-unit state, county, and city tax rates.
  *
  * @package RentByHosting
  */
@@ -9,6 +9,7 @@ namespace RentByHosting\Admin;
 
 defined( 'ABSPATH' ) || exit;
 
+use RentByHosting\PostTypes\CondoUnit;
 use RentByHosting\Settings;
 
 /**
@@ -17,7 +18,7 @@ use RentByHosting\Settings;
 class TaxPage {
 
 	/**
-	 * Persist tax rates.
+	 * Persist per-unit tax rates.
 	 */
 	public static function handle(): void {
 		if ( empty( $_POST['rh_save_taxes'] ) || ! current_user_can( 'manage_options' ) ) {
@@ -25,79 +26,84 @@ class TaxPage {
 		}
 		check_admin_referer( 'rh_save_taxes' );
 
-		$current = Settings::all();
-		$posted  = isset( $_POST['rh'] ) ? wp_unslash( $_POST['rh'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$posted = isset( $_POST['rh_units'] ) ? wp_unslash( $_POST['rh_units'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		if ( ! is_array( $posted ) ) {
+			$posted = array();
+		}
 
-		$current['tax_state']  = self::clamp_rate( $posted['tax_state'] ?? 0 );
-		$current['tax_county'] = self::clamp_rate( $posted['tax_county'] ?? 0 );
-		$current['tax_city']   = self::clamp_rate( $posted['tax_city'] ?? 0 );
+		foreach ( CondoUnit::all() as $unit ) {
+			if ( ! isset( $posted[ $unit->ID ] ) || ! is_array( $posted[ $unit->ID ] ) ) {
+				continue;
+			}
+			$row = $posted[ $unit->ID ];
+			update_post_meta( $unit->ID, '_rh_tax_state', Settings::clamp_tax_rate( $row['tax_state'] ?? 0 ) );
+			update_post_meta( $unit->ID, '_rh_tax_county', Settings::clamp_tax_rate( $row['tax_county'] ?? 0 ) );
+			update_post_meta( $unit->ID, '_rh_tax_city', Settings::clamp_tax_rate( $row['tax_city'] ?? 0 ) );
+		}
 
-		Settings::update( $current );
 		add_settings_error( 'rh_taxes', 'saved', __( 'Tax rates saved.', 'rentbyhosting' ), 'updated' );
 	}
 
 	/**
-	 * Render the tax settings form.
+	 * Render the per-unit tax settings form.
 	 */
 	public static function render(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
 		settings_errors( 'rh_taxes' );
-		$rates = Settings::tax_rates();
-		$combined = $rates['base'] + $rates['state'] + $rates['county'] + $rates['city'];
+		$base  = Settings::tax_rates()['base'];
+		$units = CondoUnit::all();
 		?>
 		<div class="wrap rh-admin">
 			<h1><?php esc_html_e( 'Taxes', 'rentbyhosting' ); ?></h1>
-			<p><?php esc_html_e( 'Each rate is applied to the reservation stay subtotal plus fees. The base tax from Settings is included when it is above 0, then state, county, and city amounts are added and shown with the other booking costs.', 'rentbyhosting' ); ?></p>
-			<form method="post">
-				<?php wp_nonce_field( 'rh_save_taxes' ); ?>
-				<input type="hidden" name="rh_save_taxes" value="1" />
-				<table class="form-table">
-					<tr>
-						<th><?php esc_html_e( 'Base tax (%)', 'rentbyhosting' ); ?></th>
-						<td>
-							<?php echo esc_html( number_format_i18n( $rates['base'], 4 ) ); ?>%
-							<p class="description"><?php esc_html_e( 'Set this on the Settings screen. Use 0 to leave it off.', 'rentbyhosting' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th><?php esc_html_e( 'State tax (%)', 'rentbyhosting' ); ?></th>
-						<td><input type="number" step="0.0001" min="0" max="100" name="rh[tax_state]" value="<?php echo esc_attr( $rates['state'] ); ?>" /></td>
-					</tr>
-					<tr>
-						<th><?php esc_html_e( 'County tax (%)', 'rentbyhosting' ); ?></th>
-						<td><input type="number" step="0.0001" min="0" max="100" name="rh[tax_county]" value="<?php echo esc_attr( $rates['county'] ); ?>" /></td>
-					</tr>
-					<tr>
-						<th><?php esc_html_e( 'City tax (%)', 'rentbyhosting' ); ?></th>
-						<td><input type="number" step="0.0001" min="0" max="100" name="rh[tax_city]" value="<?php echo esc_attr( $rates['city'] ); ?>" /></td>
-					</tr>
-					<tr>
-						<th><?php esc_html_e( 'Combined rate', 'rentbyhosting' ); ?></th>
-						<td><?php echo esc_html( number_format_i18n( $combined, 4 ) ); ?>%</td>
-					</tr>
-				</table>
-				<?php submit_button( __( 'Save tax rates', 'rentbyhosting' ) ); ?>
-			</form>
+			<p><?php esc_html_e( 'Each rate is applied to the reservation stay subtotal plus fees. The base tax from Settings is included when it is above 0. Each condo unit starts at 6% state tax, 6% county tax, and 1% city tax. Change those rates here for any unit.', 'rentbyhosting' ); ?></p>
+			<p>
+				<?php esc_html_e( 'Base tax (%)', 'rentbyhosting' ); ?>:
+				<strong><?php echo esc_html( number_format_i18n( $base, 4 ) ); ?>%</strong>
+				<span class="description"><?php esc_html_e( 'Set this on the Settings screen. Use 0 to leave it off.', 'rentbyhosting' ); ?></span>
+			</p>
+			<?php if ( empty( $units ) ) : ?>
+				<p><?php esc_html_e( 'Add a condo unit before setting state, county, and city taxes.', 'rentbyhosting' ); ?></p>
+			<?php else : ?>
+				<form method="post">
+					<?php wp_nonce_field( 'rh_save_taxes' ); ?>
+					<input type="hidden" name="rh_save_taxes" value="1" />
+					<table class="widefat striped rh-tax-table">
+						<thead>
+							<tr>
+								<th><?php esc_html_e( 'Condo unit', 'rentbyhosting' ); ?></th>
+								<th><?php esc_html_e( 'State tax (%)', 'rentbyhosting' ); ?></th>
+								<th><?php esc_html_e( 'County tax (%)', 'rentbyhosting' ); ?></th>
+								<th><?php esc_html_e( 'City tax (%)', 'rentbyhosting' ); ?></th>
+								<th><?php esc_html_e( 'Combined rate', 'rentbyhosting' ); ?></th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php foreach ( $units as $unit ) : ?>
+								<?php
+								$rates    = Settings::tax_rates( (int) $unit->ID );
+								$combined = $base + $rates['state'] + $rates['county'] + $rates['city'];
+								?>
+								<tr>
+									<td>
+										<strong><?php echo esc_html( get_the_title( $unit ) ); ?></strong>
+										<?php if ( 'publish' !== $unit->post_status ) : ?>
+											<span class="description"><?php echo esc_html( ucfirst( $unit->post_status ) ); ?></span>
+										<?php endif; ?>
+									</td>
+									<td><input type="number" step="0.0001" min="0" max="100" name="rh_units[<?php echo (int) $unit->ID; ?>][tax_state]" value="<?php echo esc_attr( $rates['state'] ); ?>" /></td>
+									<td><input type="number" step="0.0001" min="0" max="100" name="rh_units[<?php echo (int) $unit->ID; ?>][tax_county]" value="<?php echo esc_attr( $rates['county'] ); ?>" /></td>
+									<td><input type="number" step="0.0001" min="0" max="100" name="rh_units[<?php echo (int) $unit->ID; ?>][tax_city]" value="<?php echo esc_attr( $rates['city'] ); ?>" /></td>
+									<td><?php echo esc_html( number_format_i18n( $combined, 4 ) ); ?>%</td>
+								</tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
+					<?php submit_button( __( 'Save tax rates', 'rentbyhosting' ) ); ?>
+				</form>
+			<?php endif; ?>
 		</div>
 		<?php
-	}
-
-	/**
-	 * Clamp a posted tax rate.
-	 *
-	 * @param mixed $value Raw value.
-	 * @return float
-	 */
-	private static function clamp_rate( $value ): float {
-		$rate = (float) $value;
-		if ( $rate < 0 ) {
-			return 0.0;
-		}
-		if ( $rate > 100 ) {
-			return 100.0;
-		}
-		return round( $rate, 4 );
 	}
 }

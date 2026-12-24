@@ -68,7 +68,7 @@ class Engine {
 		}
 
 		$taxable = $subtotal + $fees_total;
-		$taxes   = self::tax_lines( $taxable );
+		$taxes   = self::tax_lines( $taxable, $accommodation_id );
 		$tax_total = 0.0;
 		$tax_rate  = 0.0;
 		foreach ( $taxes as $line ) {
@@ -99,10 +99,11 @@ class Engine {
 	 * Base, state, county, and city tax lines for a taxable amount.
 	 *
 	 * @param float $taxable Stay subtotal plus fees.
+	 * @param int   $unit_id Condo unit ID.
 	 * @return array<int, array<string, mixed>>
 	 */
-	public static function tax_lines( float $taxable ): array {
-		$rates  = Settings::tax_rates();
+	public static function tax_lines( float $taxable, int $unit_id = 0 ): array {
+		$rates  = Settings::tax_rates( $unit_id );
 		$labels = array(
 			'base'   => __( 'Base tax', 'rentbyhosting' ),
 			'state'  => __( 'State tax', 'rentbyhosting' ),

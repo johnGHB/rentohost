@@ -32,6 +32,8 @@ class Installer {
 				update_option( 'rh_settings', self::default_settings() );
 			}
 			self::migrate_tax_settings();
+			self::migrate_unit_taxes();
+			self::migrate_default_unit_taxes();
 			self::migrate_gateway_defaults();
 		} catch ( \Throwable $e ) {
 			error_log( 'RentByHosting activation error: ' . $e->getMessage() );
@@ -48,7 +50,63 @@ class Installer {
 			\RentByHosting\Booking\Store::backfill_user_ids();
 		}
 		self::migrate_tax_settings();
+		self::migrate_unit_taxes();
+		self::migrate_default_unit_taxes();
 		self::migrate_gateway_defaults();
+	}
+
+	/**
+	 * Store default state, county, and city rates on units that do not have them yet.
+	 */
+	public static function migrate_unit_taxes(): void {
+		if ( get_option( 'rh_unit_taxes_ready' ) ) {
+			return;
+		}
+
+		$units = \RentByHosting\PostTypes\CondoUnit::all();
+		if ( empty( $units ) ) {
+			return;
+		}
+
+		$rates = \RentByHosting\Settings::default_location_taxes();
+		foreach ( $units as $unit ) {
+			self::copy_unit_taxes( (int) $unit->ID, $rates );
+		}
+
+		update_option( 'rh_unit_taxes_ready', 1 );
+	}
+
+	/**
+	 * Seed every condo unit with the default state, county, and city rates once.
+	 */
+	public static function migrate_default_unit_taxes(): void {
+		if ( get_option( 'rh_unit_tax_defaults_ready' ) ) {
+			return;
+		}
+
+		$rates = \RentByHosting\Settings::default_location_taxes();
+		foreach ( \RentByHosting\PostTypes\CondoUnit::all() as $unit ) {
+			update_post_meta( (int) $unit->ID, '_rh_tax_state', $rates['state'] );
+			update_post_meta( (int) $unit->ID, '_rh_tax_county', $rates['county'] );
+			update_post_meta( (int) $unit->ID, '_rh_tax_city', $rates['city'] );
+		}
+
+		update_option( 'rh_unit_tax_defaults_ready', 1 );
+	}
+
+	/**
+	 * Store state, county, and city rates on a unit when those values are missing.
+	 *
+	 * @param int                  $unit_id Condo unit ID.
+	 * @param array<string, float> $rates   Rates keyed by state, county, and city.
+	 */
+	public static function copy_unit_taxes( int $unit_id, array $rates ): void {
+		foreach ( array( 'state', 'county', 'city' ) as $key ) {
+			$meta_key = '_rh_tax_' . $key;
+			if ( ! metadata_exists( 'post', $unit_id, $meta_key ) ) {
+				update_post_meta( $unit_id, $meta_key, \RentByHosting\Settings::clamp_tax_rate( $rates[ $key ] ?? 0 ) );
+			}
+		}
 	}
 
 	/**
@@ -61,10 +119,11 @@ class Installer {
 		}
 
 		$changed = false;
-		foreach ( array( 'tax_state', 'tax_county', 'tax_city' ) as $key ) {
-			if ( ! isset( $stored[ $key ] ) ) {
-				$stored[ $key ] = 0;
-				$changed        = true;
+		$defaults = \RentByHosting\Settings::default_location_taxes();
+		foreach ( array( 'tax_state' => 'state', 'tax_county' => 'county', 'tax_city' => 'city' ) as $setting => $key ) {
+			if ( ! isset( $stored[ $setting ] ) ) {
+				$stored[ $setting ] = $defaults[ $key ];
+				$changed            = true;
 			}
 		}
 
@@ -145,9 +204,9 @@ class Installer {
 			'check_in_time'          => '15:00',
 			'check_out_time'         => '11:00',
 			'tax_rate'               => 0,
-			'tax_state'              => 0,
-			'tax_county'             => 0,
-			'tax_city'               => 0,
+			'tax_state'              => 6,
+			'tax_county'             => 6,
+			'tax_city'               => 1,
 			'payment_policy'         => 'full',
 			'deposit_amount'         => 0,
 			'deposit_percent'        => 30,

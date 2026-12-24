@@ -86,7 +86,7 @@ class Admin {
 					'prev'     => __( 'Previous month', 'rentbyhosting' ),
 					'next'     => __( 'Next month', 'rentbyhosting' ),
 					'today'    => __( 'Today', 'rentbyhosting' ),
-					'help'     => __( 'Use the form below to set range and weekday rates. The Calendar screen shows live inventory.', 'rentbyhosting' ),
+					'help'     => __( 'Click a start date and an end date on the calendar to fill the rule below. The Calendar screen shows live inventory.', 'rentbyhosting' ),
 					'weekdays' => array(
 						__( 'Sun', 'rentbyhosting' ),
 						__( 'Mon', 'rentbyhosting' ),

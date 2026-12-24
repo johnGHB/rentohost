@@ -183,6 +183,28 @@
 	color: #fff;
 	font-weight: 600;
 }
+.rh-pricing-grid td[data-date] {
+	cursor: pointer;
+}
+.rh-pricing-grid td[data-date]:hover {
+	background: #eef3f8;
+}
+.rh-pricing-grid td.is-selected {
+	background: rgba(27, 54, 93, 0.16);
+}
+.rh-pricing-grid td.is-range-start,
+.rh-pricing-grid td.is-range-end {
+	background: #1b365d;
+	color: #fff;
+	font-weight: 600;
+}
+.rh-pricing-grid td.is-range-start span,
+.rh-pricing-grid td.is-range-end span,
+.rh-pricing-grid td.is-today.is-range-start span,
+.rh-pricing-grid td.is-today.is-range-end span {
+	background: transparent;
+	color: #fff;
+}
 @media (max-width: 782px) {
 	.rh-pricing-months {
 		grid-template-columns: 1fr;

@@ -13,6 +13,10 @@
 	var weekdays = i18n.weekdays || ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 	var today = startOfDay(new Date());
 	var view = new Date(today.getFullYear(), today.getMonth(), 1);
+	var rangeStart = '';
+	var rangeEnd = '';
+	var startInput = document.querySelector('.rh-form-grid input[name="start_date"]');
+	var endInput = document.querySelector('.rh-form-grid input[name="end_date"]');
 
 	function startOfDay(date) {
 		return new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -24,6 +28,67 @@
 
 	function sameDay(a, b) {
 		return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+	}
+
+	function ymd(date) {
+		var month = String(date.getMonth() + 1);
+		var day = String(date.getDate());
+		if (month.length < 2) {
+			month = '0' + month;
+		}
+		if (day.length < 2) {
+			day = '0' + day;
+		}
+		return date.getFullYear() + '-' + month + '-' + day;
+	}
+
+	function orderedRange() {
+		if (!rangeStart) {
+			return { from: '', to: '' };
+		}
+		if (!rangeEnd) {
+			return { from: rangeStart, to: rangeStart };
+		}
+		return rangeStart <= rangeEnd
+			? { from: rangeStart, to: rangeEnd }
+			: { from: rangeEnd, to: rangeStart };
+	}
+
+	function paintSelection() {
+		var range = orderedRange();
+		root.querySelectorAll('.rh-pricing-grid td[data-date]').forEach(function (cell) {
+			var date = cell.getAttribute('data-date');
+			cell.classList.toggle('is-selected', !!(range.from && date >= range.from && date <= range.to));
+			cell.classList.toggle('is-range-start', date === range.from);
+			cell.classList.toggle('is-range-end', date === range.to);
+		});
+	}
+
+	function syncInputs() {
+		var range = orderedRange();
+		if (startInput) {
+			startInput.value = range.from;
+		}
+		if (endInput) {
+			endInput.value = rangeEnd ? range.to : '';
+		}
+	}
+
+	function readInputs() {
+		rangeStart = startInput && startInput.value ? startInput.value : '';
+		rangeEnd = endInput && endInput.value ? endInput.value : '';
+		paintSelection();
+	}
+
+	function selectDate(date) {
+		if (!rangeStart || rangeEnd) {
+			rangeStart = date;
+			rangeEnd = '';
+		} else {
+			rangeEnd = date;
+		}
+		syncInputs();
+		paintSelection();
 	}
 
 	function renderMonth(year, month) {
@@ -55,7 +120,7 @@
 			if (date.getDay() === 0 || date.getDay() === 6) {
 				classes.push('is-weekend');
 			}
-			html += '<td' + (classes.length ? ' class="' + classes.join(' ') + '"' : '') + '><span>' + day + '</span></td>';
+			html += '<td data-date="' + ymd(date) + '"' + (classes.length ? ' class="' + classes.join(' ') + '"' : '') + '><span>' + day + '</span></td>';
 			cell++;
 		}
 
@@ -80,7 +145,7 @@
 		html += renderMonth(view.getFullYear(), view.getMonth());
 		html += renderMonth(next.getFullYear(), next.getMonth());
 		html += '</div>';
-		html += '<p class="description">' + (i18n.help || 'Use the form below to set range and weekday rates. The Calendar screen shows live inventory.') + '</p>';
+		html += '<p class="description">' + (i18n.help || 'Click a start date and an end date on the calendar to fill the rule below.') + '</p>';
 		root.innerHTML = html;
 
 		root.querySelector('.rh-pricing-prev').addEventListener('click', function () {
@@ -95,8 +160,27 @@
 			view = new Date(today.getFullYear(), today.getMonth(), 1);
 			render();
 		});
+		paintSelection();
 	}
 
+	root.addEventListener('click', function (ev) {
+		var cell = ev.target.closest('td[data-date]');
+		if (!cell || !root.contains(cell)) {
+			return;
+		}
+		selectDate(cell.getAttribute('data-date'));
+	});
+
+	if (startInput) {
+		startInput.addEventListener('change', readInputs);
+		startInput.addEventListener('input', readInputs);
+	}
+	if (endInput) {
+		endInput.addEventListener('change', readInputs);
+		endInput.addEventListener('input', readInputs);
+	}
+
+	readInputs();
 	render();
 	}
 

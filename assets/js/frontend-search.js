@@ -111,7 +111,7 @@
 			var btn = document.createElement('button');
 			btn.type = 'button';
 			btn.className = 'rh-btn rh-btn-primary';
-			btn.textContent = rhApp.i18n.select;
+			btn.textContent = (rhApp.i18n && rhApp.i18n.select) || 'Book Now';
 			btn.addEventListener('click', function () {
 				openCheckout(root, item, stay);
 			});

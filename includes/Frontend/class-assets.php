@@ -73,7 +73,7 @@ class Assets {
 					'searching'   => __( 'Searching availability…', 'rentbyhosting' ),
 					'none'        => __( 'No condo units available for those dates and occupancy.', 'rentbyhosting' ),
 					'error'       => __( 'Something went wrong. Please try again.', 'rentbyhosting' ),
-					'select'      => __( 'Select', 'rentbyhosting' ),
+					'select'      => __( 'Book Now', 'rentbyhosting' ),
 					'from'        => __( 'From', 'rentbyhosting' ),
 					'night'       => __( 'night', 'rentbyhosting' ),
 					'nights'      => __( 'nights', 'rentbyhosting' ),

@@ -163,7 +163,9 @@ class ReservationsPage {
 						echo esc_html(
 							sprintf(
 								/* translators: 1: policy percent, 2: cancellation base, 3: refund amount */
-								__( 'Policy return is %1$s%% of %2$s. Refund due from payments received: %3$s. Change the percent to override the policy.', 'rentbyhosting' ),
+								! empty( $quote['post_check_in'] )
+									? __( 'After check-in, the cancellation amount is the nightly stay total without fees or taxes. Policy return is %1$s%% of %2$s. Refund due from payments received: %3$s. Change the percent to override the policy.', 'rentbyhosting' )
+									: __( 'Policy return is %1$s%% of %2$s. Refund due from payments received: %3$s. Change the percent to override the policy.', 'rentbyhosting' ),
 								rtrim( rtrim( number_format_i18n( (float) $quote['policy_percent'], 2 ), '0' ), '.' ),
 								Settings::format_money( (float) $quote['base'] ),
 								Settings::format_money( (float) $quote['refund'] )

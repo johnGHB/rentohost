@@ -123,7 +123,7 @@ class Cancellation {
 	}
 
 	/**
-	 * Whether a guest or admin can still cancel this reservation.
+	 * Whether a guest can still cancel this reservation from My Account.
 	 *
 	 * @param array $reservation Reservation.
 	 * @return bool
@@ -134,13 +134,7 @@ class Cancellation {
 			return false;
 		}
 
-		$check_out = Dates::parse( (string) ( $reservation['check_out'] ?? '' ) );
-		if ( ! $check_out ) {
-			return false;
-		}
-
-		$today = new \DateTimeImmutable( 'now', wp_timezone() );
-		return $today->format( 'Y-m-d' ) <= $check_out->format( 'Y-m-d' );
+		return ! self::is_post_check_in( $reservation, new \DateTimeImmutable( 'now', wp_timezone() ) );
 	}
 
 	/**
@@ -170,10 +164,11 @@ class Cancellation {
 	public static function quote( array $reservation, ?\DateTimeImmutable $now = null, $percent = null ): array {
 		$now          = $now ?: new \DateTimeImmutable( 'now', wp_timezone() );
 		$post_checkin = self::is_post_check_in( $reservation, $now );
-		$cleaning     = $post_checkin ? self::cleaning_fee_total( $reservation ) : 0.0;
+		$fees         = $post_checkin ? (float) ( $reservation['fees_total'] ?? 0 ) : 0.0;
 		$taxes        = $post_checkin ? (float) ( $reservation['tax_total'] ?? 0 ) : 0.0;
 		$grand        = (float) ( $reservation['grand_total'] ?? 0 );
-		$base         = $post_checkin ? max( 0, round( $grand - $cleaning - $taxes, 2 ) ) : round( $grand, 2 );
+		$subtotal     = (float) ( $reservation['subtotal'] ?? 0 );
+		$base         = $post_checkin ? max( 0, round( $subtotal > 0 ? $subtotal : ( $grand - $fees - $taxes ), 2 ) ) : round( $grand, 2 );
 		$matched      = self::matching_rule( $reservation, $now );
 		$policy       = null !== $matched ? (float) $matched['percent'] : self::default_percent();
 		$applied      = null === $percent ? $policy : self::clamp_percent( $percent );
@@ -189,7 +184,7 @@ class Cancellation {
 			'refund'           => $refund,
 			'amount_paid'      => $paid,
 			'post_check_in'    => $post_checkin,
-			'cleaning_excluded'=> $cleaning,
+			'fees_excluded'    => $fees,
 			'tax_excluded'     => $taxes,
 			'rule'             => $matched,
 			'override'         => null !== $percent && abs( $applied - $policy ) > 0.0001,
@@ -254,24 +249,6 @@ class Cancellation {
 	public static function is_post_check_in( array $reservation, \DateTimeImmutable $now ): bool {
 		$check_in = self::check_in_datetime( $reservation );
 		return $check_in && $now >= $check_in;
-	}
-
-	/**
-	 * Cleaning fee total from reservation items.
-	 *
-	 * @param array $reservation Reservation.
-	 * @return float
-	 */
-	public static function cleaning_fee_total( array $reservation ): float {
-		$total = 0.0;
-		foreach ( (array) ( $reservation['items'] ?? array() ) as $item ) {
-			$name = (string) ( $item['name'] ?? '' );
-			if ( false === stripos( $name, 'clean' ) ) {
-				continue;
-			}
-			$total += (float) ( $item['amount'] ?? 0 ) * max( 1, (int) ( $item['qty'] ?? 1 ) );
-		}
-		return round( $total, 2 );
 	}
 
 	/**

@@ -71,6 +71,8 @@ $page_url = is_singular() ? (string) get_permalink() : home_url( '/' );
 									);
 									?>
 								</span>
+							<?php elseif ( in_array( (string) $row['status'], array( 'pending', 'confirmed' ), true ) && Cancellation::is_post_check_in( $row, new \DateTimeImmutable( 'now', wp_timezone() ) ) ) : ?>
+								<span class="rh-stay-refund rh-muted"><?php esc_html_e( 'After check-in, only an administrator can cancel this reservation.', 'rentbyhosting' ); ?></span>
 							<?php elseif ( $cancellable && $quote ) : ?>
 								<div class="rh-stay-cancel">
 									<p class="rh-muted">

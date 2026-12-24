@@ -159,7 +159,7 @@ class SettingsPage {
 				</table>
 
 				<h2><?php esc_html_e( 'Cancellation', 'rentbyhosting' ); ?></h2>
-				<p class="description"><?php esc_html_e( 'Guests can cancel their reservations from My Account. If more than one rule matches, the rule with the shortest period is used. Fees and taxes are included in the cancellation amount before check-in. After check-in, cleaning fees and taxes are left out of the calculation. Administrators can override the return percent on the reservation.', 'rentbyhosting' ); ?></p>
+				<p class="description"><?php esc_html_e( 'Guests can cancel their reservations from My Account before check-in. After check-in, only an administrator can cancel. If more than one rule matches, the rule with the shortest period is used. Fees and taxes are included in the cancellation amount before check-in. After check-in, fees and taxes are left out of the refund. Administrators can override the return percent on the reservation.', 'rentbyhosting' ); ?></p>
 				<table class="form-table">
 					<tr>
 						<th><?php esc_html_e( 'Default return (%)', 'rentbyhosting' ); ?></th>

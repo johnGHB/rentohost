@@ -19,8 +19,14 @@
 		return root.querySelector(sel);
 	}
 
-	function showAlert(root, message) {
-		var el = qs(root, '.rh-alert');
+	function showAlert(root, message, scope) {
+		var top = qs(root, '.rh-alert');
+		var local = scope ? qs(scope, '.rh-alert') : null;
+		var el = local || top;
+		if (top && local) {
+			top.hidden = true;
+			top.textContent = '';
+		}
 		if (!el) {
 			return;
 		}
@@ -210,6 +216,8 @@
 	function openCheckout(root, item, stay) {
 		var box = qs(root, '.rh-checkout');
 		box.hidden = false;
+		box.innerHTML = '<div class="rh-alert" hidden></div>';
+		showAlert(root, '');
 		var extras = '';
 		request('quote', {
 			method: 'POST',
@@ -245,7 +253,8 @@
 				'<div class="rh-actions">' +
 				'<button type="button" class="rh-btn rh-btn-ghost rh-back">' + rhApp.i18n.back + '</button>' +
 				'<button type="submit" class="rh-btn rh-btn-primary">' + rhApp.i18n.confirm + '</button>' +
-				'</div></form>';
+				'</div>' +
+				'<div class="rh-alert" hidden></div></form>';
 
 			function selectedFees() {
 				return Array.prototype.map.call(box.querySelectorAll('input[name="fee"]:checked'), function (el) {
@@ -273,7 +282,7 @@
 			box.querySelectorAll('input[name="fee"]').forEach(function (el) {
 				el.addEventListener('change', function () {
 					refreshQuote().catch(function (err) {
-						showAlert(root, err.message);
+						showAlert(root, err.message, box);
 					});
 				});
 			});
@@ -314,11 +323,11 @@
 				}).then(function (result) {
 					return afterCheckout(root, box, result);
 				}).catch(function (err) {
-					showAlert(root, err.message);
+					showAlert(root, err.message, box);
 				});
 			});
 		}).catch(function (err) {
-			showAlert(root, err.message);
+			showAlert(root, err.message, box);
 		});
 	}
 
@@ -341,9 +350,10 @@
 		if (!buttons) {
 			buttons = '<p>' + rhApp.i18n.arrival + '</p>';
 		}
-		box.innerHTML = '<h3>' + reservation.code + '</h3>' + totalsList(result.quote) + '<div class="rh-actions">' + buttons + '</div><div class="rh-zelle-note" hidden></div>';
+		box.innerHTML = '<h3>' + reservation.code + '</h3>' + totalsList(result.quote) + '<div class="rh-actions">' + buttons + '</div><div class="rh-alert" hidden></div><div class="rh-zelle-note" hidden></div>';
 		box.querySelectorAll('[data-pay]').forEach(function (btn) {
 			btn.addEventListener('click', function () {
+				showAlert(root, '', box);
 				refreshNonce().then(function (nonce) {
 					return request('checkout/pay', {
 						method: 'POST',
@@ -362,7 +372,7 @@
 						showZelleNote(box, reservation, pay);
 					}
 				}).catch(function (err) {
-					showAlert(root, err.message);
+					showAlert(root, err.message, box);
 				});
 			});
 		});

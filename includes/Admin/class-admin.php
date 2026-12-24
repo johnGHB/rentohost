@@ -33,6 +33,7 @@ class Admin {
 		add_action( 'save_post_' . CondoUnit::SLUG, array( MetaBoxes::class, 'save_condo' ) );
 		add_filter( 'manage_' . CondoUnit::SLUG . '_posts_columns', array( __CLASS__, 'condo_columns' ) );
 		add_action( 'manage_' . CondoUnit::SLUG . '_posts_custom_column', array( __CLASS__, 'condo_column' ), 10, 2 );
+		Users::register();
 	}
 
 	/**

@@ -19,7 +19,7 @@ $condo_id = is_singular( \RentByHosting\PostTypes\CondoUnit::SLUG ) ? (int) get_
 		</div>
 		<div class="rh-field">
 			<label for="rh-check-out"><?php esc_html_e( 'Check-out', 'rentbyhosting' ); ?></label>
-			<input id="rh-check-out" type="date" name="check_out" required min="<?php echo esc_attr( $tomorrow ); ?>" value="<?php echo esc_attr( $tomorrow ); ?>" />
+			<input id="rh-check-out" type="date" name="check_out" required min="<?php echo esc_attr( $today ); ?>" value="<?php echo esc_attr( $tomorrow ); ?>" />
 		</div>
 		<div class="rh-field">
 			<label for="rh-adults"><?php esc_html_e( 'Adults', 'rentbyhosting' ); ?></label>

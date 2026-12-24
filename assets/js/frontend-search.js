@@ -395,6 +395,13 @@
 		if (!form) {
 			return;
 		}
+		form.check_in.addEventListener('change', function () {
+			if (!form.check_in.value) {
+				return;
+			}
+			form.check_out.min = form.check_in.value;
+			form.check_out.value = form.check_in.value;
+		});
 		form.addEventListener('submit', function (ev) {
 			ev.preventDefault();
 			showAlert(root, '');

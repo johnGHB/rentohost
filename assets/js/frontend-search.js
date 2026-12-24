@@ -213,7 +213,7 @@
 		return html;
 	}
 
-	function openCheckout(root, item, stay) {
+	function openCheckout(root, item, stay, errorMessage) {
 		var box = qs(root, '.rh-checkout');
 		box.hidden = false;
 		box.innerHTML = '<div class="rh-alert" hidden></div>';
@@ -321,11 +321,14 @@
 						}
 					});
 				}).then(function (result) {
-					return afterCheckout(root, box, result);
+					return afterCheckout(root, box, result, item, stay);
 				}).catch(function (err) {
 					showAlert(root, err.message, box);
 				});
 			});
+			if (errorMessage) {
+				showAlert(root, errorMessage, box);
+			}
 		}).catch(function (err) {
 			showAlert(root, err.message, box);
 		});
@@ -336,7 +339,7 @@
 		return '<h3>' + escapeHtml(label) + ': ' + escapeHtml(code || '') + '</h3>';
 	}
 
-	function afterCheckout(root, box, result) {
+	function afterCheckout(root, box, result, item, stay) {
 		var reservation = result.reservation;
 		if (reservation.status === 'confirmed' || Number(reservation.amount_due) <= 0) {
 			box.innerHTML = '<div class="rh-confirm-card">' + reservationHeading(reservation.code) + '<p>' + reservation.accommodation_title + '</p><p>' + reservation.check_in + ' → ' + reservation.check_out + '</p></div>';
@@ -362,10 +365,6 @@
 					note.hidden = true;
 					note.textContent = '';
 				}
-				if (btn.getAttribute('data-pay') === 'zelle' && !String(rhApp.zelle || '').trim()) {
-					showAlert(root, rhApp.i18n.zelleMissing || 'Zelle identity has not been set.', box);
-					return;
-				}
 				refreshNonce().then(function (nonce) {
 					return request('checkout/pay', {
 						method: 'POST',
@@ -384,7 +383,7 @@
 						showZelleNote(box, reservation, pay);
 					}
 				}).catch(function (err) {
-					showAlert(root, err.message, box);
+					openCheckout(root, item, stay, err.message);
 				});
 			});
 		});

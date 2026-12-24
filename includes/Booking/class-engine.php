@@ -139,9 +139,17 @@ class Engine {
 		self::attach_hold_to_reservation( $assigned['unit_id'], $nights, $reservation_id, $hold );
 
 		$reservation = Store::get( $reservation_id );
+		if ( ! $reservation ) {
+			self::delete( $reservation_id );
+			return new \WP_Error( 'rh_save_failed', __( 'Could not save the reservation.', 'rentbyhosting' ), array( 'status' => 500 ) );
+		}
 
 		if ( 'arrival' === $policy || $quote['amount_due'] <= 0 ) {
-			self::confirm( $reservation_id, 'arrival', 'pay-on-arrival' );
+			$confirmed = self::confirm( $reservation_id, 'arrival', 'pay-on-arrival' );
+			if ( is_wp_error( $confirmed ) ) {
+				self::delete( $reservation_id );
+				return $confirmed;
+			}
 			$reservation = Store::get( $reservation_id );
 		}
 
@@ -246,6 +254,24 @@ class Engine {
 		$updated = Store::get( $reservation_id );
 		do_action( 'rh_reservation_cancelled', $updated, $reason );
 		return $updated;
+	}
+
+	/**
+	 * Drop an unpaid pending reservation after a checkout payment error.
+	 *
+	 * @param int $reservation_id Reservation ID.
+	 * @return true|\WP_Error
+	 */
+	public static function discard_unpaid( int $reservation_id ) {
+		$row = Store::get( $reservation_id );
+		if ( ! $row ) {
+			return true;
+		}
+		if ( 'pending' !== $row['status'] ) {
+			return new \WP_Error( 'rh_keep', __( 'This reservation cannot be discarded.', 'rentbyhosting' ) );
+		}
+
+		return self::delete( $reservation_id );
 	}
 
 	/**

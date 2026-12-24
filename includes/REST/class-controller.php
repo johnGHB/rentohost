@@ -304,21 +304,23 @@ class Controller {
 		}
 
 		$method = sanitize_key( $params['payment_method'] ?? '' );
+		$result = null;
 		if ( 'stripe' === $method ) {
-			return rest_ensure_response( Stripe::create_session( $row ) );
-		}
-		if ( 'paypal' === $method ) {
-			return rest_ensure_response( PayPal::create_order( $row ) );
-		}
-		if ( 'zelle' === $method ) {
+			$result = Stripe::create_session( $row );
+		} elseif ( 'paypal' === $method ) {
+			$result = PayPal::create_order( $row );
+		} elseif ( 'zelle' === $method ) {
 			$result = Zelle::instructions( $row );
-			if ( is_wp_error( $result ) ) {
-				return $result;
-			}
-			return rest_ensure_response( $result );
+		} else {
+			$result = new \WP_Error( 'rh_gateway', __( 'Unsupported payment method.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
 
-		return new \WP_Error( 'rh_gateway', __( 'Unsupported payment method.', 'rentbyhosting' ), array( 'status' => 400 ) );
+		if ( is_wp_error( $result ) ) {
+			BookingEngine::discard_unpaid( (int) $row['id'] );
+			return $result;
+		}
+
+		return rest_ensure_response( $result );
 	}
 
 	/**

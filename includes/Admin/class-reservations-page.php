@@ -40,6 +40,11 @@ class ReservationsPage {
 		if ( 'cancel' === $action ) {
 			Engine::cancel( $id, 'admin' );
 		}
+		if ( 'delete' === $action ) {
+			Engine::delete( $id );
+			wp_safe_redirect( admin_url( 'admin.php?page=rentbyhosting-reservations' ) );
+			exit;
+		}
 		wp_safe_redirect( admin_url( 'admin.php?page=rentbyhosting-reservations&id=' . $id ) );
 		exit;
 	}
@@ -125,12 +130,14 @@ class ReservationsPage {
 		}
 		$confirm = wp_nonce_url( admin_url( 'admin.php?page=rentbyhosting-reservations&id=' . $id . '&rh_action=confirm' ), 'rh_reservation_action' );
 		$cancel  = wp_nonce_url( admin_url( 'admin.php?page=rentbyhosting-reservations&id=' . $id . '&rh_action=cancel' ), 'rh_reservation_action' );
+		$delete  = wp_nonce_url( admin_url( 'admin.php?page=rentbyhosting-reservations&id=' . $id . '&rh_action=delete' ), 'rh_reservation_action' );
 		?>
 		<div class="wrap rh-admin">
 			<h1><?php echo esc_html( $row['code'] ); ?></h1>
 			<p>
 				<a href="<?php echo esc_url( $confirm ); ?>" class="button button-primary"><?php esc_html_e( 'Mark confirmed', 'rentbyhosting' ); ?></a>
 				<a href="<?php echo esc_url( $cancel ); ?>" class="button"><?php esc_html_e( 'Cancel reservation', 'rentbyhosting' ); ?></a>
+				<a href="<?php echo esc_url( $delete ); ?>" class="button button-link-delete" onclick="return confirm('<?php echo esc_js( __( 'Delete this reservation? This cannot be undone.', 'rentbyhosting' ) ); ?>');"><?php esc_html_e( 'Delete reservation', 'rentbyhosting' ); ?></a>
 			</p>
 			<?php if ( 'pending' === $row['status'] && 'zelle' === $row['gateway'] ) : ?>
 				<p class="description"><?php esc_html_e( 'This reservation is waiting for a Zelle payment. Mark it confirmed after the payment is received.', 'rentbyhosting' ); ?></p>

@@ -244,6 +244,24 @@ class Store {
 	}
 
 	/**
+	 * Delete a reservation and its fee lines.
+	 *
+	 * @param int $id Reservation ID.
+	 * @return bool
+	 */
+	public static function delete( int $id ): bool {
+		global $wpdb;
+
+		if ( $id <= 0 ) {
+			return false;
+		}
+
+		$wpdb->delete( Schema::table( 'reservation_items' ), array( 'reservation_id' => $id ), array( '%d' ) );
+		$deleted = $wpdb->delete( Schema::table( 'reservations' ), array( 'id' => $id ), array( '%d' ) );
+		return false !== $deleted && $deleted > 0;
+	}
+
+	/**
 	 * Update status.
 	 *
 	 * @param int    $id     ID.

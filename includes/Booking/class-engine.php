@@ -249,6 +249,26 @@ class Engine {
 	}
 
 	/**
+	 * Permanently delete a reservation and free its inventory.
+	 *
+	 * @param int $reservation_id Reservation ID.
+	 * @return true|\WP_Error
+	 */
+	public static function delete( int $reservation_id ) {
+		$row = Store::get( $reservation_id );
+		if ( ! $row ) {
+			return new \WP_Error( 'rh_missing', __( 'Reservation not found.', 'rentbyhosting' ) );
+		}
+
+		Ledger::release_reservation( $reservation_id );
+		if ( ! Store::delete( $reservation_id ) ) {
+			return new \WP_Error( 'rh_delete_failed', __( 'Could not delete the reservation.', 'rentbyhosting' ) );
+		}
+
+		return true;
+	}
+
+	/**
 	 * Assign the condo unit under a transaction lock.
 	 *
 	 * @param int      $accommodation_id Condo ID.

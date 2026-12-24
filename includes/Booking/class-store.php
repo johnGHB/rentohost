@@ -282,6 +282,55 @@ class Store {
 	}
 
 	/**
+	 * Mark a reservation cancelled and store the return quote.
+	 *
+	 * @param int   $id   Reservation ID.
+	 * @param array $data Cancellation fields.
+	 */
+	public static function mark_cancelled( int $id, array $data ): void {
+		global $wpdb;
+		$wpdb->update(
+			Schema::table( 'reservations' ),
+			array(
+				'status'          => 'cancelled',
+				'cancelled_at'    => $data['cancelled_at'] ?? current_time( 'mysql' ),
+				'cancelled_by'    => sanitize_key( (string) ( $data['cancelled_by'] ?? '' ) ),
+				'cancel_percent'  => (float) ( $data['cancel_percent'] ?? 0 ),
+				'cancel_base'     => (float) ( $data['cancel_base'] ?? 0 ),
+				'cancel_refund'   => (float) ( $data['cancel_refund'] ?? 0 ),
+				'cancel_override' => empty( $data['cancel_override'] ) ? 0 : 1,
+				'updated_at'      => current_time( 'mysql' ),
+			),
+			array( 'id' => $id ),
+			array( '%s', '%s', '%s', '%f', '%f', '%f', '%d', '%s' ),
+			array( '%d' )
+		);
+	}
+
+	/**
+	 * Update the stored cancellation return after an admin override.
+	 *
+	 * @param int   $id   Reservation ID.
+	 * @param array $data Cancellation fields.
+	 */
+	public static function update_cancellation( int $id, array $data ): void {
+		global $wpdb;
+		$wpdb->update(
+			Schema::table( 'reservations' ),
+			array(
+				'cancel_percent'  => (float) ( $data['cancel_percent'] ?? 0 ),
+				'cancel_base'     => (float) ( $data['cancel_base'] ?? 0 ),
+				'cancel_refund'   => (float) ( $data['cancel_refund'] ?? 0 ),
+				'cancel_override' => empty( $data['cancel_override'] ) ? 0 : 1,
+				'updated_at'      => current_time( 'mysql' ),
+			),
+			array( 'id' => $id ),
+			array( '%f', '%f', '%f', '%d', '%s' ),
+			array( '%d' )
+		);
+	}
+
+	/**
 	 * Store gateway identifiers.
 	 *
 	 * @param int    $id      Reservation ID.
@@ -424,9 +473,12 @@ class Store {
 		$row['accommodation_id']    = (int) $row['accommodation_id'];
 		$row['unit_id']             = $row['unit_id'] ? (int) $row['unit_id'] : null;
 		$row['user_id']             = isset( $row['user_id'] ) ? (int) $row['user_id'] : 0;
-		foreach ( array( 'subtotal', 'fees_total', 'tax_total', 'tax_base', 'tax_state', 'tax_county', 'tax_city', 'tax_base_rate', 'tax_state_rate', 'tax_county_rate', 'tax_city_rate', 'grand_total', 'amount_due', 'amount_paid' ) as $money ) {
+		foreach ( array( 'subtotal', 'fees_total', 'tax_total', 'tax_base', 'tax_state', 'tax_county', 'tax_city', 'tax_base_rate', 'tax_state_rate', 'tax_county_rate', 'tax_city_rate', 'grand_total', 'amount_due', 'amount_paid', 'cancel_percent', 'cancel_base', 'cancel_refund' ) as $money ) {
 			$row[ $money ] = isset( $row[ $money ] ) ? (float) $row[ $money ] : 0.0;
 		}
+		$row['cancel_override'] = ! empty( $row['cancel_override'] );
+		$row['cancelled_by']    = (string) ( $row['cancelled_by'] ?? '' );
+		$row['cancelled_at']    = (string) ( $row['cancelled_at'] ?? '' );
 		$row['taxes'] = self::tax_lines_from_row( $row );
 		return $row;
 	}

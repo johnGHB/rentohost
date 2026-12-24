@@ -9,6 +9,8 @@ namespace RentByHosting\Frontend;
 
 defined( 'ABSPATH' ) || exit;
 
+use RentByHosting\Booking\Cancellation;
+use RentByHosting\Booking\Engine;
 use RentByHosting\Booking\Store;
 
 /**
@@ -52,6 +54,10 @@ class Accounts {
 		if ( 'logout' === $action ) {
 			wp_logout();
 			self::redirect();
+		}
+
+		if ( 'cancel' === $action ) {
+			self::cancel_reservation();
 		}
 
 		if ( is_user_logged_in() ) {
@@ -187,6 +193,9 @@ class Accounts {
 			'register_invalid'  => array( 'error', __( 'Enter your first name, last name, a valid email, and a password of at least 8 characters.', 'rentbyhosting' ) ),
 			'password_mismatch' => array( 'error', __( 'The passwords do not match.', 'rentbyhosting' ) ),
 			'register_failed'   => array( 'error', __( 'Could not create the account. Please try again.', 'rentbyhosting' ) ),
+			'cancelled'         => array( 'ok', __( 'Your reservation has been cancelled.', 'rentbyhosting' ) ),
+			'cancel_failed'     => array( 'error', __( 'Could not cancel that reservation.', 'rentbyhosting' ) ),
+			'cancel_denied'     => array( 'error', __( 'You can only cancel your own reservations.', 'rentbyhosting' ) ),
 		);
 
 		if ( ! isset( $map[ $code ] ) ) {
@@ -207,6 +216,29 @@ class Accounts {
 	 */
 	public static function claim_reservations( int $user_id, string $email ): void {
 		Store::claim_for_user( $user_id, $email );
+	}
+
+	/**
+	 * Cancel a reservation owned by the logged-in guest.
+	 */
+	private static function cancel_reservation(): void {
+		if ( ! is_user_logged_in() ) {
+			self::redirect( 'cancel_denied' );
+		}
+
+		$user = wp_get_current_user();
+		$id   = (int) ( $_POST['reservation_id'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$row  = $id ? Store::get( $id ) : null;
+		if ( ! $row || ! Cancellation::guest_owns( $row, $user ) ) {
+			self::redirect( 'cancel_denied' );
+		}
+
+		$result = Engine::cancel( $id, 'guest', null, 'guest' );
+		if ( is_wp_error( $result ) ) {
+			self::redirect( 'cancel_failed' );
+		}
+
+		self::redirect( 'cancelled' );
 	}
 
 	/**

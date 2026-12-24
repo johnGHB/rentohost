@@ -76,6 +76,25 @@
 .rh-admin .rh-tax-table input[type="number"] {
 	width: 8em;
 }
+.rh-admin .rh-cancel-rules {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	max-width: 960px;
+	margin: 12px 0;
+}
+.rh-admin .rh-cancel-rule {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	padding: 10px 12px;
+}
+.rh-admin .rh-cancel-rule input[type="number"] {
+	width: 6em;
+}
 .rh-occupancy-table-wrap {
 	overflow-x: auto;
 	background: #fff;

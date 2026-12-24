@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.24
+Stable tag: 1.3.25
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,7 +25,8 @@ RentByHosting manages each condo unit as a bookable listing.
 * Ledger-backed availability search
 * Two-way iCal channel manager
 * Stripe Checkout, PayPal Standard, and Zelle
-* Guest account shortcode `[rentbyhosting_account]` with login, registration, and WordPress users
+* Guest account shortcode `[rentbyhosting_account]` with login, registration, WordPress users, and reservation cancellation
+* Cancellation rules in Settings for return percentages by time since reservation or before check-in
 * Gutenberg blocks and Elementor widgets
 * REST API under `/wp-json/rentbyhosting/v1/`
 
@@ -50,6 +51,9 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.25 =
+* Let guests cancel reservations from My Account using Settings cancellation rules, and let administrators override the return percent
 
 = 1.3.24 =
 * Collect first name and last name at checkout and account registration

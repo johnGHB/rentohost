@@ -9,6 +9,7 @@ namespace RentByHosting\Admin;
 
 defined( 'ABSPATH' ) || exit;
 
+use RentByHosting\Booking\Cancellation;
 use RentByHosting\Settings;
 
 /**
@@ -50,6 +51,7 @@ class SettingsPage {
 			'stripe_whsec'      => 'sanitize_text_field',
 			'paypal_email'      => 'sanitize_email',
 			'zelle_identity'    => 'sanitize_text_field',
+			'cancellation_default_percent' => 'floatval',
 		);
 
 		foreach ( $map as $key => $cb ) {
@@ -61,6 +63,9 @@ class SettingsPage {
 		if ( isset( $current['tax_rate'] ) ) {
 			$current['tax_rate'] = max( 0, min( 100, round( (float) $current['tax_rate'], 4 ) ) );
 		}
+
+		$current['cancellation_default_percent'] = Cancellation::clamp_percent( $current['cancellation_default_percent'] ?? 0 );
+		$current['cancellation_rules']           = Cancellation::sanitize_rules( $posted['cancellation_rules'] ?? array() );
 
 		$current['stripe_enabled']   = empty( $posted['stripe_enabled'] ) ? 0 : 1;
 		$current['stripe_test_mode'] = empty( $posted['stripe_test_mode'] ) ? 0 : 1;
@@ -153,6 +158,52 @@ class SettingsPage {
 					</tr>
 				</table>
 
+				<h2><?php esc_html_e( 'Cancellation', 'rentbyhosting' ); ?></h2>
+				<p class="description"><?php esc_html_e( 'Guests can cancel their reservations from My Account. If more than one rule matches, the rule with the shortest period is used. Fees and taxes are included in the cancellation amount before check-in. After check-in, cleaning fees and taxes are left out of the calculation. Administrators can override the return percent on the reservation.', 'rentbyhosting' ); ?></p>
+				<table class="form-table">
+					<tr>
+						<th><?php esc_html_e( 'Default return (%)', 'rentbyhosting' ); ?></th>
+						<td>
+							<input type="number" step="0.01" min="0" max="100" name="rh[cancellation_default_percent]" value="<?php echo esc_attr( (string) ( $s['cancellation_default_percent'] ?? 0 ) ); ?>" />
+							<p class="description"><?php esc_html_e( 'Used when no cancellation rule matches.', 'rentbyhosting' ); ?></p>
+						</td>
+					</tr>
+				</table>
+				<?php
+				$rules = Cancellation::rules();
+				if ( empty( $rules ) ) {
+					$rules = array(
+						array(
+							'percent'     => 0,
+							'period'      => 1,
+							'unit'        => 'days',
+							'relative_to' => 'reservation',
+						),
+					);
+				}
+				?>
+				<div id="rh-cancel-rules" class="rh-cancel-rules">
+					<?php foreach ( $rules as $index => $rule ) : ?>
+						<?php self::cancellation_rule_row( (int) $index, $rule ); ?>
+					<?php endforeach; ?>
+				</div>
+				<p>
+					<button type="button" class="button" id="rh-add-cancel-rule"><?php esc_html_e( 'Add cancellation rule', 'rentbyhosting' ); ?></button>
+				</p>
+				<template id="rh-cancel-rule-template">
+					<?php
+					self::cancellation_rule_row(
+						'__i__',
+						array(
+							'percent'     => 0,
+							'period'      => 1,
+							'unit'        => 'days',
+							'relative_to' => 'reservation',
+						)
+					);
+					?>
+				</template>
+
 				<h2><?php esc_html_e( 'Stripe', 'rentbyhosting' ); ?></h2>
 				<table class="form-table">
 					<tr>
@@ -236,6 +287,40 @@ class SettingsPage {
 
 				<?php submit_button( __( 'Save settings', 'rentbyhosting' ) ); ?>
 			</form>
+		</div>
+		<?php
+	}
+
+	/**
+	 * One cancellation rule row.
+	 *
+	 * @param int|string           $index Row index.
+	 * @param array<string, mixed> $rule  Rule values.
+	 */
+	private static function cancellation_rule_row( $index, array $rule ): void {
+		$units = array(
+			'hours'  => __( 'hours', 'rentbyhosting' ),
+			'days'   => __( 'days', 'rentbyhosting' ),
+			'weeks'  => __( 'weeks', 'rentbyhosting' ),
+			'months' => __( 'months', 'rentbyhosting' ),
+		);
+		?>
+		<div class="rh-cancel-rule">
+			<span><?php esc_html_e( 'Return', 'rentbyhosting' ); ?></span>
+			<input type="number" step="0.01" min="0" max="100" name="rh[cancellation_rules][<?php echo esc_attr( (string) $index ); ?>][percent]" value="<?php echo esc_attr( (string) ( $rule['percent'] ?? 0 ) ); ?>" />
+			<span><?php esc_html_e( '% if cancelled within', 'rentbyhosting' ); ?></span>
+			<input type="number" min="1" step="1" name="rh[cancellation_rules][<?php echo esc_attr( (string) $index ); ?>][period]" value="<?php echo esc_attr( (string) ( $rule['period'] ?? 1 ) ); ?>" />
+			<select name="rh[cancellation_rules][<?php echo esc_attr( (string) $index ); ?>][unit]">
+				<?php foreach ( $units as $value => $label ) : ?>
+					<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $rule['unit'] ?? 'days', $value ); ?>><?php echo esc_html( $label ); ?></option>
+				<?php endforeach; ?>
+			</select>
+			<span><?php esc_html_e( 'of', 'rentbyhosting' ); ?></span>
+			<select name="rh[cancellation_rules][<?php echo esc_attr( (string) $index ); ?>][relative_to]">
+				<option value="reservation" <?php selected( $rule['relative_to'] ?? 'reservation', 'reservation' ); ?>><?php esc_html_e( 'reservation', 'rentbyhosting' ); ?></option>
+				<option value="check_in" <?php selected( $rule['relative_to'] ?? '', 'check_in' ); ?>><?php esc_html_e( 'check-in', 'rentbyhosting' ); ?></option>
+			</select>
+			<button type="button" class="button rh-remove-cancel-rule"><?php esc_html_e( 'Remove', 'rentbyhosting' ); ?></button>
 		</div>
 		<?php
 	}

@@ -243,11 +243,13 @@ class Engine {
 	/**
 	 * Cancel a reservation and free inventory.
 	 *
-	 * @param int    $reservation_id Reservation ID.
-	 * @param string $reason         Optional reason.
+	 * @param int        $reservation_id Reservation ID.
+	 * @param string     $reason         Optional reason.
+	 * @param float|null $percent        Optional admin override percent.
+	 * @param string     $actor          guest|admin.
 	 * @return array|\WP_Error
 	 */
-	public static function cancel( int $reservation_id, string $reason = '' ) {
+	public static function cancel( int $reservation_id, string $reason = '', $percent = null, string $actor = 'admin' ) {
 		$row = Store::get( $reservation_id );
 		if ( ! $row ) {
 			return new \WP_Error( 'rh_missing', __( 'Reservation not found.', 'rentbyhosting' ) );
@@ -255,13 +257,58 @@ class Engine {
 		if ( 'cancelled' === $row['status'] ) {
 			return $row;
 		}
+		if ( 'guest' === $actor && ! Cancellation::is_cancellable( $row ) ) {
+			return new \WP_Error( 'rh_cancel', __( 'This reservation can no longer be cancelled.', 'rentbyhosting' ) );
+		}
 
-		Store::update_status( $reservation_id, 'cancelled' );
+		$quote = Cancellation::quote( $row, null, $percent );
+		Store::mark_cancelled(
+			$reservation_id,
+			array(
+				'cancelled_at'    => current_time( 'mysql' ),
+				'cancelled_by'    => sanitize_key( $actor ),
+				'cancel_percent'  => $quote['percent'],
+				'cancel_base'     => $quote['base'],
+				'cancel_refund'   => $quote['refund'],
+				'cancel_override' => ! empty( $quote['override'] ),
+			)
+		);
 		Ledger::release_reservation( $reservation_id );
 
 		$updated = Store::get( $reservation_id );
 		do_action( 'rh_reservation_cancelled', $updated, $reason );
 		return $updated;
+	}
+
+	/**
+	 * Override the stored cancellation return percent.
+	 *
+	 * @param int   $reservation_id Reservation ID.
+	 * @param float $percent        Return percent.
+	 * @return array|\WP_Error
+	 */
+	public static function override_cancellation( int $reservation_id, float $percent ) {
+		$row = Store::get( $reservation_id );
+		if ( ! $row ) {
+			return new \WP_Error( 'rh_missing', __( 'Reservation not found.', 'rentbyhosting' ) );
+		}
+		if ( 'cancelled' !== $row['status'] ) {
+			return new \WP_Error( 'rh_cancel', __( 'Only cancelled reservations can have the return percent overridden.', 'rentbyhosting' ) );
+		}
+
+		$when  = ! empty( $row['cancelled_at'] ) ? \DateTimeImmutable::createFromFormat( 'Y-m-d H:i:s', (string) $row['cancelled_at'], wp_timezone() ) : null;
+		$quote = Cancellation::quote( $row, $when ?: null, $percent );
+		Store::update_cancellation(
+			$reservation_id,
+			array(
+				'cancel_percent'  => $quote['percent'],
+				'cancel_base'     => $quote['base'],
+				'cancel_refund'   => $quote['refund'],
+				'cancel_override' => 1,
+			)
+		);
+
+		return Store::get( $reservation_id );
 	}
 
 	/**

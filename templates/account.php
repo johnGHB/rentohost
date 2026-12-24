@@ -7,6 +7,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
+use RentByHosting\Booking\Cancellation;
 use RentByHosting\Frontend\Accounts;
 use RentByHosting\Settings;
 
@@ -47,12 +48,51 @@ $page_url = is_singular() ? (string) get_permalink() : home_url( '/' );
 			<?php else : ?>
 				<ul class="rh-stay-list">
 					<?php foreach ( $reservations as $row ) : ?>
+						<?php
+						$cancellable = Cancellation::is_cancellable( $row );
+						$quote       = $cancellable ? Cancellation::quote( $row ) : null;
+						?>
 						<li>
 							<strong><?php echo esc_html( $row['code'] ); ?></strong>
 							<span><?php echo esc_html( $row['accommodation_title'] ); ?></span>
 							<span><?php echo esc_html( $row['check_in'] . ' → ' . $row['check_out'] ); ?></span>
 							<span><?php echo esc_html( ucfirst( (string) $row['status'] ) ); ?></span>
 							<span><?php echo esc_html( Settings::format_money( (float) $row['grand_total'] ) ); ?></span>
+							<?php if ( 'cancelled' === $row['status'] ) : ?>
+								<span class="rh-stay-refund">
+									<?php
+									echo esc_html(
+										sprintf(
+											/* translators: 1: percent, 2: refund amount */
+											__( 'Return %1$s%% · %2$s', 'rentbyhosting' ),
+											rtrim( rtrim( number_format_i18n( (float) $row['cancel_percent'], 2 ), '0' ), '.' ),
+											Settings::format_money( (float) $row['cancel_refund'] )
+										)
+									);
+									?>
+								</span>
+							<?php elseif ( $cancellable && $quote ) : ?>
+								<div class="rh-stay-cancel">
+									<p class="rh-muted">
+										<?php
+										echo esc_html(
+											sprintf(
+												/* translators: 1: percent, 2: refund amount */
+												__( 'Cancel now to return %1$s%% (%2$s).', 'rentbyhosting' ),
+												rtrim( rtrim( number_format_i18n( (float) $quote['percent'], 2 ), '0' ), '.' ),
+												Settings::format_money( (float) $quote['refund'] )
+											)
+										);
+										?>
+									</p>
+									<form method="post" action="<?php echo esc_url( $page_url ); ?>" onsubmit="return confirm('<?php echo esc_js( __( 'Cancel this reservation?', 'rentbyhosting' ) ); ?>');">
+										<input type="hidden" name="rh_account_action" value="cancel" />
+										<input type="hidden" name="reservation_id" value="<?php echo esc_attr( (string) $row['id'] ); ?>" />
+										<?php wp_nonce_field( 'rh_account', 'rh_account_nonce' ); ?>
+										<button type="submit" class="rh-btn rh-btn-ghost"><?php esc_html_e( 'Cancel reservation', 'rentbyhosting' ); ?></button>
+									</form>
+								</div>
+							<?php endif; ?>
 						</li>
 					<?php endforeach; ?>
 				</ul>

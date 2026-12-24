@@ -245,6 +245,8 @@ class Installer {
 			'zelle_identity'         => '',
 			'gateways_default_ready' => 1,
 			'paypal_live_default_ready' => 1,
+			'cancellation_default_percent' => 0,
+			'cancellation_rules'     => \RentByHosting\Booking\Cancellation::default_rules(),
 			'ical_token_salt'        => wp_generate_password( 32, false, false ),
 		);
 	}

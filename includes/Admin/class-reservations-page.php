@@ -9,6 +9,7 @@ namespace RentByHosting\Admin;
 
 defined( 'ABSPATH' ) || exit;
 
+use RentByHosting\Booking\Cancellation;
 use RentByHosting\Booking\Engine;
 use RentByHosting\Booking\Store;
 use RentByHosting\Settings;
@@ -22,23 +23,31 @@ class ReservationsPage {
 	 * Handle status actions.
 	 */
 	public static function handle(): void {
-		if ( empty( $_GET['page'] ) || 'rentbyhosting-reservations' !== $_GET['page'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$page = isset( $_REQUEST['page'] ) ? sanitize_key( wp_unslash( $_REQUEST['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( 'rentbyhosting-reservations' !== $page ) {
 			return;
 		}
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
-		if ( empty( $_GET['rh_action'] ) || empty( $_GET['id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+		$action = isset( $_REQUEST['rh_action'] ) ? sanitize_key( wp_unslash( $_REQUEST['rh_action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$id     = isset( $_REQUEST['id'] ) ? (int) $_REQUEST['id'] : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( '' === $action || $id <= 0 ) {
 			return;
 		}
+
 		check_admin_referer( 'rh_reservation_action' );
-		$id     = (int) $_GET['id'];
-		$action = sanitize_key( wp_unslash( $_GET['rh_action'] ) );
 		if ( 'confirm' === $action ) {
 			Engine::confirm( $id, 'manual', 'admin' );
 		}
 		if ( 'cancel' === $action ) {
-			Engine::cancel( $id, 'admin' );
+			$percent = isset( $_REQUEST['cancel_percent'] ) ? Cancellation::clamp_percent( wp_unslash( $_REQUEST['cancel_percent'] ) ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			Engine::cancel( $id, 'admin', $percent, 'admin' );
+		}
+		if ( 'override_cancel' === $action ) {
+			$percent = Cancellation::clamp_percent( wp_unslash( $_REQUEST['cancel_percent'] ?? 0 ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+			Engine::override_cancellation( $id, $percent );
 		}
 		if ( 'delete' === $action ) {
 			Engine::delete( $id );
@@ -129,16 +138,41 @@ class ReservationsPage {
 			return;
 		}
 		$confirm = wp_nonce_url( admin_url( 'admin.php?page=rentbyhosting-reservations&id=' . $id . '&rh_action=confirm' ), 'rh_reservation_action' );
-		$cancel  = wp_nonce_url( admin_url( 'admin.php?page=rentbyhosting-reservations&id=' . $id . '&rh_action=cancel' ), 'rh_reservation_action' );
 		$delete  = wp_nonce_url( admin_url( 'admin.php?page=rentbyhosting-reservations&id=' . $id . '&rh_action=delete' ), 'rh_reservation_action' );
+		$quote   = 'cancelled' === $row['status'] ? null : Cancellation::quote( $row );
 		?>
 		<div class="wrap rh-admin">
 			<h1><?php echo esc_html( $row['code'] ); ?></h1>
 			<p>
 				<a href="<?php echo esc_url( $confirm ); ?>" class="button button-primary"><?php esc_html_e( 'Mark confirmed', 'rentbyhosting' ); ?></a>
-				<a href="<?php echo esc_url( $cancel ); ?>" class="button"><?php esc_html_e( 'Cancel reservation', 'rentbyhosting' ); ?></a>
 				<a href="<?php echo esc_url( $delete ); ?>" class="button button-link-delete" onclick="return confirm('<?php echo esc_js( __( 'Delete this reservation? This cannot be undone.', 'rentbyhosting' ) ); ?>');"><?php esc_html_e( 'Delete reservation', 'rentbyhosting' ); ?></a>
 			</p>
+			<?php if ( 'cancelled' !== $row['status'] && $quote ) : ?>
+				<form method="post" class="rh-inline">
+					<?php wp_nonce_field( 'rh_reservation_action' ); ?>
+					<input type="hidden" name="page" value="rentbyhosting-reservations" />
+					<input type="hidden" name="id" value="<?php echo esc_attr( (string) $id ); ?>" />
+					<input type="hidden" name="rh_action" value="cancel" />
+					<label>
+						<?php esc_html_e( 'Return percent', 'rentbyhosting' ); ?>
+						<input type="number" step="0.01" min="0" max="100" name="cancel_percent" value="<?php echo esc_attr( (string) $quote['percent'] ); ?>" />
+					</label>
+					<?php submit_button( __( 'Cancel reservation', 'rentbyhosting' ), 'secondary', '', false ); ?>
+					<p class="description">
+						<?php
+						echo esc_html(
+							sprintf(
+								/* translators: 1: policy percent, 2: cancellation base, 3: refund amount */
+								__( 'Policy return is %1$s%% of %2$s. Refund due from payments received: %3$s. Change the percent to override the policy.', 'rentbyhosting' ),
+								rtrim( rtrim( number_format_i18n( (float) $quote['policy_percent'], 2 ), '0' ), '.' ),
+								Settings::format_money( (float) $quote['base'] ),
+								Settings::format_money( (float) $quote['refund'] )
+							)
+						);
+						?>
+					</p>
+				</form>
+			<?php endif; ?>
 			<?php if ( 'pending' === $row['status'] && 'zelle' === $row['gateway'] ) : ?>
 				<p class="description"><?php esc_html_e( 'This reservation is waiting for a Zelle payment. Mark it confirmed after the payment is received.', 'rentbyhosting' ); ?></p>
 			<?php endif; ?>
@@ -166,7 +200,26 @@ class ReservationsPage {
 				<tr><th><?php esc_html_e( 'Grand total', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['grand_total'] ) ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Collected / due', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['amount_paid'] ) . ' / ' . Settings::format_money( (float) $row['amount_due'] ) ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Gateway', 'rentbyhosting' ); ?></th><td><?php echo esc_html( $row['gateway'] . ' ' . $row['gateway_ref'] ); ?></td></tr>
+				<?php if ( 'cancelled' === $row['status'] ) : ?>
+					<tr><th><?php esc_html_e( 'Cancelled', 'rentbyhosting' ); ?></th><td><?php echo esc_html( trim( (string) $row['cancelled_at'] . ' · ' . (string) $row['cancelled_by'] ) ); ?></td></tr>
+					<tr><th><?php esc_html_e( 'Return percent', 'rentbyhosting' ); ?></th><td><?php echo esc_html( rtrim( rtrim( number_format_i18n( (float) $row['cancel_percent'], 2 ), '0' ), '.' ) . '%' . ( ! empty( $row['cancel_override'] ) ? ' (' . __( 'admin override', 'rentbyhosting' ) . ')' : '' ) ); ?></td></tr>
+					<tr><th><?php esc_html_e( 'Cancellation amount', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['cancel_base'] ) ); ?></td></tr>
+					<tr><th><?php esc_html_e( 'Refund due', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['cancel_refund'] ) ); ?></td></tr>
+				<?php endif; ?>
 			</table>
+			<?php if ( 'cancelled' === $row['status'] ) : ?>
+				<form method="post" class="rh-inline">
+					<?php wp_nonce_field( 'rh_reservation_action' ); ?>
+					<input type="hidden" name="page" value="rentbyhosting-reservations" />
+					<input type="hidden" name="id" value="<?php echo esc_attr( (string) $id ); ?>" />
+					<input type="hidden" name="rh_action" value="override_cancel" />
+					<label>
+						<?php esc_html_e( 'Override return percent', 'rentbyhosting' ); ?>
+						<input type="number" step="0.01" min="0" max="100" name="cancel_percent" value="<?php echo esc_attr( (string) $row['cancel_percent'] ); ?>" />
+					</label>
+					<?php submit_button( __( 'Save override', 'rentbyhosting' ), 'secondary', '', false ); ?>
+				</form>
+			<?php endif; ?>
 		</div>
 		<?php
 	}

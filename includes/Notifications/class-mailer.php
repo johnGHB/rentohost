@@ -106,6 +106,16 @@ class Mailer {
 			),
 			self::render( 'guest-cancelled', $reservation, array( 'reason' => $reason ) )
 		);
+
+		self::send(
+			(string) Settings::get( 'admin_email', get_option( 'admin_email' ) ),
+			sprintf(
+				/* translators: %s: booking code */
+				__( 'Reservation cancelled: %s', 'rentbyhosting' ),
+				$reservation['code']
+			),
+			self::render( 'guest-cancelled', $reservation, array( 'reason' => $reason ) )
+		);
 	}
 
 	/**

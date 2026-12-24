@@ -286,6 +286,19 @@
 	padding: 10px 0;
 	border-bottom: 1px solid var(--rh-line);
 }
+.rh-stay-cancel,
+.rh-stay-refund {
+	grid-column: 1 / -1;
+}
+.rh-stay-cancel {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+.rh-stay-cancel p { margin: 0; }
+.rh-stay-cancel form { margin: 0; }
 .rh-alert-ok {
 	background: #f0fff4;
 	color: #276749;

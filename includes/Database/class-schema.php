@@ -91,6 +91,7 @@ class Schema {
 			nights smallint(5) unsigned NOT NULL DEFAULT 1,
 			adults smallint(5) unsigned NOT NULL DEFAULT 1,
 			children smallint(5) unsigned NOT NULL DEFAULT 0,
+			user_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			guest_name varchar(191) NOT NULL DEFAULT '',
 			guest_email varchar(191) NOT NULL DEFAULT '',
 			guest_phone varchar(80) NOT NULL DEFAULT '',
@@ -121,7 +122,8 @@ class Schema {
 			UNIQUE KEY code (code),
 			KEY status (status),
 			KEY unit_dates (unit_id, check_in, check_out),
-			KEY guest_email (guest_email)
+			KEY guest_email (guest_email),
+			KEY user_id (user_id)
 		) {$charset};";
 
 		$items = "CREATE TABLE {$prefix}rh_reservation_items (

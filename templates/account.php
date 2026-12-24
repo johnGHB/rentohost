@@ -1,0 +1,114 @@
+<?php
+/**
+ * Guest account login and dashboard.
+ *
+ * @package RentByHosting
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+use RentByHosting\Frontend\Accounts;
+use RentByHosting\Settings;
+
+$notice   = Accounts::notice();
+$page_url = is_singular() ? (string) get_permalink() : home_url( '/' );
+?>
+<div class="rh-app rh-account">
+	<?php if ( $notice ) : ?>
+		<div class="rh-alert<?php echo 'error' === $notice['type'] ? '' : ' rh-alert-ok'; ?>"><?php echo esc_html( $notice['text'] ); ?></div>
+	<?php endif; ?>
+
+	<?php if ( is_user_logged_in() ) : ?>
+		<?php
+		$user         = wp_get_current_user();
+		$reservations = Accounts::reservations_for_user( $user );
+		?>
+		<div class="rh-account-head">
+			<div>
+				<h2 class="rh-heading"><?php esc_html_e( 'My account', 'rentbyhosting' ); ?></h2>
+				<p class="rh-muted"><?php echo esc_html( sprintf( /* translators: %s: guest display name */ __( 'Signed in as %s', 'rentbyhosting' ), $user->display_name ) ); ?></p>
+			</div>
+			<form method="post" action="<?php echo esc_url( $page_url ); ?>">
+				<input type="hidden" name="rh_account_action" value="logout" />
+				<?php wp_nonce_field( 'rh_account', 'rh_account_nonce' ); ?>
+				<button type="submit" class="rh-btn rh-btn-ghost"><?php esc_html_e( 'Log out', 'rentbyhosting' ); ?></button>
+			</form>
+		</div>
+
+		<div class="rh-account-card">
+			<h3><?php esc_html_e( 'Account details', 'rentbyhosting' ); ?></h3>
+			<p><?php echo esc_html( $user->display_name ); ?><br /><?php echo esc_html( $user->user_email ); ?></p>
+		</div>
+
+		<div class="rh-account-card">
+			<h3><?php esc_html_e( 'Reservations', 'rentbyhosting' ); ?></h3>
+			<?php if ( empty( $reservations ) ) : ?>
+				<p class="rh-muted"><?php esc_html_e( 'You have no reservations yet.', 'rentbyhosting' ); ?></p>
+			<?php else : ?>
+				<ul class="rh-stay-list">
+					<?php foreach ( $reservations as $row ) : ?>
+						<li>
+							<strong><?php echo esc_html( $row['code'] ); ?></strong>
+							<span><?php echo esc_html( $row['accommodation_title'] ); ?></span>
+							<span><?php echo esc_html( $row['check_in'] . ' → ' . $row['check_out'] ); ?></span>
+							<span><?php echo esc_html( ucfirst( (string) $row['status'] ) ); ?></span>
+							<span><?php echo esc_html( Settings::format_money( (float) $row['grand_total'] ) ); ?></span>
+						</li>
+					<?php endforeach; ?>
+				</ul>
+			<?php endif; ?>
+		</div>
+	<?php else : ?>
+		<h2 class="rh-heading"><?php esc_html_e( 'My account', 'rentbyhosting' ); ?></h2>
+		<p class="rh-muted"><?php esc_html_e( 'Log in to see your reservations, or create an account.', 'rentbyhosting' ); ?></p>
+
+		<div class="rh-account-grid">
+			<form class="rh-account-form" method="post" action="<?php echo esc_url( $page_url ); ?>">
+				<h3><?php esc_html_e( 'Log in', 'rentbyhosting' ); ?></h3>
+				<input type="hidden" name="rh_account_action" value="login" />
+				<?php wp_nonce_field( 'rh_account', 'rh_account_nonce' ); ?>
+				<div class="rh-field">
+					<label for="rh-login"><?php esc_html_e( 'Email or username', 'rentbyhosting' ); ?></label>
+					<input id="rh-login" type="text" name="rh_login" autocomplete="username" required />
+				</div>
+				<div class="rh-field">
+					<label for="rh-password"><?php esc_html_e( 'Password', 'rentbyhosting' ); ?></label>
+					<input id="rh-password" type="password" name="rh_password" autocomplete="current-password" required />
+				</div>
+				<label class="rh-remember">
+					<input type="checkbox" name="rh_remember" value="1" />
+					<?php esc_html_e( 'Remember me', 'rentbyhosting' ); ?>
+				</label>
+				<div class="rh-actions">
+					<button type="submit" class="rh-btn rh-btn-primary"><?php esc_html_e( 'Log in', 'rentbyhosting' ); ?></button>
+					<a class="rh-btn rh-btn-ghost" href="<?php echo esc_url( wp_lostpassword_url( $page_url ) ); ?>"><?php esc_html_e( 'Lost password', 'rentbyhosting' ); ?></a>
+				</div>
+			</form>
+
+			<form class="rh-account-form" method="post" action="<?php echo esc_url( $page_url ); ?>">
+				<h3><?php esc_html_e( 'Create account', 'rentbyhosting' ); ?></h3>
+				<input type="hidden" name="rh_account_action" value="register" />
+				<?php wp_nonce_field( 'rh_account', 'rh_account_nonce' ); ?>
+				<div class="rh-field">
+					<label for="rh-name"><?php esc_html_e( 'Full name', 'rentbyhosting' ); ?></label>
+					<input id="rh-name" type="text" name="rh_name" autocomplete="name" required />
+				</div>
+				<div class="rh-field">
+					<label for="rh-email"><?php esc_html_e( 'Email', 'rentbyhosting' ); ?></label>
+					<input id="rh-email" type="email" name="rh_email" autocomplete="email" required />
+				</div>
+				<div class="rh-field">
+					<label for="rh-new-password"><?php esc_html_e( 'Password', 'rentbyhosting' ); ?></label>
+					<input id="rh-new-password" type="password" name="rh_password" autocomplete="new-password" minlength="8" required />
+				</div>
+				<div class="rh-field">
+					<label for="rh-password-confirm"><?php esc_html_e( 'Confirm password', 'rentbyhosting' ); ?></label>
+					<input id="rh-password-confirm" type="password" name="rh_password_confirm" autocomplete="new-password" minlength="8" required />
+				</div>
+				<div class="rh-actions">
+					<button type="submit" class="rh-btn rh-btn-primary"><?php esc_html_e( 'Create account', 'rentbyhosting' ); ?></button>
+				</div>
+			</form>
+		</div>
+	<?php endif; ?>
+</div>

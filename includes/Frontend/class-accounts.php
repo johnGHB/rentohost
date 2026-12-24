@@ -1,0 +1,279 @@
+<?php
+/**
+ * Guest accounts, login, and WordPress user linking.
+ *
+ * @package RentByHosting
+ */
+
+namespace RentByHosting\Frontend;
+
+defined( 'ABSPATH' ) || exit;
+
+use RentByHosting\Booking\Store;
+
+/**
+ * Class Accounts
+ */
+class Accounts {
+
+	/**
+	 * Register request handling.
+	 */
+	public static function register(): void {
+		add_action( 'template_redirect', array( __CLASS__, 'handle' ) );
+	}
+
+	/**
+	 * Render the account shortcode.
+	 *
+	 * @return string
+	 */
+	public static function render(): string {
+		Assets::enqueue();
+		ob_start();
+		include RENTBYHOSTING_PATH . 'templates/account.php';
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * Process login, registration, and logout posts.
+	 */
+	public static function handle(): void {
+		if ( empty( $_POST['rh_account_action'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			return;
+		}
+
+		$action = sanitize_key( wp_unslash( $_POST['rh_account_action'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$nonce  = sanitize_text_field( wp_unslash( $_POST['rh_account_nonce'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( ! wp_verify_nonce( $nonce, 'rh_account' ) ) {
+			self::redirect( 'session' );
+		}
+
+		if ( 'logout' === $action ) {
+			wp_logout();
+			self::redirect();
+		}
+
+		if ( is_user_logged_in() ) {
+			self::redirect();
+		}
+
+		if ( 'login' === $action ) {
+			self::login();
+		}
+
+		if ( 'register' === $action ) {
+			self::register_guest();
+		}
+	}
+
+	/**
+	 * Create a WordPress user for a guest, or return the existing user with that email.
+	 *
+	 * @param string $name  Guest name.
+	 * @param string $email Guest email.
+	 * @return int User ID, or 0 on failure.
+	 */
+	public static function create_or_link( string $name, string $email ): int {
+		$email = sanitize_email( $email );
+		if ( ! is_email( $email ) ) {
+			return 0;
+		}
+
+		$existing = get_user_by( 'email', $email );
+		if ( $existing ) {
+			self::claim_reservations( (int) $existing->ID, $email );
+			return (int) $existing->ID;
+		}
+
+		$user_id = self::insert_user( $name, $email, wp_generate_password( 24, true, true ) );
+		if ( ! $user_id ) {
+			return 0;
+		}
+
+		wp_new_user_notification( $user_id, null, 'user' );
+		self::claim_reservations( $user_id, $email );
+		return $user_id;
+	}
+
+	/**
+	 * Reservations for the logged-in guest.
+	 *
+	 * @param \WP_User $user User.
+	 * @return array<int, array>
+	 */
+	public static function reservations_for_user( \WP_User $user ): array {
+		return Store::for_guest( (int) $user->ID, (string) $user->user_email );
+	}
+
+	/**
+	 * Notice text for the current account request.
+	 *
+	 * @return array{type:string,text:string}|null
+	 */
+	public static function notice(): ?array {
+		$code = isset( $_GET['rh_account'] ) ? sanitize_key( wp_unslash( $_GET['rh_account'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$map  = array(
+			'session'           => array( 'error', __( 'Session expired. Please try again.', 'rentbyhosting' ) ),
+			'login_failed'      => array( 'error', __( 'The email or password is incorrect.', 'rentbyhosting' ) ),
+			'login_missing'     => array( 'error', __( 'Enter your email and password to log in.', 'rentbyhosting' ) ),
+			'register_exists'   => array( 'error', __( 'An account already exists for that email. Please log in.', 'rentbyhosting' ) ),
+			'register_invalid'  => array( 'error', __( 'Enter your name, a valid email, and a password of at least 8 characters.', 'rentbyhosting' ) ),
+			'password_mismatch' => array( 'error', __( 'The passwords do not match.', 'rentbyhosting' ) ),
+			'register_failed'   => array( 'error', __( 'Could not create the account. Please try again.', 'rentbyhosting' ) ),
+		);
+
+		if ( ! isset( $map[ $code ] ) ) {
+			return null;
+		}
+
+		return array(
+			'type' => $map[ $code ][0],
+			'text' => $map[ $code ][1],
+		);
+	}
+
+	/**
+	 * Attach unlinked reservations that share this email.
+	 *
+	 * @param int    $user_id User ID.
+	 * @param string $email   Email.
+	 */
+	public static function claim_reservations( int $user_id, string $email ): void {
+		Store::claim_for_user( $user_id, $email );
+	}
+
+	/**
+	 * Log a guest in with email or username.
+	 */
+	private static function login(): void {
+		$login    = sanitize_text_field( wp_unslash( $_POST['rh_login'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$password = (string) wp_unslash( $_POST['rh_password'] ?? '' ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$remember = ! empty( $_POST['rh_remember'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+
+		if ( '' === $login || '' === $password ) {
+			self::redirect( 'login_missing' );
+		}
+
+		if ( is_email( $login ) ) {
+			$user = get_user_by( 'email', $login );
+			if ( $user ) {
+				$login = $user->user_login;
+			}
+		}
+
+		$signed = wp_signon(
+			array(
+				'user_login'    => $login,
+				'user_password' => $password,
+				'remember'      => $remember,
+			),
+			is_ssl()
+		);
+
+		if ( is_wp_error( $signed ) ) {
+			self::redirect( 'login_failed' );
+		}
+
+		self::claim_reservations( (int) $signed->ID, (string) $signed->user_email );
+		self::redirect();
+	}
+
+	/**
+	 * Create a WordPress user from the account registration form.
+	 */
+	private static function register_guest(): void {
+		$name     = sanitize_text_field( wp_unslash( $_POST['rh_name'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$email    = sanitize_email( wp_unslash( $_POST['rh_email'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$password = (string) wp_unslash( $_POST['rh_password'] ?? '' ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$confirm  = (string) wp_unslash( $_POST['rh_password_confirm'] ?? '' ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+
+		if ( '' === $name || ! is_email( $email ) || strlen( $password ) < 8 ) {
+			self::redirect( 'register_invalid' );
+		}
+		if ( $password !== $confirm ) {
+			self::redirect( 'password_mismatch' );
+		}
+		if ( email_exists( $email ) ) {
+			self::redirect( 'register_exists' );
+		}
+
+		$user_id = self::insert_user( $name, $email, $password );
+		if ( ! $user_id ) {
+			self::redirect( 'register_failed' );
+		}
+
+		self::claim_reservations( $user_id, $email );
+		wp_set_current_user( $user_id );
+		wp_set_auth_cookie( $user_id, true, is_ssl() );
+		self::redirect();
+	}
+
+	/**
+	 * Insert a subscriber user.
+	 *
+	 * @param string $name     Display name.
+	 * @param string $email    Email.
+	 * @param string $password Password.
+	 * @return int
+	 */
+	private static function insert_user( string $name, string $email, string $password ): int {
+		$parts = preg_split( '/\s+/', trim( $name ) ) ?: array();
+		$first = sanitize_text_field( (string) ( $parts[0] ?? '' ) );
+		$last  = sanitize_text_field( trim( implode( ' ', array_slice( $parts, 1 ) ) ) );
+
+		$user_id = wp_insert_user(
+			array(
+				'user_login'   => self::unique_username( $email ),
+				'user_email'   => $email,
+				'user_pass'    => $password,
+				'display_name' => $name,
+				'first_name'   => $first,
+				'last_name'    => $last,
+				'role'         => 'subscriber',
+			)
+		);
+
+		return is_wp_error( $user_id ) ? 0 : (int) $user_id;
+	}
+
+	/**
+	 * Unique username derived from the email address.
+	 *
+	 * @param string $email Email.
+	 * @return string
+	 */
+	private static function unique_username( string $email ): string {
+		$base = sanitize_user( (string) strstr( $email, '@', true ), true );
+		if ( '' === $base ) {
+			$base = 'guest';
+		}
+
+		$username = $base;
+		$suffix   = 1;
+		while ( username_exists( $username ) ) {
+			$username = $base . $suffix;
+			++$suffix;
+		}
+
+		return $username;
+	}
+
+	/**
+	 * Redirect back to the account page.
+	 *
+	 * @param string $code Optional notice code.
+	 */
+	private static function redirect( string $code = '' ): void {
+		$url = wp_get_referer();
+		if ( ! $url ) {
+			$url = is_singular() ? (string) get_permalink() : home_url( '/' );
+		}
+		$url = remove_query_arg( 'rh_account', $url );
+		if ( '' !== $code ) {
+			$url = add_query_arg( 'rh_account', $code, $url );
+		}
+		wp_safe_redirect( $url );
+		exit;
+	}
+}

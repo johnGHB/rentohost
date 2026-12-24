@@ -41,6 +41,7 @@ class Store {
 				'nights'           => (int) $data['nights'],
 				'adults'           => (int) $data['adults'],
 				'children'         => (int) $data['children'],
+				'user_id'          => (int) ( $data['user_id'] ?? 0 ),
 				'guest_name'       => $data['guest_name'],
 				'guest_email'      => $data['guest_email'],
 				'guest_phone'      => $data['guest_phone'] ?? '',
@@ -285,6 +286,89 @@ class Store {
 	}
 
 	/**
+	 * Reservations for a WordPress user or matching guest email.
+	 *
+	 * @param int    $user_id User ID.
+	 * @param string $email   Guest email.
+	 * @return array<int, array>
+	 */
+	public static function for_guest( int $user_id, string $email ): array {
+		global $wpdb;
+
+		$email = sanitize_email( $email );
+		$table = Schema::table( 'reservations' );
+		if ( $user_id > 0 && is_email( $email ) ) {
+			$sql = $wpdb->prepare(
+				"SELECT * FROM {$table} WHERE user_id = %d OR guest_email = %s ORDER BY check_in DESC, id DESC",
+				$user_id,
+				$email
+			);
+		} elseif ( $user_id > 0 ) {
+			$sql = $wpdb->prepare(
+				"SELECT * FROM {$table} WHERE user_id = %d ORDER BY check_in DESC, id DESC",
+				$user_id
+			);
+		} elseif ( is_email( $email ) ) {
+			$sql = $wpdb->prepare(
+				"SELECT * FROM {$table} WHERE guest_email = %s ORDER BY check_in DESC, id DESC",
+				$email
+			);
+		} else {
+			return array();
+		}
+
+		$rows = $wpdb->get_results( $sql, ARRAY_A ) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+
+		$items = array();
+		foreach ( $rows as $row ) {
+			$items[] = self::hydrate( $row );
+		}
+		return $items;
+	}
+
+	/**
+	 * Attach unlinked reservations to a WordPress user.
+	 *
+	 * @param int    $user_id User ID.
+	 * @param string $email   Guest email.
+	 */
+	public static function claim_for_user( int $user_id, string $email ): void {
+		global $wpdb;
+
+		$user_id = (int) $user_id;
+		$email   = sanitize_email( $email );
+		if ( $user_id <= 0 || ! is_email( $email ) ) {
+			return;
+		}
+
+		$wpdb->query(
+			$wpdb->prepare(
+				'UPDATE ' . Schema::table( 'reservations' ) . ' SET user_id = %d, updated_at = %s WHERE guest_email = %s AND (user_id = 0 OR user_id IS NULL)',
+				$user_id,
+				current_time( 'mysql' ),
+				$email
+			)
+		);
+	}
+
+	/**
+	 * Link existing reservation emails to matching WordPress users.
+	 */
+	public static function backfill_user_ids(): void {
+		global $wpdb;
+
+		$reservations = Schema::table( 'reservations' );
+		$users        = $wpdb->users;
+		$wpdb->query(
+			"UPDATE {$reservations} r
+			INNER JOIN {$users} u ON u.user_email = r.guest_email
+			SET r.user_id = u.ID
+			WHERE (r.user_id = 0 OR r.user_id IS NULL)
+			AND r.guest_email <> ''"
+		); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
+
+	/**
 	 * Unique booking code.
 	 *
 	 * @return string
@@ -321,6 +405,7 @@ class Store {
 		$row['id']                  = (int) $row['id'];
 		$row['accommodation_id']    = (int) $row['accommodation_id'];
 		$row['unit_id']             = $row['unit_id'] ? (int) $row['unit_id'] : null;
+		$row['user_id']             = isset( $row['user_id'] ) ? (int) $row['user_id'] : 0;
 		foreach ( array( 'subtotal', 'fees_total', 'tax_total', 'tax_base', 'tax_state', 'tax_county', 'tax_city', 'tax_base_rate', 'tax_state_rate', 'tax_county_rate', 'tax_city_rate', 'grand_total', 'amount_due', 'amount_paid' ) as $money ) {
 			$row[ $money ] = isset( $row[ $money ] ) ? (float) $row[ $money ] : 0.0;
 		}

@@ -11,6 +11,7 @@ defined( 'ABSPATH' ) || exit;
 
 use RentByHosting\Availability\Ledger;
 use RentByHosting\Database\Schema;
+use RentByHosting\Frontend\Accounts;
 use RentByHosting\PostTypes\CondoUnit;
 use RentByHosting\Pricing\Engine as PricingEngine;
 use RentByHosting\Settings;
@@ -78,6 +79,11 @@ class Engine {
 			return $assigned;
 		}
 
+		$user_id = is_user_logged_in() ? get_current_user_id() : Accounts::create_or_link( $name, $email );
+		if ( $user_id ) {
+			Accounts::claim_reservations( $user_id, $email );
+		}
+
 		$reservation_id = Store::insert(
 			array(
 				'status'           => 'pending',
@@ -88,6 +94,7 @@ class Engine {
 				'nights'           => count( $nights ),
 				'adults'           => $adults,
 				'children'         => $children,
+				'user_id'          => $user_id,
 				'guest_name'       => $name,
 				'guest_email'      => $email,
 				'guest_phone'      => sanitize_text_field( $guest['phone'] ?? '' ),

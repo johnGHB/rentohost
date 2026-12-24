@@ -35,6 +35,7 @@ class Assets {
 			$post = get_post();
 			if ( $post && (
 				has_shortcode( $post->post_content, 'rentbyhosting_search' )
+				|| has_shortcode( $post->post_content, 'rentbyhosting_account' )
 				|| has_block( 'rentbyhosting/search-wizard', $post )
 				|| has_block( 'rentbyhosting/confirmation', $post )
 				|| has_block( 'rentohost/search-wizard', $post )
@@ -67,6 +68,7 @@ class Assets {
 				'paypal'   => (bool) Settings::get( 'paypal_enabled' ),
 				'zelle'    => (string) Settings::get( 'zelle_identity', '' ),
 				'policy'   => Settings::get( 'payment_policy', 'full' ),
+				'guest'    => self::current_guest(),
 				'i18n'     => array(
 					'searching'   => __( 'Searching availability…', 'rentbyhosting' ),
 					'none'        => __( 'No condo units available for those dates and occupancy.', 'rentbyhosting' ),
@@ -106,6 +108,22 @@ class Assets {
 					'notes'       => __( 'Notes', 'rentbyhosting' ),
 				),
 			)
+		);
+	}
+
+	/**
+	 * Prefill checkout for a logged-in guest.
+	 *
+	 * @return array{name:string,email:string}|null
+	 */
+	private static function current_guest(): ?array {
+		if ( ! is_user_logged_in() ) {
+			return null;
+		}
+		$user = wp_get_current_user();
+		return array(
+			'name'  => (string) $user->display_name,
+			'email' => (string) $user->user_email,
 		);
 	}
 }

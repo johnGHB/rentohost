@@ -24,6 +24,7 @@ class Installer {
 		try {
 			add_filter( 'cron_schedules', array( Plugin::instance(), 'cron_schedules' ) );
 			Schema::install();
+			\RentByHosting\Booking\Store::backfill_user_ids();
 			CondoUnit::register_post_type();
 			self::schedule_events();
 
@@ -44,6 +45,7 @@ class Installer {
 		$current = (string) get_option( 'rh_db_version', '' );
 		if ( $current !== (string) RENTBYHOSTING_DB_VERSION ) {
 			Schema::install();
+			\RentByHosting\Booking\Store::backfill_user_ids();
 		}
 		self::migrate_tax_settings();
 		self::migrate_gateway_defaults();

@@ -138,6 +138,9 @@ class ReservationsPage {
 			<table class="form-table">
 				<tr><th><?php esc_html_e( 'Status', 'rentbyhosting' ); ?></th><td><?php echo esc_html( $row['status'] ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Guest', 'rentbyhosting' ); ?></th><td><?php echo esc_html( $row['guest_name'] . ' · ' . $row['guest_email'] . ' · ' . $row['guest_phone'] ); ?></td></tr>
+				<?php if ( ! empty( $row['user_id'] ) ) : ?>
+					<tr><th><?php esc_html_e( 'WordPress user', 'rentbyhosting' ); ?></th><td><a href="<?php echo esc_url( get_edit_user_link( (int) $row['user_id'] ) ); ?>"><?php echo esc_html( (string) $row['user_id'] ); ?></a></td></tr>
+				<?php endif; ?>
 				<tr><th><?php esc_html_e( 'Stay', 'rentbyhosting' ); ?></th><td><?php echo esc_html( $row['check_in'] . ' → ' . $row['check_out'] . ' (' . $row['nights'] . ' nights)' ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Occupancy', 'rentbyhosting' ); ?></th><td><?php echo esc_html( $row['adults'] . ' adults / ' . $row['children'] . ' children' ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Condo unit', 'rentbyhosting' ); ?></th><td><?php echo esc_html( $row['accommodation_title'] ); ?></td></tr>

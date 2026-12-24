@@ -177,7 +177,7 @@
 }
 .rh-airbnb-cal {
 	--rh-cal-unit: 200px;
-	--rh-cal-day: 44px;
+	--rh-cal-day: 58px;
 	--rh-cal-head: 56px;
 	background: #fff;
 	border: 1px solid #dcdcde;
@@ -273,13 +273,67 @@
 	height: 64px;
 	border-right: 1px solid #f0f0f1;
 	box-sizing: border-box;
+	display: flex;
+	align-items: flex-start;
+	justify-content: center;
+	padding-top: 4px;
+	cursor: pointer;
+	user-select: none;
+	overflow: hidden;
 }
 .rh-airbnb-cell.is-today {
 	background: rgba(27, 54, 93, 0.04);
 }
+.rh-airbnb-cell.is-selected {
+	background: rgba(27, 54, 93, 0.16);
+}
+.rh-airbnb-price {
+	font-size: 10px;
+	font-weight: 600;
+	color: #1b365d;
+	line-height: 1.2;
+	white-space: nowrap;
+}
+.rh-rate-modal {
+	position: fixed;
+	inset: 0;
+	background: rgba(0, 0, 0, 0.35);
+	z-index: 100000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 20px;
+}
+.rh-rate-modal[hidden] {
+	display: none;
+}
+.rh-rate-dialog {
+	background: #fff;
+	border-radius: 8px;
+	padding: 20px;
+	width: min(360px, 100%);
+	box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+}
+.rh-rate-dialog h2 {
+	margin: 0 0 8px;
+}
+.rh-rate-dialog label {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin: 12px 0;
+}
+.rh-rate-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+}
+.rh-rate-error {
+	color: #9b2c2c;
+}
 .rh-airbnb-bar {
 	position: absolute;
-	top: 16px;
+	top: 24px;
 	height: 32px;
 	border-radius: 999px;
 	display: flex;

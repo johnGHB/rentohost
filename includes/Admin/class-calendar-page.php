@@ -12,11 +12,77 @@ defined( 'ABSPATH' ) || exit;
 use RentByHosting\Availability\Ledger;
 use RentByHosting\Booking\Store;
 use RentByHosting\PostTypes\CondoUnit;
+use RentByHosting\Pricing\Engine as PricingEngine;
+use RentByHosting\Pricing\Repository;
+use RentByHosting\Settings;
 
 /**
  * Class CalendarPage
  */
 class CalendarPage {
+
+	/**
+	 * Save a flat nightly rate for a selected calendar range.
+	 */
+	public static function ajax_set_rate(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'You cannot change rates.', 'rentbyhosting' ) ), 403 );
+		}
+		check_ajax_referer( 'rh_calendar_rate', 'nonce' );
+
+		$unit_id = (int) ( $_POST['unit_id'] ?? 0 );
+		$start   = sanitize_text_field( wp_unslash( $_POST['start_date'] ?? '' ) );
+		$end     = sanitize_text_field( wp_unslash( $_POST['end_date'] ?? '' ) );
+		$price   = round( (float) ( $_POST['price'] ?? 0 ), 2 );
+
+		$unit = get_post( $unit_id );
+		if ( ! $unit || CondoUnit::SLUG !== $unit->post_type ) {
+			wp_send_json_error( array( 'message' => __( 'Unknown condo unit.', 'rentbyhosting' ) ), 400 );
+		}
+		if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $start ) || ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $end ) ) {
+			wp_send_json_error( array( 'message' => __( 'Choose a valid date range.', 'rentbyhosting' ) ), 400 );
+		}
+		if ( $end < $start ) {
+			$swap  = $start;
+			$start = $end;
+			$end   = $swap;
+		}
+		if ( $price < 0 ) {
+			wp_send_json_error( array( 'message' => __( 'Enter a flat rate of 0 or more.', 'rentbyhosting' ) ), 400 );
+		}
+
+		$rule_id = Repository::insert_rule(
+			array(
+				'accommodation_id' => $unit_id,
+				'rule_type'        => 'range',
+				'label'            => sprintf(
+					/* translators: 1: start date, 2: end date */
+					__( 'Calendar rate %1$s to %2$s', 'rentbyhosting' ),
+					$start,
+					$end
+				),
+				'start_date'       => $start,
+				'end_date'         => $end,
+				'days_of_week'     => 127,
+				'price'            => $price,
+				'priority'         => 100,
+			)
+		);
+
+		if ( ! $rule_id ) {
+			wp_send_json_error( array( 'message' => __( 'Could not save the flat rate.', 'rentbyhosting' ) ), 500 );
+		}
+
+		wp_send_json_success(
+			array(
+				'unit_id'    => $unit_id,
+				'start_date' => $start,
+				'end_date'   => $end,
+				'price'      => $price,
+				'formatted'  => Settings::format_money( $price ),
+			)
+		);
+	}
 
 	/**
 	 * Render the Airbnb-style multi-unit calendar.
@@ -56,7 +122,7 @@ class CalendarPage {
 		?>
 		<div class="wrap rh-admin rh-calendar-page">
 			<h1><?php esc_html_e( 'Calendar', 'rentbyhosting' ); ?></h1>
-			<p class="description"><?php esc_html_e( 'Direct reservations and synced channel stays for each condo unit.', 'rentbyhosting' ); ?></p>
+			<p class="description"><?php esc_html_e( 'Direct reservations and synced channel stays for each condo unit. Click a date or drag a range on one unit to set a flat nightly rate.', 'rentbyhosting' ); ?></p>
 
 			<div class="rh-cal-toolbar">
 				<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=rentbyhosting-calendar&month=' . $prev ) ); ?>">&larr;</a>
@@ -68,7 +134,7 @@ class CalendarPage {
 			<?php if ( empty( $units ) ) : ?>
 				<p><?php esc_html_e( 'Add a condo unit to start using the calendar.', 'rentbyhosting' ); ?></p>
 			<?php else : ?>
-				<div class="rh-airbnb-cal" style="--rh-cal-days: <?php echo (int) $days; ?>;">
+				<div class="rh-airbnb-cal" id="rh-occupancy-calendar" style="--rh-cal-days: <?php echo (int) $days; ?>;" data-month="<?php echo esc_attr( $month ); ?>">
 					<div class="rh-airbnb-scroll">
 						<div class="rh-airbnb-head">
 							<div class="rh-airbnb-corner"><?php esc_html_e( 'Condo unit', 'rentbyhosting' ); ?></div>
@@ -98,21 +164,33 @@ class CalendarPage {
 							$uid   = (int) $unit->ID;
 							$spans = $bookings[ $uid ] ?? array();
 							?>
-							<div class="rh-airbnb-row">
+							<div class="rh-airbnb-row" data-unit="<?php echo (int) $uid; ?>" data-unit-name="<?php echo esc_attr( get_the_title( $unit ) ); ?>">
 								<div class="rh-airbnb-unit">
 									<strong><?php echo esc_html( get_the_title( $unit ) ); ?></strong>
 								</div>
 								<div class="rh-airbnb-track">
 									<div class="rh-airbnb-gridlines">
+										<?php
+										$base  = (float) get_post_meta( $uid, '_rh_base_price', true );
+										$rules = PricingEngine::rules_for( $uid, $from, $month_dt->modify( '+1 month' )->format( 'Y-m-d' ) );
+										?>
 										<?php for ( $d = 1; $d <= $days; $d++ ) : ?>
 											<?php
-											$date = sprintf( '%s-%02d', $month, $d );
-											$cls  = array( 'rh-airbnb-cell' );
+											$date  = sprintf( '%s-%02d', $month, $d );
+											$price = PricingEngine::price_for_night( $date, $base, $rules );
+											$cls   = array( 'rh-airbnb-cell' );
 											if ( $date === $today ) {
 												$cls[] = 'is-today';
 											}
 											?>
-											<div class="<?php echo esc_attr( implode( ' ', $cls ) ); ?>"></div>
+											<div
+												class="<?php echo esc_attr( implode( ' ', $cls ) ); ?>"
+												data-unit="<?php echo (int) $uid; ?>"
+												data-date="<?php echo esc_attr( $date ); ?>"
+												data-price="<?php echo esc_attr( (string) $price ); ?>"
+											>
+												<span class="rh-airbnb-price"><?php echo esc_html( Settings::format_money( $price ) ); ?></span>
+											</div>
 										<?php endfor; ?>
 									</div>
 									<?php foreach ( $spans as $span ) : ?>
@@ -162,6 +240,23 @@ class CalendarPage {
 					<span class="rh-swatch is-channel"></span> <?php esc_html_e( 'Synced channel', 'rentbyhosting' ); ?>
 					<span class="rh-swatch is-hold"></span> <?php esc_html_e( 'Pending hold', 'rentbyhosting' ); ?>
 				</p>
+
+				<div class="rh-rate-modal" id="rh-rate-modal" hidden>
+					<div class="rh-rate-dialog" role="dialog" aria-modal="true" aria-labelledby="rh-rate-title">
+						<h2 id="rh-rate-title"><?php esc_html_e( 'Set flat rate', 'rentbyhosting' ); ?></h2>
+						<p class="rh-rate-unit"></p>
+						<p class="rh-rate-range"></p>
+						<label>
+							<?php esc_html_e( 'Nightly price', 'rentbyhosting' ); ?>
+							<input type="number" min="0" step="0.01" class="rh-rate-price" />
+						</label>
+						<p class="rh-rate-error" hidden></p>
+						<div class="rh-rate-actions">
+							<button type="button" class="button rh-rate-cancel"><?php esc_html_e( 'Cancel', 'rentbyhosting' ); ?></button>
+							<button type="button" class="button button-primary rh-rate-save"><?php esc_html_e( 'Save rate', 'rentbyhosting' ); ?></button>
+						</div>
+					</div>
+				</div>
 			<?php endif; ?>
 		</div>
 		<?php

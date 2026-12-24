@@ -2,9 +2,12 @@
 	'use strict';
 
 	var root = document.getElementById('rh-pricing-calendar');
-	if (!root) {
-		return;
+	if (root) {
+		initPricingCalendar(root);
 	}
+	initOccupancyCalendar();
+
+	function initPricingCalendar(root) {
 
 	var i18n = window.rhPricingCal || {};
 	var weekdays = i18n.weekdays || ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -95,4 +98,249 @@
 	}
 
 	render();
+	}
+
+	function initOccupancyCalendar() {
+		var cal = document.getElementById('rh-occupancy-calendar');
+		var modal = document.getElementById('rh-rate-modal');
+		if (!cal || !modal) {
+			return;
+		}
+
+		var cfg = window.rhCalendar || {};
+		var scroller = cal.querySelector('.rh-airbnb-scroll');
+		var drag = null;
+		var pending = null;
+		var scrollRaf = 0;
+		var lastX = 0;
+
+		function money(amount) {
+			var value = Number(amount || 0).toFixed(2);
+			return cfg.position === 'after' ? value + (cfg.symbol || '$') : (cfg.symbol || '$') + value;
+		}
+
+		function cellsFor(unitId) {
+			return Array.prototype.slice.call(cal.querySelectorAll('.rh-airbnb-cell[data-unit="' + unitId + '"]'));
+		}
+
+		function cellFromPoint(row, clientX) {
+			var cells = row.querySelectorAll('.rh-airbnb-cell');
+			var chosen = null;
+			for (var i = 0; i < cells.length; i++) {
+				var rect = cells[i].getBoundingClientRect();
+				if (clientX >= rect.left && clientX <= rect.right) {
+					return cells[i];
+				}
+				if (clientX > rect.right) {
+					chosen = cells[i];
+				}
+				if (!chosen && clientX < rect.left) {
+					chosen = cells[i];
+				}
+			}
+			return chosen;
+		}
+
+		function clearSelection() {
+			cal.querySelectorAll('.rh-airbnb-cell.is-selected').forEach(function (cell) {
+				cell.classList.remove('is-selected');
+			});
+		}
+
+		function paintSelection(unitId, start, end) {
+			var from = start < end ? start : end;
+			var to = start < end ? end : start;
+			clearSelection();
+			cellsFor(unitId).forEach(function (cell) {
+				var date = cell.getAttribute('data-date');
+				if (date >= from && date <= to) {
+					cell.classList.add('is-selected');
+				}
+			});
+		}
+
+		function revealCell(cell) {
+			if (!cell || !scroller) {
+				return;
+			}
+			var sticky = cal.querySelector('.rh-airbnb-unit');
+			var pad = sticky ? sticky.getBoundingClientRect().width : 200;
+			var box = cell.getBoundingClientRect();
+			var view = scroller.getBoundingClientRect();
+			if (box.left < view.left + pad) {
+				scroller.scrollLeft -= (view.left + pad - box.left);
+			} else if (box.right > view.right) {
+				scroller.scrollLeft += (box.right - view.right);
+			}
+		}
+
+		function edgeScroll() {
+			if (!drag || !scroller) {
+				scrollRaf = 0;
+				return;
+			}
+			var view = scroller.getBoundingClientRect();
+			var margin = 48;
+			var delta = 0;
+			if (lastX < view.left + margin || lastX < margin) {
+				delta = -28;
+			} else if (lastX > view.right - margin || lastX > window.innerWidth - margin) {
+				delta = 28;
+			}
+			if (delta) {
+				scroller.scrollLeft += delta;
+				updateDrag(lastX);
+			}
+			scrollRaf = window.requestAnimationFrame(edgeScroll);
+		}
+
+		function updateDrag(clientX) {
+			if (!drag) {
+				return;
+			}
+			var cell = cellFromPoint(drag.row, clientX);
+			if (!cell) {
+				return;
+			}
+			drag.end = cell.getAttribute('data-date');
+			drag.moved = drag.moved || drag.end !== drag.start;
+			paintSelection(drag.unitId, drag.start, drag.end);
+			revealCell(cell);
+		}
+
+		function openModal(unitId, unitName, start, end) {
+			var from = start < end ? start : end;
+			var to = start < end ? end : start;
+			var startCell = cal.querySelector('.rh-airbnb-cell[data-unit="' + unitId + '"][data-date="' + from + '"]');
+			pending = { unitId: unitId, start: from, end: to };
+			modal.hidden = false;
+			modal.querySelector('.rh-rate-unit').textContent = unitName;
+			modal.querySelector('.rh-rate-range').textContent = from === to ? from : from + ' → ' + to;
+			modal.querySelector('.rh-rate-price').value = startCell ? startCell.getAttribute('data-price') : '';
+			modal.querySelector('.rh-rate-error').hidden = true;
+			modal.querySelector('.rh-rate-price').focus();
+		}
+
+		function closeModal() {
+			modal.hidden = true;
+			pending = null;
+			clearSelection();
+		}
+
+		function applySaved(data) {
+			cellsFor(String(data.unit_id)).forEach(function (cell) {
+				var date = cell.getAttribute('data-date');
+				if (date >= data.start_date && date <= data.end_date) {
+					cell.setAttribute('data-price', String(data.price));
+					var label = cell.querySelector('.rh-airbnb-price');
+					if (label) {
+						label.textContent = data.formatted || money(data.price);
+					}
+				}
+			});
+		}
+
+		cal.addEventListener('pointerdown', function (ev) {
+			if (ev.button !== 0) {
+				return;
+			}
+			var row = ev.target.closest('.rh-airbnb-row');
+			if (!row || ev.target.closest('.rh-airbnb-unit')) {
+				return;
+			}
+			var cell = ev.target.closest('.rh-airbnb-cell') || cellFromPoint(row, ev.clientX);
+			if (!cell) {
+				return;
+			}
+			drag = {
+				row: row,
+				unitId: row.getAttribute('data-unit'),
+				unitName: row.getAttribute('data-unit-name') || '',
+				start: cell.getAttribute('data-date'),
+				end: cell.getAttribute('data-date'),
+				moved: false,
+				bar: ev.target.closest('.rh-airbnb-bar')
+			};
+			lastX = ev.clientX;
+			paintSelection(drag.unitId, drag.start, drag.end);
+			if (scroller) {
+				scroller.setPointerCapture && ev.pointerId != null && cal.setPointerCapture(ev.pointerId);
+			}
+			if (!scrollRaf) {
+				scrollRaf = window.requestAnimationFrame(edgeScroll);
+			}
+			ev.preventDefault();
+		});
+
+		window.addEventListener('pointermove', function (ev) {
+			if (!drag) {
+				return;
+			}
+			lastX = ev.clientX;
+			updateDrag(ev.clientX);
+		});
+
+		window.addEventListener('pointerup', function (ev) {
+			if (!drag) {
+				return;
+			}
+			var current = drag;
+			drag = null;
+			if (scrollRaf) {
+				window.cancelAnimationFrame(scrollRaf);
+				scrollRaf = 0;
+			}
+			if (!current.moved && current.bar && current.bar.href) {
+				clearSelection();
+				window.location.href = current.bar.href;
+				return;
+			}
+			openModal(current.unitId, current.unitName, current.start, current.end);
+			ev.preventDefault();
+		});
+
+		modal.querySelector('.rh-rate-cancel').addEventListener('click', closeModal);
+		modal.addEventListener('click', function (ev) {
+			if (ev.target === modal) {
+				closeModal();
+			}
+		});
+		modal.querySelector('.rh-rate-save').addEventListener('click', function () {
+			if (!pending) {
+				return;
+			}
+			var price = parseFloat(modal.querySelector('.rh-rate-price').value);
+			var error = modal.querySelector('.rh-rate-error');
+			if (isNaN(price) || price < 0) {
+				error.hidden = false;
+				error.textContent = (cfg.i18n && cfg.i18n.price) || 'Enter a flat rate of 0 or more.';
+				return;
+			}
+			var body = new URLSearchParams();
+			body.set('action', 'rh_set_calendar_rate');
+			body.set('nonce', cfg.nonce || '');
+			body.set('unit_id', pending.unitId);
+			body.set('start_date', pending.start);
+			body.set('end_date', pending.end);
+			body.set('price', String(price));
+			fetch(cfg.ajax || window.ajaxurl, {
+				method: 'POST',
+				credentials: 'same-origin',
+				headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+				body: body.toString()
+			}).then(function (res) {
+				return res.json();
+			}).then(function (payload) {
+				if (!payload || !payload.success) {
+					throw new Error((payload && payload.data && payload.data.message) || ((cfg.i18n && cfg.i18n.saveError) || 'Could not save the flat rate.'));
+				}
+				applySaved(payload.data);
+				closeModal();
+			}).catch(function (err) {
+				error.hidden = false;
+				error.textContent = err.message;
+			});
+		});
+	}
 })();
+

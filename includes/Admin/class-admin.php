@@ -28,6 +28,7 @@ class Admin {
 		add_action( 'admin_init', array( TaxPage::class, 'handle' ) );
 		add_action( 'admin_init', array( FeesPage::class, 'handle' ) );
 		add_action( 'admin_init', array( ChannelsPage::class, 'handle' ) );
+		add_action( 'wp_ajax_rh_set_calendar_rate', array( CalendarPage::class, 'ajax_set_rate' ) );
 		add_action( 'add_meta_boxes', array( MetaBoxes::class, 'register' ) );
 		add_action( 'save_post_' . CondoUnit::SLUG, array( MetaBoxes::class, 'save_condo' ) );
 		add_filter( 'manage_' . CondoUnit::SLUG . '_posts_columns', array( __CLASS__, 'condo_columns' ) );
@@ -94,6 +95,20 @@ class Admin {
 						__( 'Thu', 'rentbyhosting' ),
 						__( 'Fri', 'rentbyhosting' ),
 						__( 'Sat', 'rentbyhosting' ),
+					),
+				)
+			);
+			wp_localize_script(
+				'rh-admin-calendar',
+				'rhCalendar',
+				array(
+					'ajax'    => admin_url( 'admin-ajax.php' ),
+					'nonce'   => wp_create_nonce( 'rh_calendar_rate' ),
+					'symbol'  => \RentByHosting\Settings::get( 'currency_symbol', '$' ),
+					'position'=> \RentByHosting\Settings::get( 'currency_position', 'before' ),
+					'i18n'    => array(
+						'saveError' => __( 'Could not save the flat rate.', 'rentbyhosting' ),
+						'price'     => __( 'Enter a flat rate of 0 or more.', 'rentbyhosting' ),
 					),
 				)
 			);

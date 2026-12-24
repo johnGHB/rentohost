@@ -230,15 +230,16 @@
 				extras += '<label><input type="checkbox" name="fee" value="' + fee.id + '" /> <span>' +
 					escapeHtml(fee.name) + '<small class="rh-fee-meta">' + escapeHtml(detail) + '</small></span></label>';
 			});
-			var guestName = (rhApp.guest && rhApp.guest.name) ? rhApp.guest.name : '';
-			var guestEmail = (rhApp.guest && rhApp.guest.email) ? rhApp.guest.email : '';
+			var loggedInGuest = !!(rhApp.guest && rhApp.guest.id);
+			var identityFields = loggedInGuest ? '' :
+				'<div class="rh-field"><label>' + rhApp.i18n.name + ' <span class="rh-required" aria-hidden="true">*</span></label><input name="name" required aria-required="true" autocomplete="name" /></div>' +
+				'<div class="rh-field"><label>' + rhApp.i18n.email + ' <span class="rh-required" aria-hidden="true">*</span></label><input type="email" name="email" required aria-required="true" autocomplete="email" /></div>' +
+				'<div class="rh-field"><label>' + rhApp.i18n.phone + '</label><input name="phone" autocomplete="tel" /></div>';
 			box.innerHTML =
 				'<h3>' + item.title + '</h3>' +
 				'<div class="rh-extras">' + extras + '</div>' +
 				'<form class="rh-guest">' +
-				'<div class="rh-field"><label>' + rhApp.i18n.name + '</label><input name="name" required value="' + escapeHtml(guestName) + '" /></div>' +
-				'<div class="rh-field"><label>' + rhApp.i18n.email + '</label><input type="email" name="email" required value="' + escapeHtml(guestEmail) + '" /></div>' +
-				'<div class="rh-field"><label>' + rhApp.i18n.phone + '</label><input name="phone" /></div>' +
+				identityFields +
 				'<div class="rh-field"><label>' + rhApp.i18n.notes + '</label><textarea name="notes" rows="3"></textarea></div>' +
 				'<div class="rh-quote">' + totalsList(data.quote) + '</div>' +
 				'<div class="rh-actions">' +
@@ -284,6 +285,13 @@
 			box.querySelector('.rh-guest').addEventListener('submit', function (ev) {
 				ev.preventDefault();
 				var form = ev.currentTarget;
+				if (!loggedInGuest) {
+					form.name.value = form.name.value.trim();
+					form.email.value = form.email.value.trim();
+					if (!form.reportValidity()) {
+						return;
+					}
+				}
 				refreshNonce().then(function (nonce) {
 					return request('checkout', {
 						method: 'POST',
@@ -296,9 +304,9 @@
 							children: stay.children,
 							fee_ids: selectedFees(),
 							guest: {
-								name: form.name.value,
-								email: form.email.value,
-								phone: form.phone.value,
+								name: loggedInGuest ? rhApp.guest.name : form.name.value,
+								email: loggedInGuest ? rhApp.guest.email : form.email.value,
+								phone: loggedInGuest ? (rhApp.guest.phone || '') : form.phone.value,
 								notes: form.notes.value
 							}
 						}

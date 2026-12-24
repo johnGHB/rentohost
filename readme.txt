@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.7
+Stable tag: 1.3.10
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -50,6 +50,15 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.10 =
+* Use the guest email as the WordPress username when checkout creates a new account
+
+= 1.3.9 =
+* Require guest name and email on checkout for visitors who are not logged in
+
+= 1.3.8 =
+* Hide checkout name, email, and phone when the guest is already logged in as a WordPress user
 
 = 1.3.7 =
 * Add the [rentbyhosting_account] shortcode with a login form, account page, and WordPress user linking

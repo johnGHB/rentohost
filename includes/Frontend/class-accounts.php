@@ -68,6 +68,56 @@ class Accounts {
 	}
 
 	/**
+	 * Logged-in WordPress user details for checkout, or null when the visitor is a guest.
+	 *
+	 * @return array{id:int,name:string,email:string,phone:string}|null
+	 */
+	public static function current_profile(): ?array {
+		if ( ! is_user_logged_in() ) {
+			return null;
+		}
+
+		$user = get_userdata( get_current_user_id() );
+		if ( ! $user || ! $user->exists() ) {
+			return null;
+		}
+
+		$name = trim( (string) $user->first_name . ' ' . (string) $user->last_name );
+		if ( '' === $name ) {
+			$name = (string) $user->display_name;
+		}
+		if ( '' === $name ) {
+			$name = (string) $user->user_login;
+		}
+
+		$phone = (string) get_user_meta( (int) $user->ID, 'rh_phone', true );
+		if ( '' === $phone ) {
+			$phone = (string) get_user_meta( (int) $user->ID, 'billing_phone', true );
+		}
+
+		return array(
+			'id'    => (int) $user->ID,
+			'name'  => $name,
+			'email' => (string) $user->user_email,
+			'phone' => $phone,
+		);
+	}
+
+	/**
+	 * Store a guest phone number on the WordPress user.
+	 *
+	 * @param int    $user_id User ID.
+	 * @param string $phone   Phone.
+	 */
+	public static function save_phone( int $user_id, string $phone ): void {
+		$phone = sanitize_text_field( $phone );
+		if ( $user_id <= 0 || '' === $phone ) {
+			return;
+		}
+		update_user_meta( $user_id, 'rh_phone', $phone );
+	}
+
+	/**
 	 * Create a WordPress user for a guest, or return the existing user with that email.
 	 *
 	 * @param string $name  Guest name.
@@ -238,21 +288,25 @@ class Accounts {
 	}
 
 	/**
-	 * Unique username derived from the email address.
+	 * Use the guest email as the WordPress username.
 	 *
 	 * @param string $email Email.
 	 * @return string
 	 */
 	private static function unique_username( string $email ): string {
-		$base = sanitize_user( (string) strstr( $email, '@', true ), true );
+		$base = sanitize_user( $email, false );
 		if ( '' === $base ) {
 			$base = 'guest';
+		}
+		if ( strlen( $base ) > 60 ) {
+			$base = substr( $base, 0, 60 );
 		}
 
 		$username = $base;
 		$suffix   = 1;
 		while ( username_exists( $username ) ) {
-			$username = $base . $suffix;
+			$suffix_text = (string) $suffix;
+			$username    = substr( $base, 0, 60 - strlen( $suffix_text ) ) . $suffix_text;
 			++$suffix;
 		}
 

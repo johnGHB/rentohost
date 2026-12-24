@@ -112,18 +112,11 @@ class Assets {
 	}
 
 	/**
-	 * Prefill checkout for a logged-in guest.
+	 * Logged-in WordPress user details for checkout.
 	 *
-	 * @return array{name:string,email:string}|null
+	 * @return array{id:int,name:string,email:string,phone:string}|null
 	 */
 	private static function current_guest(): ?array {
-		if ( ! is_user_logged_in() ) {
-			return null;
-		}
-		$user = wp_get_current_user();
-		return array(
-			'name'  => (string) $user->display_name,
-			'email' => (string) $user->user_email,
-		);
+		return Accounts::current_profile();
 	}
 }

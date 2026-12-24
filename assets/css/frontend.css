@@ -58,6 +58,10 @@
 	text-transform: uppercase;
 	color: var(--rh-navy);
 }
+.rh-required {
+	color: var(--rh-danger);
+	letter-spacing: 0;
+}
 .rh-app input,
 .rh-app select,
 .rh-app textarea {

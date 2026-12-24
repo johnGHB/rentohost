@@ -56,8 +56,16 @@ class Engine {
 			return $valid;
 		}
 
-		$name  = sanitize_text_field( $guest['name'] ?? '' );
-		$email = sanitize_email( $guest['email'] ?? '' );
+		$profile = Accounts::current_profile();
+		if ( $profile ) {
+			$name  = sanitize_text_field( $profile['name'] );
+			$email = sanitize_email( $profile['email'] );
+			$phone = sanitize_text_field( $profile['phone'] );
+		} else {
+			$name  = sanitize_text_field( $guest['name'] ?? '' );
+			$email = sanitize_email( $guest['email'] ?? '' );
+			$phone = sanitize_text_field( $guest['phone'] ?? '' );
+		}
 		if ( '' === $name || ! is_email( $email ) ) {
 			return new \WP_Error( 'rh_guest', __( 'A valid guest name and email are required.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
@@ -79,9 +87,10 @@ class Engine {
 			return $assigned;
 		}
 
-		$user_id = is_user_logged_in() ? get_current_user_id() : Accounts::create_or_link( $name, $email );
+		$user_id = $profile ? (int) $profile['id'] : Accounts::create_or_link( $name, $email );
 		if ( $user_id ) {
 			Accounts::claim_reservations( $user_id, $email );
+			Accounts::save_phone( $user_id, $phone );
 		}
 
 		$reservation_id = Store::insert(
@@ -97,7 +106,7 @@ class Engine {
 				'user_id'          => $user_id,
 				'guest_name'       => $name,
 				'guest_email'      => $email,
-				'guest_phone'      => sanitize_text_field( $guest['phone'] ?? '' ),
+				'guest_phone'      => $phone,
 				'guest_notes'      => sanitize_textarea_field( $guest['notes'] ?? '' ),
 				'subtotal'         => $quote['subtotal'],
 				'fees_total'       => $quote['fees_total'],

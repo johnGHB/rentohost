@@ -21,6 +21,23 @@ class Templates {
 	 */
 	public static function register(): void {
 		add_filter( 'template_include', array( __CLASS__, 'template_include' ) );
+		add_filter( 'oceanica_lite_site_info', array( __CLASS__, 'site_info' ) );
+	}
+
+	/**
+	 * Replace the theme footer credit.
+	 *
+	 * @param mixed $html Footer site info HTML.
+	 * @return string
+	 */
+	public static function site_info( $html ): string {
+		$html    = is_string( $html ) ? $html : '';
+		$updated = preg_replace(
+			'/Designed by\s*(?:<a\b[^>]*>)?\s*MotoPress\s*(?:<\/a>)?\.?/i',
+			'Designed by Rentbyhosting',
+			$html
+		);
+		return is_string( $updated ) ? $updated : $html;
 	}
 
 	/**

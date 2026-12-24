@@ -194,7 +194,10 @@ class SettingsPage {
 					</tr>
 					<tr>
 						<th><?php esc_html_e( 'Sandbox', 'rentbyhosting' ); ?></th>
-						<td><label><input type="checkbox" name="rh[paypal_sandbox]" value="1" <?php checked( $s['paypal_sandbox'] ); ?> /> <?php esc_html_e( 'Use PayPal sandbox', 'rentbyhosting' ); ?></label></td>
+						<td>
+							<label><input type="checkbox" name="rh[paypal_sandbox]" value="1" <?php checked( $s['paypal_sandbox'] ); ?> /> <?php esc_html_e( 'Use PayPal sandbox', 'rentbyhosting' ); ?></label>
+							<p class="description"><?php esc_html_e( 'Unchecked by default so checkout uses live PayPal. Check this only when the PayPal email is a sandbox business account.', 'rentbyhosting' ); ?></p>
+						</td>
 					</tr>
 					<tr>
 						<th><?php esc_html_e( 'PayPal email', 'rentbyhosting' ); ?></th>

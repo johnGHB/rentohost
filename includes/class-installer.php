@@ -35,6 +35,7 @@ class Installer {
 			self::migrate_unit_taxes();
 			self::migrate_default_unit_taxes();
 			self::migrate_gateway_defaults();
+			self::migrate_paypal_live_default();
 		} catch ( \Throwable $e ) {
 			error_log( 'RentByHosting activation error: ' . $e->getMessage() );
 		}
@@ -53,6 +54,7 @@ class Installer {
 		self::migrate_unit_taxes();
 		self::migrate_default_unit_taxes();
 		self::migrate_gateway_defaults();
+		self::migrate_paypal_live_default();
 	}
 
 	/**
@@ -171,6 +173,23 @@ class Installer {
 	}
 
 	/**
+	 * Use live PayPal unless sandbox is checked later.
+	 */
+	public static function migrate_paypal_live_default(): void {
+		$stored = get_option( 'rh_settings', array() );
+		if ( ! is_array( $stored ) || empty( $stored ) ) {
+			return;
+		}
+		if ( ! empty( $stored['paypal_live_default_ready'] ) ) {
+			return;
+		}
+
+		$stored['paypal_sandbox']            = 0;
+		$stored['paypal_live_default_ready'] = 1;
+		update_option( 'rh_settings', $stored );
+	}
+
+	/**
 	 * Run on plugin deactivation.
 	 */
 	public static function deactivate(): void {
@@ -221,10 +240,11 @@ class Installer {
 			'stripe_sk'              => '',
 			'stripe_whsec'           => '',
 			'paypal_enabled'         => 1,
-			'paypal_sandbox'         => 1,
+			'paypal_sandbox'         => 0,
 			'paypal_email'           => '',
 			'zelle_identity'         => '',
 			'gateways_default_ready' => 1,
+			'paypal_live_default_ready' => 1,
 			'ical_token_salt'        => wp_generate_password( 32, false, false ),
 		);
 	}

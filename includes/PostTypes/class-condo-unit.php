@@ -57,7 +57,7 @@ class CondoUnit {
 					'slug'       => 'condo-units',
 					'with_front' => false,
 				),
-				'supports'            => array( 'title', 'thumbnail', 'page-attributes' ),
+				'supports'            => array( 'title', 'thumbnail', 'page-attributes', 'comments' ),
 				'menu_icon'           => 'dashicons-building',
 				'capability_type'     => 'post',
 				'exclude_from_search' => false,

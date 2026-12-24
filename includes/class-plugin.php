@@ -15,6 +15,7 @@ use RentByHosting\Booking\Reservations;
 use RentByHosting\Channel\Exporter;
 use RentByHosting\Channel\Importer;
 use RentByHosting\Frontend\Accounts;
+use RentByHosting\Frontend\Comments;
 use RentByHosting\Frontend\Assets;
 use RentByHosting\Frontend\Blocks;
 use RentByHosting\Frontend\Elementor;
@@ -62,6 +63,7 @@ final class Plugin {
 		Blocks::register();
 		Shortcodes::register();
 		Accounts::register();
+		Comments::register();
 		Templates::register();
 		Assets::register();
 		Elementor::register();

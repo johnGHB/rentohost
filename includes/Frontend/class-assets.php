@@ -36,6 +36,8 @@ class Assets {
 			if ( $post && (
 				has_shortcode( $post->post_content, 'rentbyhosting_search' )
 				|| has_shortcode( $post->post_content, 'rentbyhosting_account' )
+				|| has_shortcode( $post->post_content, 'rentbyhosting_reviews' )
+				|| has_shortcode( $post->post_content, 'rentbyhosting_comments' )
 				|| has_block( 'rentbyhosting/search-wizard', $post )
 				|| has_block( 'rentbyhosting/confirmation', $post )
 				|| has_block( 'rentohost/search-wizard', $post )

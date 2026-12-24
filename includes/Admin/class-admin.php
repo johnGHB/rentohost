@@ -34,6 +34,7 @@ class Admin {
 		add_filter( 'manage_' . CondoUnit::SLUG . '_posts_columns', array( __CLASS__, 'condo_columns' ) );
 		add_action( 'manage_' . CondoUnit::SLUG . '_posts_custom_column', array( __CLASS__, 'condo_column' ), 10, 2 );
 		Users::register();
+		GuestComments::register();
 	}
 
 	/**

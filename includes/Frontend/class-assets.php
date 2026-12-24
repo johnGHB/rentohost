@@ -35,7 +35,6 @@ class Assets {
 			$post = get_post();
 			if ( $post && (
 				has_shortcode( $post->post_content, 'rentbyhosting_search' )
-				|| has_shortcode( $post->post_content, 'rentohost_search' )
 				|| has_block( 'rentbyhosting/search-wizard', $post )
 				|| has_block( 'rentbyhosting/confirmation', $post )
 				|| has_block( 'rentohost/search-wizard', $post )

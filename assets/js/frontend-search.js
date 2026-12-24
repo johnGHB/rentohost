@@ -331,10 +331,15 @@
 		});
 	}
 
+	function reservationHeading(code) {
+		var label = (rhApp.i18n && rhApp.i18n.reservationId) || 'Reservation ID';
+		return '<h3>' + escapeHtml(label) + ': ' + escapeHtml(code || '') + '</h3>';
+	}
+
 	function afterCheckout(root, box, result) {
 		var reservation = result.reservation;
 		if (reservation.status === 'confirmed' || Number(reservation.amount_due) <= 0) {
-			box.innerHTML = '<div class="rh-confirm-card"><h3>' + reservation.code + '</h3><p>' + reservation.accommodation_title + '</p><p>' + reservation.check_in + ' → ' + reservation.check_out + '</p></div>';
+			box.innerHTML = '<div class="rh-confirm-card">' + reservationHeading(reservation.code) + '<p>' + reservation.accommodation_title + '</p><p>' + reservation.check_in + ' → ' + reservation.check_out + '</p></div>';
 			return;
 		}
 		var buttons = '';
@@ -344,16 +349,23 @@
 		if (rhApp.paypal) {
 			buttons += '<button type="button" class="rh-btn rh-btn-primary" data-pay="paypal">' + rhApp.i18n.pay + ' (PayPal)</button>';
 		}
-		if (rhApp.zelle) {
-			buttons += '<button type="button" class="rh-btn rh-btn-primary" data-pay="zelle">' + (rhApp.i18n.payZelle || 'Pay now (Zelle)') + '</button>';
-		}
+		buttons += '<button type="button" class="rh-btn rh-btn-primary" data-pay="zelle">' + (rhApp.i18n.payZelle || 'Pay now (Zelle)') + '</button>';
 		if (!buttons) {
 			buttons = '<p>' + rhApp.i18n.arrival + '</p>';
 		}
-		box.innerHTML = '<h3>' + reservation.code + '</h3>' + totalsList(result.quote) + '<div class="rh-actions">' + buttons + '</div><div class="rh-alert" hidden></div><div class="rh-zelle-note" hidden></div>';
+		box.innerHTML = reservationHeading(reservation.code) + totalsList(result.quote) + '<div class="rh-actions">' + buttons + '</div><div class="rh-alert" hidden></div><div class="rh-zelle-note" hidden></div>';
 		box.querySelectorAll('[data-pay]').forEach(function (btn) {
 			btn.addEventListener('click', function () {
 				showAlert(root, '', box);
+				var note = box.querySelector('.rh-zelle-note');
+				if (note) {
+					note.hidden = true;
+					note.textContent = '';
+				}
+				if (btn.getAttribute('data-pay') === 'zelle' && !String(rhApp.zelle || '').trim()) {
+					showAlert(root, rhApp.i18n.zelleMissing || 'Zelle identity has not been set.', box);
+					return;
+				}
 				refreshNonce().then(function (nonce) {
 					return request('checkout/pay', {
 						method: 'POST',

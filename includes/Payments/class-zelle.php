@@ -27,7 +27,7 @@ class Zelle {
 	public static function instructions( array $reservation ) {
 		$identity = trim( (string) Settings::get( 'zelle_identity', '' ) );
 		if ( '' === $identity ) {
-			return new \WP_Error( 'rh_zelle', __( 'Zelle is not configured.', 'rentbyhosting' ), array( 'status' => 400 ) );
+			return new \WP_Error( 'rh_zelle', __( 'Zelle identity has not been set.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
 
 		Store::update_gateway( (int) $reservation['id'], 'zelle', (string) $reservation['code'] );

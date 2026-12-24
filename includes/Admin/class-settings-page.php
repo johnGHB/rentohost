@@ -211,7 +211,7 @@ class SettingsPage {
 						<th><?php esc_html_e( 'Zelle identity', 'rentbyhosting' ); ?></th>
 						<td>
 							<input class="regular-text" name="rh[zelle_identity]" value="<?php echo esc_attr( $s['zelle_identity'] ?? '' ); ?>" />
-							<p class="description"><?php esc_html_e( 'Email or phone number guests should send Zelle payments to. Checkout shows Pay now (Zelle) when this is set. Confirm the reservation after the Zelle payment arrives.', 'rentbyhosting' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Email or phone number guests should send Zelle payments to. Pay now (Zelle) is always shown at checkout. Guests see an error if this is blank. Confirm the reservation after the Zelle payment arrives.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
 				</table>

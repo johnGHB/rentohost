@@ -23,5 +23,7 @@ class Shortcodes {
 		add_shortcode( 'rentbyhosting_account', array( Accounts::class, 'render' ) );
 		add_shortcode( 'rentbyhosting_reviews', array( Reviews::class, 'render' ) );
 		add_shortcode( 'rentbyhosting_comments', array( Comments::class, 'render' ) );
+		add_shortcode( 'rentbyhosting_posts', array( Posts::class, 'render_create' ) );
+		add_shortcode( 'rentbyhosting_postshow', array( Posts::class, 'render_show' ) );
 	}
 }

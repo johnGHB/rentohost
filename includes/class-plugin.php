@@ -16,6 +16,7 @@ use RentByHosting\Channel\Exporter;
 use RentByHosting\Channel\Importer;
 use RentByHosting\Frontend\Accounts;
 use RentByHosting\Frontend\Comments;
+use RentByHosting\Frontend\Posts;
 use RentByHosting\Frontend\Assets;
 use RentByHosting\Frontend\Blocks;
 use RentByHosting\Frontend\Elementor;
@@ -64,6 +65,7 @@ final class Plugin {
 		Shortcodes::register();
 		Accounts::register();
 		Comments::register();
+		Posts::register();
 		Templates::register();
 		Assets::register();
 		Elementor::register();

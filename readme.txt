@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.31
+Stable tag: 1.3.32
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,7 @@ RentByHosting manages each condo unit as a bookable listing.
 * Guest account shortcode `[rentbyhosting_account]` with login, registration, WordPress users, and reservation cancellation
 * Guest comments shortcode `[rentbyhosting_reviews]` for listing approved guest comments and reviews on a page
 * Guest comments shortcode `[rentbyhosting_comments]` for posting comments and reviews that are saved in the WordPress Comments list
+* Post shortcodes `[rentbyhosting_posts]` and `[rentbyhosting_postshow]` for creating posts and showing published posts from the WordPress Posts list
 * Cancellation rules in Settings for return percentages by time since reservation or before check-in
 * Gutenberg blocks and Elementor widgets
 * REST API under `/wp-json/rentbyhosting/v1/`
@@ -54,6 +55,9 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.32 =
+* Add [rentbyhosting_posts] and [rentbyhosting_postshow] so posts can be created and shown in alignment with the WordPress Posts list
 
 = 1.3.31 =
 * Rename the guest reviews shortcode to [rentbyhosting_reviews]

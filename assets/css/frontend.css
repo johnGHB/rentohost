@@ -407,6 +407,50 @@ span.rh-review-unit {
 	overflow: hidden;
 }
 .rh-comments-list { margin-top: 8px; }
+.rh-post-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+.rh-post {
+	padding: 0 0 1.15rem;
+	margin: 0 0 1.15rem;
+	border-bottom: 1px solid var(--rh-line);
+}
+.rh-post:last-child {
+	border-bottom: 0;
+	margin-bottom: 0;
+	padding-bottom: 0;
+}
+.rh-post-image {
+	display: block;
+	margin-bottom: 10px;
+}
+.rh-post-image img {
+	width: 100%;
+	max-height: 240px;
+	object-fit: cover;
+	border-radius: var(--rh-radius);
+}
+.rh-post-title {
+	margin: 0 0 6px;
+	font-size: 1.25rem;
+}
+.rh-post-title a {
+	color: var(--rh-navy);
+	text-decoration: none;
+}
+.rh-post-title a:hover { text-decoration: underline; }
+.rh-post-meta {
+	margin: 0;
+	color: var(--rh-muted);
+	font-size: 0.9rem;
+}
+.rh-post-meta a { color: #2271b1; text-decoration: none; }
+.rh-post-meta a:hover { text-decoration: underline; }
+.rh-post-by,
+.rh-post-in { margin: 0 0.25em; }
+.rh-post-excerpt { margin: 0.45rem 0 0; }
 @media (max-width: 800px) {
 	.rh-comment-identity { grid-template-columns: 1fr; }
 }

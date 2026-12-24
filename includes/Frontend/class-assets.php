@@ -97,6 +97,7 @@ class Assets {
 					'feePerNight' => __( 'Per night', 'rentbyhosting' ),
 					'feePerPerson' => __( 'Per person', 'rentbyhosting' ),
 					'feePerNightPerson' => __( 'Per person / night', 'rentbyhosting' ),
+					'coverage'    => __( 'Coverage', 'rentbyhosting' ),
 					'tax'         => __( 'Tax', 'rentbyhosting' ),
 					'taxBase'     => __( 'Base tax', 'rentbyhosting' ),
 					'taxState'    => __( 'State tax', 'rentbyhosting' ),

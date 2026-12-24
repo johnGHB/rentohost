@@ -167,7 +167,11 @@
 	}
 
 	function feeMeta(fee) {
-		return feeTypeLabel(!!Number(fee.required)) + ' · ' + feeCalcLabel(fee.calculation);
+		var meta = feeTypeLabel(!!Number(fee.required)) + ' · ' + feeCalcLabel(fee.calculation);
+		if (Number(fee.coverage) > 0) {
+			meta += ' · ' + (rhApp.i18n.coverage || 'Coverage') + ' ' + money(fee.coverage);
+		}
+		return meta;
 	}
 
 	function feeLines(quote) {

@@ -190,6 +190,9 @@ class ReservationsPage {
 				<tr><th><?php esc_html_e( 'Notes', 'rentbyhosting' ); ?></th><td><?php echo nl2br( esc_html( (string) $row['guest_notes'] ) ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Subtotal', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['subtotal'] ) ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Fees', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['fees_total'] ) ); ?></td></tr>
+				<?php foreach ( (array) ( $row['items'] ?? array() ) as $item ) : ?>
+					<tr><th><?php echo esc_html( (string) ( $item['name'] ?? __( 'Fee', 'rentbyhosting' ) ) ); ?></th><td><?php echo esc_html( Settings::format_money( (float) ( $item['amount'] ?? 0 ) ) ); ?></td></tr>
+				<?php endforeach; ?>
 				<?php foreach ( (array) ( $row['taxes'] ?? array() ) as $tax ) : ?>
 					<?php
 					$label = (string) ( $tax['label'] ?? __( 'Tax', 'rentbyhosting' ) );

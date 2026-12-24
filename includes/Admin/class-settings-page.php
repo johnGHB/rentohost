@@ -52,6 +52,8 @@ class SettingsPage {
 			'paypal_email'      => 'sanitize_email',
 			'zelle_identity'    => 'sanitize_text_field',
 			'cancellation_default_percent' => 'floatval',
+			'damage_protection_fee' => 'floatval',
+			'damage_protection_coverage' => 'floatval',
 		);
 
 		foreach ( $map as $key => $cb ) {
@@ -66,6 +68,8 @@ class SettingsPage {
 
 		$current['cancellation_default_percent'] = Cancellation::clamp_percent( $current['cancellation_default_percent'] ?? 0 );
 		$current['cancellation_rules']           = Cancellation::sanitize_rules( $posted['cancellation_rules'] ?? array() );
+		$current['damage_protection_fee']        = max( 0, round( (float) ( $current['damage_protection_fee'] ?? 0 ), 2 ) );
+		$current['damage_protection_coverage']   = max( 0, round( (float) ( $current['damage_protection_coverage'] ?? 0 ), 2 ) );
 
 		$current['stripe_enabled']   = empty( $posted['stripe_enabled'] ) ? 0 : 1;
 		$current['stripe_test_mode'] = empty( $posted['stripe_test_mode'] ) ? 0 : 1;
@@ -158,8 +162,27 @@ class SettingsPage {
 					</tr>
 				</table>
 
+				<h2><?php esc_html_e( 'Damage protection', 'rentbyhosting' ); ?></h2>
+				<p class="description"><?php esc_html_e( 'The damage protection fee is added to every checkout when it is greater than 0. Coverage is the amount protected. The same cancellation policy applies to this fee as to other fees.', 'rentbyhosting' ); ?></p>
+				<table class="form-table">
+					<tr>
+						<th><?php esc_html_e( 'Damage protection fee', 'rentbyhosting' ); ?></th>
+						<td>
+							<input type="number" step="0.01" min="0" name="rh[damage_protection_fee]" value="<?php echo esc_attr( (string) ( $s['damage_protection_fee'] ?? 49 ) ); ?>" />
+							<p class="description"><?php esc_html_e( 'Fixed amount charged per stay. Set to 0 to skip damage protection.', 'rentbyhosting' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Coverage amount', 'rentbyhosting' ); ?></th>
+						<td>
+							<input type="number" step="0.01" min="0" name="rh[damage_protection_coverage]" value="<?php echo esc_attr( (string) ( $s['damage_protection_coverage'] ?? 1000 ) ); ?>" />
+							<p class="description"><?php esc_html_e( 'Shown at checkout as the damage protection coverage.', 'rentbyhosting' ); ?></p>
+						</td>
+					</tr>
+				</table>
+
 				<h2><?php esc_html_e( 'Cancellation', 'rentbyhosting' ); ?></h2>
-				<p class="description"><?php esc_html_e( 'Guests can cancel their reservations from My Account before check-in. After check-in, only an administrator can cancel. If more than one rule matches, the rule with the shortest period is used. Fees and taxes are included in the cancellation amount before check-in. After check-in, fees and taxes are left out of the refund. Administrators can override the return percent on the reservation.', 'rentbyhosting' ); ?></p>
+				<p class="description"><?php esc_html_e( 'Guests can cancel their reservations from My Account before check-in. After check-in, only an administrator can cancel. If more than one rule matches, the rule with the shortest period is used. Fees, including damage protection, and taxes are included in the cancellation amount before check-in. After check-in, fees and taxes are left out of the refund. Administrators can override the return percent on the reservation.', 'rentbyhosting' ); ?></p>
 				<table class="form-table">
 					<tr>
 						<th><?php esc_html_e( 'Default return (%)', 'rentbyhosting' ); ?></th>

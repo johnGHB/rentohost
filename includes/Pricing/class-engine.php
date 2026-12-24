@@ -231,7 +231,43 @@ class Engine {
 			);
 		}
 
+		$protection = self::damage_protection_line();
+		if ( $protection ) {
+			$lines[] = $protection;
+		}
+
 		return $lines;
+	}
+
+	/**
+	 * Settings-based damage protection fee line, or null when the fee is 0.
+	 *
+	 * @return array<string, mixed>|null
+	 */
+	public static function damage_protection_line(): ?array {
+		$fee      = max( 0, round( (float) Settings::get( 'damage_protection_fee', 49 ), 2 ) );
+		$coverage = max( 0, round( (float) Settings::get( 'damage_protection_coverage', 1000 ), 2 ) );
+		if ( $fee <= 0 ) {
+			return null;
+		}
+
+		$name = __( 'Damage protection', 'rentbyhosting' );
+		if ( $coverage > 0 ) {
+			$name .= ' · ' . sprintf(
+				/* translators: %s: coverage amount */
+				__( 'Coverage %s', 'rentbyhosting' ),
+				Settings::format_money( $coverage )
+			);
+		}
+
+		return array(
+			'fee_id'      => 0,
+			'name'        => $name,
+			'amount'      => $fee,
+			'required'    => true,
+			'calculation' => 'fixed',
+			'coverage'    => $coverage,
+		);
 	}
 
 	/**

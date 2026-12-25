@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.44
+Stable tag: 1.3.47
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -17,14 +17,14 @@ RentByHosting manages each condo unit as a bookable listing.
 * Condo units with featured images, photo galleries, a title line, and a details list
 * Check availability on each condo page, continuing into quote and checkout
 * Published condo units appear on the homepage navigation
-* Airbnb-style multi-unit calendar for direct and synced channel stays
+* Airbnb-style multi-unit calendar for direct and synced channel stays, with a Settings color for reservations made in this application
 * Set a flat nightly rate from the Calendar screen by clicking a date or dragging a range
 * Date-range and weekday dynamic pricing
 * Base tax from Settings plus per-unit state, county, and city rates on each reservation, starting at 6%, 6%, and 1%
 * Mandatory fees and optional add-ons
 * Damage protection fee and coverage amount in Settings, starting at $49 for $1000 of coverage, added at checkout when the fee is nonzero
 * Ledger-backed availability search
-* Two-way iCal channel manager
+* Two-way iCal channel manager with a calendar color for each inbound feed, defaulting to pink
 * Stripe Checkout, PayPal Standard, and Zelle
 * Guest account shortcode `[rbh_account]` with login, registration, WordPress users, and reservation cancellation
 * Guest comments shortcode `[rbh_reviews]` for listing approved guest comments and reviews on a page
@@ -62,6 +62,15 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.47 =
+* Default Channel Manager calendar color pickers to pink
+
+= 1.3.46 =
+* Add a Property defaults color picker in Settings, defaulting to orange, and use that color for reservations made in this application on the calendar
+
+= 1.3.45 =
+* Add a Channel Manager color picker for each inbound feed and use that color on the calendar
 
 = 1.3.44 =
 * Add a Coupons section in Settings with a percent or fixed stay-subtotal discount, defaulting new coupons to 10%

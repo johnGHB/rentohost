@@ -11,6 +11,7 @@ defined( 'ABSPATH' ) || exit;
 
 use RentByHosting\Availability\Ledger;
 use RentByHosting\Booking\Store;
+use RentByHosting\Channel\Importer;
 use RentByHosting\PostTypes\CondoUnit;
 use RentByHosting\Pricing\Engine as PricingEngine;
 use RentByHosting\Pricing\Repository;
@@ -121,7 +122,9 @@ class CalendarPage {
 			$units
 		);
 
-		$bookings = self::bookings_for_month( $unit_ids, $from, $to );
+		$bookings          = self::bookings_for_month( $unit_ids, $from, $to );
+		$channel_map       = Importer::color_map();
+		$reservation_color = Settings::reservation_color();
 		?>
 		<div class="wrap rh-admin rh-calendar-page">
 			<h1><?php esc_html_e( 'Calendar', 'rentbyhosting' ); ?></h1>
@@ -211,6 +214,9 @@ class CalendarPage {
 											esc_attr( (string) $layout['left'] ),
 											esc_attr( (string) $layout['width'] )
 										);
+										if ( ! empty( $span['color'] ) ) {
+											$style .= 'background:' . esc_attr( $span['color'] ) . ';color:' . esc_attr( Importer::text_color( (string) $span['color'] ) ) . ';';
+										}
 										$href = ! empty( $span['url'] ) ? $span['url'] : '';
 										?>
 										<?php if ( $href ) : ?>
@@ -239,9 +245,18 @@ class CalendarPage {
 				</div>
 
 				<p class="description rh-cal-legend">
-					<span class="rh-swatch is-booked"></span> <?php esc_html_e( 'Confirmed / direct', 'rentbyhosting' ); ?>
-					<span class="rh-swatch is-channel"></span> <?php esc_html_e( 'Synced channel', 'rentbyhosting' ); ?>
-					<span class="rh-swatch is-hold"></span> <?php esc_html_e( 'Pending hold', 'rentbyhosting' ); ?>
+					<span class="rh-swatch is-booked" style="background:<?php echo esc_attr( $reservation_color ); ?>"></span> <?php esc_html_e( 'Confirmed / direct', 'rentbyhosting' ); ?>
+					<?php if ( empty( $channel_map ) ) : ?>
+						<span class="rh-swatch is-channel"></span> <?php esc_html_e( 'Synced channel', 'rentbyhosting' ); ?>
+					<?php else : ?>
+						<?php foreach ( $channel_map as $source ) : ?>
+							<?php
+							$legend = $source['label'] !== '' ? $source['label'] : __( 'Synced channel', 'rentbyhosting' );
+							?>
+							<span class="rh-swatch" style="background:<?php echo esc_attr( $source['color'] ); ?>"></span> <?php echo esc_html( $legend ); ?>
+						<?php endforeach; ?>
+					<?php endif; ?>
+					<span class="rh-swatch is-hold" style="background:<?php echo esc_attr( $reservation_color ); ?>"></span> <?php esc_html_e( 'Pending hold', 'rentbyhosting' ); ?>
 				</p>
 
 				<div class="rh-rate-modal" id="rh-rate-modal" hidden>
@@ -284,6 +299,8 @@ class CalendarPage {
 		}
 
 		$seen_reservations = array();
+		$channel_map       = Importer::color_map();
+		$reservation_color = Settings::reservation_color();
 		foreach ( Store::overlapping_stays( $unit_ids, $from, $to ) as $row ) {
 			$unit_id = (int) ( $row['unit_id'] ?? 0 );
 			if ( ! $unit_id || ! isset( $by_unit[ $unit_id ] ) ) {
@@ -305,6 +322,7 @@ class CalendarPage {
 					$row['code']
 				),
 				'channel'   => false,
+				'color'     => $reservation_color,
 				'url'       => admin_url( 'admin.php?page=rentbyhosting-reservations&id=' . (int) $row['id'] ),
 			);
 		}
@@ -319,6 +337,8 @@ class CalendarPage {
 			}
 
 			$is_channel = 0 === strpos( (string) $span['source'], 'ical:' );
+			$source_id  = $is_channel ? Importer::id_from_source( (string) $span['source'] ) : 0;
+			$color      = $is_channel ? ( $channel_map[ $source_id ]['color'] ?? Importer::DEFAULT_COLOR ) : '';
 			$label      = $span['label'] !== '' ? $span['label'] : ( $is_channel ? __( 'Channel booking', 'rentbyhosting' ) : __( 'Blocked', 'rentbyhosting' ) );
 			$by_unit[ $unit_id ][] = array(
 				'check_in'  => $span['check_in'],
@@ -327,6 +347,7 @@ class CalendarPage {
 				'label'     => $label,
 				'title'     => sprintf( '%s · %s → %s', $label, $span['check_in'], $span['check_out'] ),
 				'channel'   => $is_channel,
+				'color'     => $color,
 				'url'       => '',
 			);
 		}

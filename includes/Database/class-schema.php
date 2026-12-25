@@ -151,6 +151,7 @@ class Schema {
 			unit_id bigint(20) unsigned NOT NULL,
 			label varchar(191) NOT NULL DEFAULT '',
 			url text NOT NULL,
+			color varchar(7) NOT NULL DEFAULT '#e75480',
 			last_synced datetime DEFAULT NULL,
 			last_status varchar(20) NOT NULL DEFAULT 'pending',
 			last_error text NULL,

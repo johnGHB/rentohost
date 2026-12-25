@@ -32,7 +32,14 @@ class ChannelsPage {
 			Importer::insert(
 				(int) ( $_POST['unit_id'] ?? 0 ),
 				sanitize_text_field( wp_unslash( $_POST['label'] ?? '' ) ),
-				esc_url_raw( wp_unslash( $_POST['url'] ?? '' ) )
+				esc_url_raw( wp_unslash( $_POST['url'] ?? '' ) ),
+				sanitize_text_field( wp_unslash( $_POST['color'] ?? '' ) )
+			);
+		}
+		if ( 'color' === $action ) {
+			Importer::update_color(
+				(int) ( $_POST['source_id'] ?? 0 ),
+				sanitize_text_field( wp_unslash( $_POST['color'] ?? '' ) )
 			);
 		}
 		if ( 'delete' === $action ) {
@@ -107,6 +114,10 @@ class ChannelsPage {
 					<label><?php esc_html_e( 'iCal URL', 'rentbyhosting' ); ?></label>
 					<input type="url" name="url" class="regular-text" required />
 				</p>
+				<p>
+					<label><?php esc_html_e( 'Calendar color', 'rentbyhosting' ); ?></label>
+					<input type="color" name="color" value="<?php echo esc_attr( Importer::DEFAULT_COLOR ); ?>" />
+				</p>
 				<?php submit_button( __( 'Add inbound feed', 'rentbyhosting' ) ); ?>
 			</form>
 
@@ -115,6 +126,7 @@ class ChannelsPage {
 					<tr>
 						<th><?php esc_html_e( 'Condo unit', 'rentbyhosting' ); ?></th>
 						<th><?php esc_html_e( 'Label', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Calendar color', 'rentbyhosting' ); ?></th>
 						<th><?php esc_html_e( 'Last sync', 'rentbyhosting' ); ?></th>
 						<th><?php esc_html_e( 'Status', 'rentbyhosting' ); ?></th>
 						<th></th>
@@ -125,6 +137,15 @@ class ChannelsPage {
 						<tr>
 							<td><?php echo esc_html( get_the_title( (int) $source['unit_id'] ) ); ?></td>
 							<td><?php echo esc_html( $source['label'] ); ?></td>
+							<td>
+								<form method="post" class="rh-channel-color">
+									<?php wp_nonce_field( 'rh_channels' ); ?>
+									<input type="hidden" name="rh_channel_action" value="color" />
+									<input type="hidden" name="source_id" value="<?php echo (int) $source['id']; ?>" />
+									<input type="color" name="color" value="<?php echo esc_attr( Importer::sanitize_color( (string) ( $source['color'] ?? '' ) ) ); ?>" />
+									<button class="button"><?php esc_html_e( 'Save color', 'rentbyhosting' ); ?></button>
+								</form>
+							</td>
 							<td><?php echo esc_html( $source['last_synced'] ?: '—' ); ?></td>
 							<td><?php echo esc_html( $source['last_status'] . ( $source['last_error'] ? ' — ' . $source['last_error'] : '' ) ); ?></td>
 							<td>

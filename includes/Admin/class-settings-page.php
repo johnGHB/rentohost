@@ -57,6 +57,7 @@ class SettingsPage {
 			'cancellation_default_percent' => 'floatval',
 			'damage_protection_fee' => 'floatval',
 			'damage_protection_coverage' => 'floatval',
+			'reservation_color' => 'sanitize_text_field',
 		);
 
 		foreach ( $map as $key => $cb ) {
@@ -75,6 +76,10 @@ class SettingsPage {
 		$current['damage_protection_coverage']   = max( 0, round( (float) ( $current['damage_protection_coverage'] ?? 0 ), 2 ) );
 		$current['paypal_fee_percent']           = max( 0, min( 100, round( (float) ( $current['paypal_fee_percent'] ?? 3 ), 4 ) ) );
 		$current['stripe_fee_percent']           = max( 0, min( 100, round( (float) ( $current['stripe_fee_percent'] ?? 3 ), 4 ) ) );
+		$current['reservation_color']            = Settings::sanitize_hex_color_setting(
+			$current['reservation_color'] ?? '',
+			Settings::DEFAULT_RESERVATION_COLOR
+		);
 
 		$current['stripe_enabled']   = empty( $posted['stripe_enabled'] ) ? 0 : 1;
 		$current['stripe_test_mode'] = empty( $posted['stripe_test_mode'] ) ? 0 : 1;
@@ -143,6 +148,13 @@ class SettingsPage {
 					<tr>
 						<th><?php esc_html_e( 'Inventory hold (minutes)', 'rentbyhosting' ); ?></th>
 						<td><input type="number" min="5" name="rh[hold_minutes]" value="<?php echo esc_attr( $s['hold_minutes'] ); ?>" /></td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Calendar color', 'rentbyhosting' ); ?></th>
+						<td>
+							<input type="color" name="rh[reservation_color]" value="<?php echo esc_attr( Settings::reservation_color() ); ?>" />
+							<p class="description"><?php esc_html_e( 'Used on the calendar for reservations made in this RentByHosting application.', 'rentbyhosting' ); ?></p>
+						</td>
 					</tr>
 				</table>
 

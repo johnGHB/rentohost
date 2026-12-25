@@ -61,6 +61,7 @@ class Installer {
 		self::migrate_stay_time_defaults();
 		self::migrate_paypal_fee_default();
 		self::migrate_stripe_fee_default();
+		\RentByHosting\Channel\Importer::migrate_default_color();
 	}
 
 	/**
@@ -316,6 +317,7 @@ class Installer {
 			'coupons'                => array(),
 			'damage_protection_fee'  => 49,
 			'damage_protection_coverage' => 1000,
+			'reservation_color'      => '#e07912',
 			'ical_token_salt'        => wp_generate_password( 32, false, false ),
 		);
 	}

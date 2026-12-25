@@ -69,14 +69,20 @@ class Importer {
 	}
 
 	/**
+	 * Default calendar color for imported channel stays.
+	 */
+	public const DEFAULT_COLOR = '#e75480';
+
+	/**
 	 * Insert a source.
 	 *
 	 * @param int    $unit_id Unit.
 	 * @param string $label   Label.
 	 * @param string $url     URL.
+	 * @param string $color   Calendar color.
 	 * @return int
 	 */
-	public static function insert( int $unit_id, string $label, string $url ): int {
+	public static function insert( int $unit_id, string $label, string $url, string $color = '' ): int {
 		global $wpdb;
 		$wpdb->insert(
 			Schema::table( 'ical_sources' ),
@@ -84,12 +90,111 @@ class Importer {
 				'unit_id'    => $unit_id,
 				'label'      => sanitize_text_field( $label ),
 				'url'        => esc_url_raw( $url ),
+				'color'      => self::sanitize_color( $color ),
 				'active'     => 1,
 				'created_at' => current_time( 'mysql' ),
 			),
-			array( '%d', '%s', '%s', '%d', '%s' )
+			array( '%d', '%s', '%s', '%s', '%d', '%s' )
 		);
 		return (int) $wpdb->insert_id;
+	}
+
+	/**
+	 * Save the calendar color for an inbound feed.
+	 *
+	 * @param int    $id    Source ID.
+	 * @param string $color Hex color.
+	 */
+	public static function update_color( int $id, string $color ): void {
+		global $wpdb;
+		$wpdb->update(
+			Schema::table( 'ical_sources' ),
+			array( 'color' => self::sanitize_color( $color ) ),
+			array( 'id' => $id ),
+			array( '%s' ),
+			array( '%d' )
+		);
+	}
+
+	/**
+	 * Calendar colors keyed by source ID.
+	 *
+	 * @return array<int, array{label:string,color:string,unit_id:int}>
+	 */
+	public static function color_map(): array {
+		$map = array();
+		foreach ( self::all() as $source ) {
+			$id         = (int) $source['id'];
+			$map[ $id ] = array(
+				'label'   => (string) ( $source['label'] ?? '' ),
+				'color'   => self::sanitize_color( (string) ( $source['color'] ?? '' ) ),
+				'unit_id' => (int) ( $source['unit_id'] ?? 0 ),
+			);
+		}
+		return $map;
+	}
+
+	/**
+	 * Source ID from a ledger source key.
+	 *
+	 * @param string $source Ledger source.
+	 * @return int
+	 */
+	public static function id_from_source( string $source ): int {
+		if ( 0 !== strpos( $source, 'ical:' ) ) {
+			return 0;
+		}
+		return (int) substr( $source, 5 );
+	}
+
+	/**
+	 * Move inbound feeds that still use the previous orange default to pink.
+	 */
+	public static function migrate_default_color(): void {
+		if ( get_option( 'rh_channel_color_pink_ready' ) ) {
+			return;
+		}
+
+		global $wpdb;
+		$table = Schema::table( 'ical_sources' );
+		$wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$table} SET color = %s WHERE color = %s OR color = ''",
+				self::DEFAULT_COLOR,
+				'#e07912'
+			)
+		); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		update_option( 'rh_channel_color_pink_ready', 1 );
+	}
+
+	/**
+	 * Normalize a hex color, falling back to the default channel color.
+	 *
+	 * @param string $color Raw color.
+	 * @return string
+	 */
+	public static function sanitize_color( string $color ): string {
+		$color = sanitize_hex_color( $color );
+		return $color ? $color : self::DEFAULT_COLOR;
+	}
+
+	/**
+	 * Readable text color for a background hex color.
+	 *
+	 * @param string $color Background color.
+	 * @return string
+	 */
+	public static function text_color( string $color ): string {
+		$hex = ltrim( self::sanitize_color( $color ), '#' );
+		if ( 3 === strlen( $hex ) ) {
+			$hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
+		}
+		$r = hexdec( substr( $hex, 0, 2 ) );
+		$g = hexdec( substr( $hex, 2, 2 ) );
+		$b = hexdec( substr( $hex, 4, 2 ) );
+		$l = ( ( 0.299 * $r ) + ( 0.587 * $g ) + ( 0.114 * $b ) ) / 255;
+		return $l > 0.62 ? '#1d2327' : '#ffffff';
 	}
 
 	/**

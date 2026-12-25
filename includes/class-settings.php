@@ -109,6 +109,35 @@ class Settings {
 	}
 
 	/**
+	 * Default calendar color for reservations made in this application.
+	 */
+	public const DEFAULT_RESERVATION_COLOR = '#e07912';
+
+	/**
+	 * Calendar color for direct reservations made in this application.
+	 *
+	 * @return string
+	 */
+	public static function reservation_color(): string {
+		return self::sanitize_hex_color_setting(
+			(string) self::get( 'reservation_color', self::DEFAULT_RESERVATION_COLOR ),
+			self::DEFAULT_RESERVATION_COLOR
+		);
+	}
+
+	/**
+	 * Normalize a hex color, falling back when the value is empty or invalid.
+	 *
+	 * @param mixed  $color    Raw color.
+	 * @param string $fallback Fallback hex color.
+	 * @return string
+	 */
+	public static function sanitize_hex_color_setting( $color, string $fallback ): string {
+		$color = sanitize_hex_color( (string) $color );
+		return $color ? $color : $fallback;
+	}
+
+	/**
 	 * Clamp a tax percentage.
 	 *
 	 * @param mixed $value Raw value.

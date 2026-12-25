@@ -294,9 +294,9 @@ class Cancellation {
 		if ( ! $date ) {
 			return null;
 		}
-		$time = (string) Settings::get( 'check_in_time', '15:00' );
+		$time = (string) Settings::get( 'check_in_time', '16:00' );
 		if ( ! preg_match( '/^(\d{1,2}):(\d{2})/', $time, $parts ) ) {
-			$parts = array( '', '15', '00' );
+			$parts = array( '', '16', '00' );
 		}
 		return $date->setTime( (int) $parts[1], (int) $parts[2], 0 );
 	}

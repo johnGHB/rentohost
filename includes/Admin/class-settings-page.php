@@ -120,6 +120,7 @@ class SettingsPage {
 						<td>
 							<input type="time" name="rh[check_in_time]" value="<?php echo esc_attr( $s['check_in_time'] ); ?>" />
 							<input type="time" name="rh[check_out_time]" value="<?php echo esc_attr( $s['check_out_time'] ); ?>" />
+							<p class="description"><?php esc_html_e( 'Default check-in is 4:00 PM and default check-out is 10:00 AM Central Time (CST).', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
 					<tr>

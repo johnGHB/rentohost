@@ -36,6 +36,7 @@ class Installer {
 			self::migrate_default_unit_taxes();
 			self::migrate_gateway_defaults();
 			self::migrate_paypal_live_default();
+			self::migrate_stay_time_defaults();
 		} catch ( \Throwable $e ) {
 			error_log( 'RentByHosting activation error: ' . $e->getMessage() );
 		}
@@ -55,6 +56,7 @@ class Installer {
 		self::migrate_default_unit_taxes();
 		self::migrate_gateway_defaults();
 		self::migrate_paypal_live_default();
+		self::migrate_stay_time_defaults();
 	}
 
 	/**
@@ -190,6 +192,31 @@ class Installer {
 	}
 
 	/**
+	 * Set check-in to 4 PM and check-out to 10 AM CST when the old defaults are still stored.
+	 */
+	public static function migrate_stay_time_defaults(): void {
+		$stored = get_option( 'rh_settings', array() );
+		if ( ! is_array( $stored ) || empty( $stored ) ) {
+			return;
+		}
+		if ( ! empty( $stored['stay_time_defaults_ready'] ) ) {
+			return;
+		}
+
+		$check_in  = (string) ( $stored['check_in_time'] ?? '' );
+		$check_out = (string) ( $stored['check_out_time'] ?? '' );
+		if ( '' === $check_in || '15:00' === $check_in ) {
+			$stored['check_in_time'] = '16:00';
+		}
+		if ( '' === $check_out || '11:00' === $check_out ) {
+			$stored['check_out_time'] = '10:00';
+		}
+
+		$stored['stay_time_defaults_ready'] = 1;
+		update_option( 'rh_settings', $stored );
+	}
+
+	/**
 	 * Run on plugin deactivation.
 	 */
 	public static function deactivate(): void {
@@ -220,8 +247,9 @@ class Installer {
 			'currency_symbol'        => '$',
 			'currency_position'      => 'before',
 			'date_format'            => 'Y-m-d',
-			'check_in_time'          => '15:00',
-			'check_out_time'         => '11:00',
+			'check_in_time'          => '16:00',
+			'check_out_time'         => '10:00',
+			'stay_time_defaults_ready' => 1,
 			'tax_rate'               => 0,
 			'tax_state'              => 6,
 			'tax_county'             => 6,

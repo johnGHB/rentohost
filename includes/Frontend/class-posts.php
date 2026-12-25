@@ -35,7 +35,7 @@ class Posts {
 				'title'    => '',
 			),
 			is_array( $atts ) ? $atts : array(),
-			'rentbyhosting_posts'
+			'rbh_posts'
 		);
 
 		Assets::enqueue();
@@ -74,7 +74,7 @@ class Posts {
 				'title'    => '',
 			),
 			is_array( $atts ) ? $atts : array(),
-			'rentbyhosting_postshow'
+			'rbh_postshow'
 		);
 
 		Assets::enqueue();

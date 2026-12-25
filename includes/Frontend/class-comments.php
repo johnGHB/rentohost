@@ -53,7 +53,7 @@ class Comments {
 				'title' => '',
 			),
 			is_array( $atts ) ? $atts : array(),
-			'rentbyhosting_comments'
+			'rbh_comments'
 		);
 
 		Assets::enqueue();

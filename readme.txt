@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.32
+Stable tag: 1.3.33
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -26,10 +26,10 @@ RentByHosting manages each condo unit as a bookable listing.
 * Ledger-backed availability search
 * Two-way iCal channel manager
 * Stripe Checkout, PayPal Standard, and Zelle
-* Guest account shortcode `[rentbyhosting_account]` with login, registration, WordPress users, and reservation cancellation
-* Guest comments shortcode `[rentbyhosting_reviews]` for listing approved guest comments and reviews on a page
-* Guest comments shortcode `[rentbyhosting_comments]` for posting comments and reviews that are saved in the WordPress Comments list
-* Post shortcodes `[rentbyhosting_posts]` and `[rentbyhosting_postshow]` for creating posts and showing published posts from the WordPress Posts list
+* Guest account shortcode `[rbh_account]` with login, registration, WordPress users, and reservation cancellation
+* Guest comments shortcode `[rbh_reviews]` for listing approved guest comments and reviews on a page
+* Guest comments shortcode `[rbh_comments]` for posting comments and reviews that are saved in the WordPress Comments list
+* Post shortcodes `[rbh_posts]` and `[rbh_postshow]` for creating posts and showing published posts from the WordPress Posts list
 * Cancellation rules in Settings for return percentages by time since reservation or before check-in
 * Gutenberg blocks and Elementor widgets
 * REST API under `/wp-json/rentbyhosting/v1/`
@@ -56,20 +56,23 @@ Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrit
 
 == Changelog ==
 
+= 1.3.33 =
+* Rename all shortcodes from the [rentbyhosting_] prefix to [rbh_]
+
 = 1.3.32 =
-* Add [rentbyhosting_posts] and [rentbyhosting_postshow] so posts can be created and shown in alignment with the WordPress Posts list
+* Add [rbh_posts] and [rbh_postshow] so posts can be created and shown in alignment with the WordPress Posts list
 
 = 1.3.31 =
-* Rename the guest reviews shortcode to [rentbyhosting_reviews]
+* Rename the guest reviews shortcode to [rbh_reviews]
 
 = 1.3.30 =
-* Align [rentbyhosting_comments], [rentbyhosting_reviews], and the WordPress Comments list on the same approved guest comments, condo units, and ratings
+* Align [rbh_comments], [rbh_reviews], and the WordPress Comments list on the same approved guest comments, condo units, and ratings
 
 = 1.3.29 =
-* Add the [rentbyhosting_comments] shortcode so guests can post comments and reviews that are recorded in the WordPress Comments list
+* Add the [rbh_comments] shortcode so guests can post comments and reviews that are recorded in the WordPress Comments list
 
 = 1.3.28 =
-* Add the [rentbyhosting_reviews] shortcode to display guest comments and reviews on a page
+* Add the [rbh_reviews] shortcode to display guest comments and reviews on a page
 
 = 1.3.27 =
 * Add a Settings damage protection fee and coverage amount, defaulting to $49 for $1000 of coverage, charged at checkout when the fee is nonzero and cancelled like other fees
@@ -132,7 +135,7 @@ Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrit
 * Hide checkout name, email, and phone when the guest is already logged in as a WordPress user
 
 = 1.3.7 =
-* Add the [rentbyhosting_account] shortcode with a login form, account page, and WordPress user linking
+* Add the [rbh_account] shortcode with a login form, account page, and WordPress user linking
 
 = 1.3.6 =
 * Add Pay now (Zelle) with payment instructions from the Zelle identity in Settings

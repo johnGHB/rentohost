@@ -34,12 +34,12 @@ class Assets {
 		if ( ! $load && is_singular() ) {
 			$post = get_post();
 			if ( $post && (
-				has_shortcode( $post->post_content, 'rentbyhosting_search' )
-				|| has_shortcode( $post->post_content, 'rentbyhosting_account' )
-				|| has_shortcode( $post->post_content, 'rentbyhosting_reviews' )
-				|| has_shortcode( $post->post_content, 'rentbyhosting_comments' )
-				|| has_shortcode( $post->post_content, 'rentbyhosting_posts' )
-				|| has_shortcode( $post->post_content, 'rentbyhosting_postshow' )
+				has_shortcode( $post->post_content, 'rbh_search' )
+				|| has_shortcode( $post->post_content, 'rbh_account' )
+				|| has_shortcode( $post->post_content, 'rbh_reviews' )
+				|| has_shortcode( $post->post_content, 'rbh_comments' )
+				|| has_shortcode( $post->post_content, 'rbh_posts' )
+				|| has_shortcode( $post->post_content, 'rbh_postshow' )
 				|| has_block( 'rentbyhosting/search-wizard', $post )
 				|| has_block( 'rentbyhosting/confirmation', $post )
 				|| has_block( 'rentohost/search-wizard', $post )

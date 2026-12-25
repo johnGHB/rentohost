@@ -30,7 +30,7 @@ class Reviews {
 				'title' => '',
 			),
 			is_array( $atts ) ? $atts : array(),
-			'rentbyhosting_reviews'
+			'rbh_reviews'
 		);
 
 		Assets::enqueue();

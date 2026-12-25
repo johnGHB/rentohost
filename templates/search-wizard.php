@@ -11,8 +11,10 @@ $today = ( new DateTimeImmutable( 'now', wp_timezone() ) )->format( 'Y-m-d' );
 $tomorrow = ( new DateTimeImmutable( 'now', wp_timezone() ) )->modify( '+1 day' )->format( 'Y-m-d' );
 $condo_id = is_singular( \RentByHosting\PostTypes\CondoUnit::SLUG ) ? (int) get_the_ID() : 0;
 $limits   = $condo_id ? \RentByHosting\PostTypes\CondoUnit::occupancy_limits( $condo_id ) : array();
+$max_nights = max( 0, (int) \RentByHosting\Settings::get( 'max_nights', 180 ) );
+$min_nights = $condo_id ? \RentByHosting\PostTypes\CondoUnit::min_nights( $condo_id ) : max( 1, (int) \RentByHosting\Settings::get( 'min_nights', 1 ) );
 ?>
-<div class="rh-app" data-rh-wizard="search" data-condo-id="<?php echo (int) $condo_id; ?>"<?php echo $condo_id ? ' data-max-adults="' . (int) $limits['adults'] . '" data-max-children="' . (int) $limits['children'] . '" data-max-guests="' . (int) $limits['guests'] . '"' : ''; ?>>
+<div class="rh-app" data-rh-wizard="search" data-condo-id="<?php echo (int) $condo_id; ?>" data-min-nights="<?php echo (int) $min_nights; ?>" data-max-nights="<?php echo (int) $max_nights; ?>"<?php echo $condo_id ? ' data-max-adults="' . (int) $limits['adults'] . '" data-max-children="' . (int) $limits['children'] . '" data-max-guests="' . (int) $limits['guests'] . '"' : ''; ?>>
 	<form class="rh-search-form" novalidate>
 		<div class="rh-field">
 			<label for="rh-check-in"><?php esc_html_e( 'Check-in', 'rentbyhosting' ); ?></label>

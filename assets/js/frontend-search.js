@@ -119,6 +119,21 @@
 					showAlert(root, occupancyError);
 					return;
 				}
+				var searchForm = qs(root, '.rh-search-form');
+				var nightsError = minNightsMessage(
+					root,
+					(searchForm && searchForm.check_in.value) || stay.check_in,
+					(searchForm && searchForm.check_out.value) || stay.check_out,
+					item
+				) || maxNightsMessage(
+					root,
+					(searchForm && searchForm.check_in.value) || stay.check_in,
+					(searchForm && searchForm.check_out.value) || stay.check_out
+				);
+				if (nightsError) {
+					showAlert(root, nightsError);
+					return;
+				}
 				stay.adults = counts.adults;
 				stay.children = counts.children;
 				openCheckout(root, item, stay);
@@ -338,6 +353,21 @@
 				var occupancyError = occupancyMessage(root, counts.adults, counts.children, item);
 				if (occupancyError) {
 					showAlert(root, occupancyError, box);
+					return;
+				}
+				var searchForm = qs(root, '.rh-search-form');
+				var nightsError = minNightsMessage(
+					root,
+					(searchForm && searchForm.check_in.value) || stay.check_in,
+					(searchForm && searchForm.check_out.value) || stay.check_out,
+					item
+				) || maxNightsMessage(
+					root,
+					(searchForm && searchForm.check_in.value) || stay.check_in,
+					(searchForm && searchForm.check_out.value) || stay.check_out
+				);
+				if (nightsError) {
+					showAlert(root, nightsError, box);
 					return;
 				}
 				stay.adults = counts.adults;
@@ -640,6 +670,44 @@
 		return messages.join(' ');
 	}
 
+	function stayNights(checkIn, checkOut) {
+		if (!checkIn || !checkOut) {
+			return 0;
+		}
+		var start = new Date(checkIn + 'T00:00:00');
+		var end = new Date(checkOut + 'T00:00:00');
+		if (isNaN(start.getTime()) || isNaN(end.getTime()) || end <= start) {
+			return 0;
+		}
+		return Math.round((end.getTime() - start.getTime()) / 86400000);
+	}
+
+	function maxNightsMessage(root, checkIn, checkOut) {
+		var maxNights = Number(root.getAttribute('data-max-nights') || 0);
+		if (maxNights <= 0) {
+			return '';
+		}
+		var nights = stayNights(checkIn, checkOut);
+		if (nights > maxNights) {
+			var i18n = (window.rhApp && rhApp.i18n) || {};
+			return (i18n.maxNights || 'This stay cannot exceed %d night(s).').replace('%d', String(maxNights));
+		}
+		return '';
+	}
+
+	function minNightsMessage(root, checkIn, checkOut, item) {
+		var minNights = Number((item && item.min_nights) || root.getAttribute('data-min-nights') || 0);
+		if (minNights <= 0) {
+			return '';
+		}
+		var nights = stayNights(checkIn, checkOut);
+		if (nights > 0 && nights < minNights) {
+			var i18n = (window.rhApp && rhApp.i18n) || {};
+			return (i18n.minNights || 'This stay requires at least %d night(s).').replace('%d', String(minNights));
+		}
+		return '';
+	}
+
 	function currentStayCounts(root, stay) {
 		var form = qs(root, '.rh-search-form');
 		return {
@@ -674,6 +742,11 @@
 			var occupancyError = occupancyMessage(root, Number(stay.adults || 0), Number(stay.children || 0));
 			if (occupancyError) {
 				showAlert(root, occupancyError);
+				return;
+			}
+			var nightsError = minNightsMessage(root, stay.check_in, stay.check_out) || maxNightsMessage(root, stay.check_in, stay.check_out);
+			if (nightsError) {
+				showAlert(root, nightsError);
 				return;
 			}
 			var condoId = root.getAttribute('data-condo-id') || '';

@@ -39,6 +39,7 @@ class Installer {
 			self::migrate_stay_time_defaults();
 			self::migrate_paypal_fee_default();
 			self::migrate_stripe_fee_default();
+			self::migrate_max_nights_default();
 		} catch ( \Throwable $e ) {
 			error_log( 'RentByHosting activation error: ' . $e->getMessage() );
 		}
@@ -61,6 +62,7 @@ class Installer {
 		self::migrate_stay_time_defaults();
 		self::migrate_paypal_fee_default();
 		self::migrate_stripe_fee_default();
+		self::migrate_max_nights_default();
 		\RentByHosting\Channel\Importer::migrate_default_color();
 	}
 
@@ -254,6 +256,26 @@ class Installer {
 	}
 
 	/**
+	 * Store the default 180 Max Reservation Nights when the previous default is still stored.
+	 */
+	public static function migrate_max_nights_default(): void {
+		$stored = get_option( 'rh_settings', array() );
+		if ( ! is_array( $stored ) || empty( $stored ) ) {
+			return;
+		}
+		if ( ! empty( $stored['max_nights_default_ready'] ) ) {
+			return;
+		}
+
+		if ( ! isset( $stored['max_nights'] ) || 0 === (int) $stored['max_nights'] ) {
+			$stored['max_nights'] = 180;
+		}
+
+		$stored['max_nights_default_ready'] = 1;
+		update_option( 'rh_settings', $stored );
+	}
+
+	/**
 	 * Run on plugin deactivation.
 	 */
 	public static function deactivate(): void {
@@ -296,6 +318,8 @@ class Installer {
 			'deposit_percent'        => 30,
 			'hold_minutes'           => 15,
 			'min_nights'             => 1,
+			'max_nights'             => 180,
+			'max_nights_default_ready' => 1,
 			'admin_email'            => get_option( 'admin_email' ),
 			'from_name'              => get_bloginfo( 'name' ),
 			'from_email'             => get_option( 'admin_email' ),

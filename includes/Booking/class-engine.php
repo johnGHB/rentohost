@@ -111,8 +111,9 @@ class Engine {
 			return new \WP_Error( 'rh_occupancy', $occupancy_error, array( 'status' => 400 ) );
 		}
 
-		$min   = max( 1, (int) get_post_meta( $accommodation_id, '_rh_min_nights', true ), (int) Settings::get( 'min_nights', 1 ) );
-		$valid = Dates::validate_stay( $check_in, $check_out, $min );
+		$min   = CondoUnit::min_nights( $accommodation_id );
+		$max   = max( 0, (int) Settings::get( 'max_nights', 180 ) );
+		$valid = Dates::validate_stay( $check_in, $check_out, $min, $max );
 		if ( is_wp_error( $valid ) ) {
 			$valid->add_data( array( 'status' => 400 ) );
 			return $valid;

@@ -110,6 +110,8 @@ class Assets {
 					'maxAdults'   => __( 'This condo allows up to %d adults.', 'rentbyhosting' ),
 					'maxChildren' => __( 'This condo allows up to %d children.', 'rentbyhosting' ),
 					'maxGuests'   => __( 'This condo allows up to %d guests.', 'rentbyhosting' ),
+					'maxNights'   => __( 'This stay cannot exceed %d night(s).', 'rentbyhosting' ),
+					'minNights'   => __( 'This stay requires at least %d night(s).', 'rentbyhosting' ),
 					'subtotal'    => __( 'Stay subtotal', 'rentbyhosting' ),
 					'coupon'      => __( 'Coupon', 'rentbyhosting' ),
 					'couponCode'  => __( 'Coupon code', 'rentbyhosting' ),

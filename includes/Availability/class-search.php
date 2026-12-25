@@ -31,7 +31,8 @@ class Search {
 	 */
 	public static function query( string $check_in, string $check_out, int $adults = 1, int $children = 0, int $condo_id = 0 ) {
 		$min   = (int) Settings::get( 'min_nights', 1 );
-		$valid = Dates::validate_stay( $check_in, $check_out, $min );
+		$max   = max( 0, (int) Settings::get( 'max_nights', 180 ) );
+		$valid = Dates::validate_stay( $check_in, $check_out, $min, $max );
 		if ( is_wp_error( $valid ) ) {
 			return $valid;
 		}
@@ -54,6 +55,23 @@ class Search {
 			if ( $occupancy_error ) {
 				if ( $condo_id ) {
 					return new \WP_Error( 'rh_occupancy', $occupancy_error, array( 'status' => 400 ) );
+				}
+				continue;
+			}
+
+			$unit_min = CondoUnit::min_nights( (int) $unit->ID );
+			$nights   = count( Dates::nights( $check_in, $check_out ) );
+			if ( $nights < $unit_min ) {
+				if ( $condo_id ) {
+					return new \WP_Error(
+						'rh_min_nights',
+						sprintf(
+							/* translators: %d: minimum nights */
+							__( 'This stay requires at least %d night(s).', 'rentbyhosting' ),
+							$unit_min
+						),
+						array( 'status' => 400 )
+					);
 				}
 				continue;
 			}
@@ -81,6 +99,7 @@ class Search {
 				'max_adults'      => $limits['adults'],
 				'max_children'    => $limits['children'],
 				'max_guests'      => $limits['guests'],
+				'min_nights'      => $unit_min,
 				'available_units' => count( $available ),
 				'quote'           => $quote,
 			);

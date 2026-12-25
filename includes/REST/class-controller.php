@@ -242,6 +242,18 @@ class Controller {
 		if ( $occupancy_error ) {
 			return new \WP_Error( 'rh_occupancy', $occupancy_error, array( 'status' => 400 ) );
 		}
+		$min   = CondoUnit::min_nights( $id );
+		$max   = max( 0, (int) \RentByHosting\Settings::get( 'max_nights', 180 ) );
+		$valid = \RentByHosting\Support\Dates::validate_stay(
+			sanitize_text_field( $params['check_in'] ?? '' ),
+			sanitize_text_field( $params['check_out'] ?? '' ),
+			$min,
+			$max
+		);
+		if ( is_wp_error( $valid ) ) {
+			$valid->add_data( array( 'status' => 400 ) );
+			return $valid;
+		}
 		$quote  = PricingEngine::quote(
 			$id,
 			sanitize_text_field( $params['check_in'] ?? '' ),

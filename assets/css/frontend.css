@@ -30,6 +30,9 @@
 	height: auto;
 	display: block;
 }
+.rh-app [hidden] {
+	display: none !important;
+}
 .rh-heading {
 	font-size: 1.75rem;
 	margin: 0 0 1rem;

@@ -9,6 +9,8 @@ namespace RentByHosting\PostTypes;
 
 defined( 'ABSPATH' ) || exit;
 
+use RentByHosting\Settings;
+
 /**
  * Class CondoUnit
  */
@@ -132,6 +134,20 @@ class CondoUnit {
 				'orderby'        => 'title',
 				'order'          => 'ASC',
 			)
+		);
+	}
+
+	/**
+	 * Minimum nights required for a condo, using the unit and Settings values.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return int
+	 */
+	public static function min_nights( int $post_id ): int {
+		return max(
+			1,
+			(int) get_post_meta( $post_id, '_rh_min_nights', true ),
+			(int) Settings::get( 'min_nights', 1 )
 		);
 	}
 

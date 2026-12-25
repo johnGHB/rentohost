@@ -45,6 +45,7 @@ class SettingsPage {
 			'deposit_percent'   => 'floatval',
 			'hold_minutes'      => 'intval',
 			'min_nights'        => 'intval',
+			'max_nights'        => 'intval',
 			'admin_email'       => array( Settings::class, 'sanitize_email_list' ),
 			'from_name'         => 'sanitize_text_field',
 			'from_email'        => 'sanitize_email',
@@ -77,6 +78,12 @@ class SettingsPage {
 		$current['damage_protection_coverage']   = max( 0, round( (float) ( $current['damage_protection_coverage'] ?? 0 ), 2 ) );
 		$current['paypal_fee_percent']           = max( 0, min( 100, round( (float) ( $current['paypal_fee_percent'] ?? 3 ), 4 ) ) );
 		$current['stripe_fee_percent']           = max( 0, min( 100, round( (float) ( $current['stripe_fee_percent'] ?? 3 ), 4 ) ) );
+		$current['min_nights'] = max( 1, (int) ( $current['min_nights'] ?? 1 ) );
+		$current['max_nights'] = max( 0, (int) ( $current['max_nights'] ?? 180 ) );
+		if ( $current['max_nights'] > 0 && $current['max_nights'] < $current['min_nights'] ) {
+			$current['max_nights'] = $current['min_nights'];
+		}
+
 		$current['reservation_color']            = Settings::sanitize_hex_color_setting(
 			$current['reservation_color'] ?? '',
 			Settings::DEFAULT_RESERVATION_COLOR
@@ -154,6 +161,13 @@ class SettingsPage {
 					<tr>
 						<th><?php esc_html_e( 'Default minimum nights', 'rentbyhosting' ); ?></th>
 						<td><input type="number" min="1" name="rh[min_nights]" value="<?php echo esc_attr( $s['min_nights'] ); ?>" /></td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Max Reservation Nights', 'rentbyhosting' ); ?></th>
+						<td>
+							<input type="number" min="0" name="rh[max_nights]" value="<?php echo esc_attr( (string) ( $s['max_nights'] ?? 180 ) ); ?>" />
+							<p class="description"><?php esc_html_e( 'Longest stay allowed at checkout. Default is 180 nights. Set to 0 for no maximum.', 'rentbyhosting' ); ?></p>
+						</td>
 					</tr>
 					<tr>
 						<th><?php esc_html_e( 'Inventory hold (minutes)', 'rentbyhosting' ); ?></th>

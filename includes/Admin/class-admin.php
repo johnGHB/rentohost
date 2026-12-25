@@ -9,6 +9,7 @@ namespace RentByHosting\Admin;
 
 defined( 'ABSPATH' ) || exit;
 
+use RentByHosting\Availability\Ledger;
 use RentByHosting\PostTypes\CondoUnit;
 
 /**
@@ -81,6 +82,20 @@ class Admin {
 		wp_enqueue_script( 'rh-admin', RENTBYHOSTING_URL . 'assets/js/admin.js', array( 'jquery' ), RENTBYHOSTING_VERSION, true );
 
 		if ( false !== strpos( $hook, 'rentbyhosting-pricing' ) || false !== strpos( $hook, 'rentbyhosting-calendar' ) ) {
+			$reserved = array();
+			if ( false !== strpos( $hook, 'rentbyhosting-pricing' ) ) {
+				$units = CondoUnit::all();
+				$aid   = isset( $_GET['accommodation_id'] ) ? (int) $_GET['accommodation_id'] : (int) ( $units[0]->ID ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				if ( $aid ) {
+					$reserved = array_keys(
+						Ledger::range_map(
+							$aid,
+							wp_date( 'Y-m-d', strtotime( '-2 years' ) ),
+							wp_date( 'Y-m-d', strtotime( '+3 years' ) )
+						)
+					);
+				}
+			}
 			wp_enqueue_script( 'rh-admin-calendar', RENTBYHOSTING_URL . 'assets/js/admin-calendar.js', array( 'rh-admin' ), RENTBYHOSTING_VERSION, true );
 			wp_localize_script(
 				'rh-admin-calendar',
@@ -90,6 +105,8 @@ class Admin {
 					'next'     => __( 'Next month', 'rentbyhosting' ),
 					'today'    => __( 'Today', 'rentbyhosting' ),
 					'help'     => __( 'Click a start date and an end date on the calendar to fill the rule below. The Calendar screen shows live inventory.', 'rentbyhosting' ),
+					'reserved' => array_values( $reserved ),
+					'reservedError' => __( 'These dates are already reserved. Rates cannot be changed for reserved dates.', 'rentbyhosting' ),
 					'weekdays' => array(
 						__( 'Sun', 'rentbyhosting' ),
 						__( 'Mon', 'rentbyhosting' ),
@@ -112,6 +129,7 @@ class Admin {
 					'i18n'    => array(
 						'saveError' => __( 'Could not save the rate.', 'rentbyhosting' ),
 						'price'     => __( 'Enter a rate of 0 or more.', 'rentbyhosting' ),
+						'reserved'  => __( 'These dates are already reserved. Rates cannot be changed for reserved dates.', 'rentbyhosting' ),
 					),
 				)
 			);

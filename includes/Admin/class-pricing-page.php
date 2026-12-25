@@ -9,6 +9,7 @@ namespace RentByHosting\Admin;
 
 defined( 'ABSPATH' ) || exit;
 
+use RentByHosting\Availability\Ledger;
 use RentByHosting\PostTypes\CondoUnit;
 use RentByHosting\Pricing\Repository;
 use RentByHosting\Settings;
@@ -37,13 +38,24 @@ class PricingPage {
 			if ( 0 === $days ) {
 				$days = 127;
 			}
+			$unit_id = (int) ( $_POST['accommodation_id'] ?? 0 );
+			$start   = sanitize_text_field( wp_unslash( $_POST['start_date'] ?? '' ) );
+			$end     = sanitize_text_field( wp_unslash( $_POST['end_date'] ?? '' ) );
+			if ( Ledger::has_reserved_dates( $unit_id, $start, $end, $days ) ) {
+				wp_safe_redirect(
+					admin_url(
+						'admin.php?page=rentbyhosting-pricing&accommodation_id=' . $unit_id . '&rh_error=reserved'
+					)
+				);
+				exit;
+			}
 			Repository::insert_rule(
 				array(
-					'accommodation_id' => (int) ( $_POST['accommodation_id'] ?? 0 ),
+					'accommodation_id' => $unit_id,
 					'rule_type'        => sanitize_key( wp_unslash( $_POST['rule_type'] ?? 'range' ) ),
 					'label'            => sanitize_text_field( wp_unslash( $_POST['label'] ?? '' ) ),
-					'start_date'       => sanitize_text_field( wp_unslash( $_POST['start_date'] ?? '' ) ),
-					'end_date'         => sanitize_text_field( wp_unslash( $_POST['end_date'] ?? '' ) ),
+					'start_date'       => $start,
+					'end_date'         => $end,
 					'days_of_week'     => $days,
 					'price'            => (float) ( $_POST['price'] ?? 0 ),
 					'flat_rate'        => empty( $_POST['flat_rate'] ) ? 0 : 1,
@@ -82,6 +94,15 @@ class PricingPage {
 		?>
 		<div class="wrap rh-admin">
 			<h1><?php esc_html_e( 'Dynamic Pricing', 'rentbyhosting' ); ?></h1>
+			<div class="rh-rate-modal rh-error-modal" id="rh-pricing-error-modal" <?php echo ( isset( $_GET['rh_error'] ) && 'reserved' === $_GET['rh_error'] ) ? '' : 'hidden'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended ?>>
+				<div class="rh-rate-dialog" role="alertdialog" aria-modal="true" aria-labelledby="rh-pricing-error-title">
+					<h2 id="rh-pricing-error-title"><?php esc_html_e( 'Cannot add pricing rule', 'rentbyhosting' ); ?></h2>
+					<p class="rh-error-text"><?php esc_html_e( 'These dates are already reserved. Rates cannot be changed for reserved dates.', 'rentbyhosting' ); ?></p>
+					<div class="rh-rate-actions">
+						<button type="button" class="button button-primary rh-error-close"><?php esc_html_e( 'OK', 'rentbyhosting' ); ?></button>
+					</div>
+				</div>
+			</div>
 			<form method="get" class="rh-inline">
 				<input type="hidden" name="page" value="rentbyhosting-pricing" />
 				<label>
@@ -101,7 +122,7 @@ class PricingPage {
 				<div id="rh-pricing-calendar" class="rh-calendar rh-pricing-calendar" data-accommodation="<?php echo (int) $aid; ?>"></div>
 
 				<h2><?php esc_html_e( 'Add rule', 'rentbyhosting' ); ?></h2>
-				<form method="post" class="rh-form-grid">
+				<form method="post" class="rh-form-grid" id="rh-pricing-rule-form">
 					<?php wp_nonce_field( 'rh_pricing' ); ?>
 					<input type="hidden" name="rh_pricing_action" value="add" />
 					<input type="hidden" name="accommodation_id" value="<?php echo (int) $aid; ?>" />

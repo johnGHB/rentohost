@@ -284,6 +284,11 @@
 .rh-pricing-grid td[data-date] {
 	cursor: pointer;
 }
+.rh-pricing-grid td.is-reserved,
+.rh-airbnb-cell.is-reserved {
+	background: #f3f0ea;
+	cursor: not-allowed;
+}
 .rh-pricing-grid td[data-date]:hover {
 	background: #eef3f8;
 }
@@ -468,6 +473,12 @@
 }
 .rh-rate-error {
 	color: #9b2c2c;
+}
+.rh-error-modal {
+	z-index: 100001;
+}
+.rh-error-text {
+	margin: 0 0 16px;
 }
 .rh-airbnb-bar {
 	position: absolute;

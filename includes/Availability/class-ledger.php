@@ -93,6 +93,44 @@ class Ledger {
 	}
 
 	/**
+	 * Whether any matching date in an inclusive range is reserved.
+	 *
+	 * @param int    $unit_id      Unit ID.
+	 * @param string $start        Inclusive start date.
+	 * @param string $end          Inclusive end date.
+	 * @param int    $days_of_week Weekday mask. 127 means every day.
+	 * @return bool
+	 */
+	public static function has_reserved_dates( int $unit_id, string $start, string $end, int $days_of_week = 127 ): bool {
+		if ( $unit_id <= 0 || ! Dates::parse( $start ) || ! Dates::parse( $end ) ) {
+			return false;
+		}
+		if ( $end < $start ) {
+			$swap  = $start;
+			$start = $end;
+			$end   = $swap;
+		}
+
+		$map    = self::range_map( $unit_id, $start, $end );
+		$cursor = Dates::parse( $start );
+		$last   = Dates::parse( $end );
+		if ( ! $cursor || ! $last ) {
+			return false;
+		}
+
+		while ( $cursor <= $last ) {
+			$date = $cursor->format( 'Y-m-d' );
+			$bit  = Dates::weekday_bit( $date );
+			if ( isset( $map[ $date ] ) && ( $days_of_week <= 0 || ( $days_of_week & $bit ) ) ) {
+				return true;
+			}
+			$cursor = $cursor->modify( '+1 day' );
+		}
+
+		return false;
+	}
+
+	/**
 	 * Insert blocking rows for a stay. Caller must be inside a transaction.
 	 *
 	 * @param int         $unit_id          Unit ID.

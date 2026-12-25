@@ -11,12 +11,56 @@
 
 	var i18n = window.rhPricingCal || {};
 	var weekdays = i18n.weekdays || ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+	var reserved = {};
+	(i18n.reserved || []).forEach(function (date) {
+		reserved[date] = true;
+	});
 	var today = startOfDay(new Date());
 	var view = new Date(today.getFullYear(), today.getMonth(), 1);
 	var rangeStart = '';
 	var rangeEnd = '';
 	var startInput = document.querySelector('.rh-form-grid input[name="start_date"]');
 	var endInput = document.querySelector('.rh-form-grid input[name="end_date"]');
+	var ruleForm = document.getElementById('rh-pricing-rule-form');
+	var errorModal = document.getElementById('rh-pricing-error-modal');
+
+	function showPricingError() {
+		if (!errorModal) {
+			window.alert(i18n.reservedError || 'These dates are already reserved. Rates cannot be changed for reserved dates.');
+			return;
+		}
+		errorModal.hidden = false;
+	}
+
+	function hidePricingError() {
+		if (errorModal) {
+			errorModal.hidden = true;
+		}
+	}
+
+	function weekdayBit(date) {
+		var parts = date.split('-');
+		var value = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+		return 1 << value.getDay();
+	}
+
+	function rangeHasReserved(from, to, daysMask) {
+		if (!from || !to) {
+			return false;
+		}
+		var start = from <= to ? from : to;
+		var end = from <= to ? to : from;
+		var cursor = start;
+		while (cursor <= end) {
+			if (reserved[cursor] && (!daysMask || (daysMask & weekdayBit(cursor)))) {
+				return true;
+			}
+			var parts = cursor.split('-');
+			var next = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]) + 1);
+			cursor = ymd(next);
+		}
+		return false;
+	}
 
 	function startOfDay(date) {
 		return new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -81,11 +125,21 @@
 	}
 
 	function selectDate(date) {
+		if (reserved[date]) {
+			showPricingError();
+			return;
+		}
 		if (!rangeStart || rangeEnd) {
 			rangeStart = date;
 			rangeEnd = '';
 		} else {
 			rangeEnd = date;
+			var range = orderedRange();
+			if (rangeHasReserved(range.from, range.to, 127)) {
+				rangeStart = date;
+				rangeEnd = '';
+				showPricingError();
+			}
 		}
 		syncInputs();
 		paintSelection();
@@ -119,6 +173,9 @@
 			}
 			if (date.getDay() === 0 || date.getDay() === 6) {
 				classes.push('is-weekend');
+			}
+			if (reserved[ymd(date)]) {
+				classes.push('is-reserved');
 			}
 			html += '<td data-date="' + ymd(date) + '"' + (classes.length ? ' class="' + classes.join(' ') + '"' : '') + '><span>' + day + '</span></td>';
 			cell++;
@@ -180,6 +237,33 @@
 		endInput.addEventListener('input', readInputs);
 	}
 
+	if (errorModal) {
+		errorModal.querySelector('.rh-error-close').addEventListener('click', hidePricingError);
+		errorModal.addEventListener('click', function (ev) {
+			if (ev.target === errorModal) {
+				hidePricingError();
+			}
+		});
+	}
+
+	if (ruleForm) {
+		ruleForm.addEventListener('submit', function (ev) {
+			var from = startInput ? startInput.value : '';
+			var to = endInput ? endInput.value : '';
+			var daysMask = 0;
+			ruleForm.querySelectorAll('input[name="days[]"]:checked').forEach(function (input) {
+				daysMask |= parseInt(input.value, 10) || 0;
+			});
+			if (!daysMask) {
+				daysMask = 127;
+			}
+			if (rangeHasReserved(from, to, daysMask)) {
+				ev.preventDefault();
+				showPricingError();
+			}
+		});
+	}
+
 	readInputs();
 	render();
 	}
@@ -187,6 +271,7 @@
 	function initOccupancyCalendar() {
 		var cal = document.getElementById('rh-occupancy-calendar');
 		var modal = document.getElementById('rh-rate-modal');
+		var errorModal = document.getElementById('rh-rate-error-modal');
 		if (!cal || !modal) {
 			return;
 		}
@@ -292,9 +377,38 @@
 			revealCell(cell);
 		}
 
+		function showRateError(message) {
+			if (!errorModal) {
+				window.alert(message);
+				return;
+			}
+			errorModal.querySelector('.rh-error-text').textContent = message;
+			errorModal.hidden = false;
+		}
+
+		function hideRateError() {
+			if (errorModal) {
+				errorModal.hidden = true;
+			}
+		}
+
+		function rangeHasReserved(unitId, start, end) {
+			var from = start < end ? start : end;
+			var to = start < end ? end : start;
+			return cellsFor(unitId).some(function (cell) {
+				var date = cell.getAttribute('data-date');
+				return date >= from && date <= to && cell.getAttribute('data-reserved') === '1';
+			});
+		}
+
 		function openModal(unitId, unitName, start, end) {
 			var from = start < end ? start : end;
 			var to = start < end ? end : start;
+			if (rangeHasReserved(unitId, from, to)) {
+				clearSelection();
+				showRateError((cfg.i18n && cfg.i18n.reserved) || 'These dates are already reserved. Rates cannot be changed for reserved dates.');
+				return;
+			}
 			var startCell = cal.querySelector('.rh-airbnb-cell[data-unit="' + unitId + '"][data-date="' + from + '"]');
 			pending = { unitId: unitId, start: from, end: to };
 			modal.hidden = false;
@@ -390,12 +504,24 @@
 				closeModal();
 			}
 		});
+		if (errorModal) {
+			errorModal.querySelector('.rh-error-close').addEventListener('click', hideRateError);
+			errorModal.addEventListener('click', function (ev) {
+				if (ev.target === errorModal) {
+					hideRateError();
+				}
+			});
+		}
 		modal.querySelector('.rh-rate-save').addEventListener('click', function () {
 			if (!pending) {
 				return;
 			}
 			var price = parseFloat(modal.querySelector('.rh-rate-price').value);
 			var error = modal.querySelector('.rh-rate-error');
+			if (rangeHasReserved(pending.unitId, pending.start, pending.end)) {
+				showRateError((cfg.i18n && cfg.i18n.reserved) || 'These dates are already reserved. Rates cannot be changed for reserved dates.');
+				return;
+			}
 			if (isNaN(price) || price < 0) {
 				error.hidden = false;
 				error.textContent = (cfg.i18n && cfg.i18n.price) || 'Enter a rate of 0 or more.';
@@ -418,7 +544,12 @@
 				return res.json();
 			}).then(function (payload) {
 				if (!payload || !payload.success) {
-					throw new Error((payload && payload.data && payload.data.message) || ((cfg.i18n && cfg.i18n.saveError) || 'Could not save the rate.'));
+					var message = (payload && payload.data && payload.data.message) || ((cfg.i18n && cfg.i18n.saveError) || 'Could not save the rate.');
+					if (payload && payload.data && payload.data.code === 'reserved') {
+						showRateError(message);
+						return;
+					}
+					throw new Error(message);
 				}
 				applySaved(payload.data);
 				closeModal();

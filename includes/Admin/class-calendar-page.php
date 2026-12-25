@@ -52,6 +52,15 @@ class CalendarPage {
 		if ( $price < 0 ) {
 			wp_send_json_error( array( 'message' => __( 'Enter a rate of 0 or more.', 'rentbyhosting' ) ), 400 );
 		}
+		if ( Ledger::has_reserved_dates( $unit_id, $start, $end ) ) {
+			wp_send_json_error(
+				array(
+					'message' => __( 'These dates are already reserved. Rates cannot be changed for reserved dates.', 'rentbyhosting' ),
+					'code'    => 'reserved',
+				),
+				409
+			);
+		}
 
 		$rule_id = Repository::insert_rule(
 			array(
@@ -177,8 +186,9 @@ class CalendarPage {
 								<div class="rh-airbnb-track">
 									<div class="rh-airbnb-gridlines">
 										<?php
-										$base  = (float) get_post_meta( $uid, '_rh_base_price', true );
-										$rules = PricingEngine::rules_for( $uid, $from, $month_dt->modify( '+1 month' )->format( 'Y-m-d' ) );
+										$base     = (float) get_post_meta( $uid, '_rh_base_price', true );
+										$rules    = PricingEngine::rules_for( $uid, $from, $month_dt->modify( '+1 month' )->format( 'Y-m-d' ) );
+										$reserved = Ledger::range_map( $uid, $from, $to );
 										?>
 										<?php for ( $d = 1; $d <= $days; $d++ ) : ?>
 											<?php
@@ -188,12 +198,16 @@ class CalendarPage {
 											if ( $date === $today ) {
 												$cls[] = 'is-today';
 											}
+											if ( isset( $reserved[ $date ] ) ) {
+												$cls[] = 'is-reserved';
+											}
 											?>
 											<div
 												class="<?php echo esc_attr( implode( ' ', $cls ) ); ?>"
 												data-unit="<?php echo (int) $uid; ?>"
 												data-date="<?php echo esc_attr( $date ); ?>"
 												data-price="<?php echo esc_attr( (string) $price ); ?>"
+												data-reserved="<?php echo isset( $reserved[ $date ] ) ? '1' : '0'; ?>"
 											>
 												<span class="rh-airbnb-price"><?php echo esc_html( Settings::format_money( $price ) ); ?></span>
 											</div>
@@ -276,6 +290,16 @@ class CalendarPage {
 						<div class="rh-rate-actions">
 							<button type="button" class="button rh-rate-cancel"><?php esc_html_e( 'Cancel', 'rentbyhosting' ); ?></button>
 							<button type="button" class="button button-primary rh-rate-save"><?php esc_html_e( 'Save rate', 'rentbyhosting' ); ?></button>
+						</div>
+					</div>
+				</div>
+
+				<div class="rh-rate-modal rh-error-modal" id="rh-rate-error-modal" hidden>
+					<div class="rh-rate-dialog" role="alertdialog" aria-modal="true" aria-labelledby="rh-rate-error-title">
+						<h2 id="rh-rate-error-title"><?php esc_html_e( 'Cannot save rate', 'rentbyhosting' ); ?></h2>
+						<p class="rh-error-text"><?php esc_html_e( 'These dates are already reserved. Rates cannot be changed for reserved dates.', 'rentbyhosting' ); ?></p>
+						<div class="rh-rate-actions">
+							<button type="button" class="button button-primary rh-error-close"><?php esc_html_e( 'OK', 'rentbyhosting' ); ?></button>
 						</div>
 					</div>
 				</div>

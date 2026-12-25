@@ -195,11 +195,75 @@ class PayPal {
 			'no_shipping'   => 1,
 			'rm'            => 2,
 		);
+		$fields = array_merge( $fields, self::guest_fields( $reservation ) );
 
 		return array(
 			'redirect' => $host . '?' . http_build_query( $fields ),
 			'action'   => $host,
 			'fields'   => $fields,
+		);
+	}
+
+	/**
+	 * Prefill PayPal Checkout with the reservation guest details.
+	 *
+	 * PayPal Standard has no Customers API. These fields send the name, email,
+	 * and phone already collected on the reservation.
+	 *
+	 * @param array $reservation Reservation.
+	 * @return array<string, string>
+	 */
+	public static function guest_fields( array $reservation ): array {
+		$fields = array();
+		$name   = trim( sanitize_text_field( (string) ( $reservation['guest_name'] ?? '' ) ) );
+		$parts  = preg_split( '/\s+/', $name, 2 ) ?: array();
+		$first  = substr( (string) ( $parts[0] ?? '' ), 0, 32 );
+		$last   = substr( (string) ( $parts[1] ?? $first ), 0, 64 );
+		if ( '' !== $first ) {
+			$fields['first_name'] = $first;
+		}
+		if ( '' !== $last ) {
+			$fields['last_name'] = $last;
+		}
+
+		$email = sanitize_email( (string) ( $reservation['guest_email'] ?? '' ) );
+		if ( is_email( $email ) ) {
+			$fields['email'] = $email;
+		}
+
+		return array_merge( $fields, self::phone_fields( (string) ( $reservation['guest_phone'] ?? '' ) ) );
+	}
+
+	/**
+	 * Split a guest phone into PayPal Standard night_phone fields.
+	 *
+	 * @param string $phone Guest phone.
+	 * @return array<string, string>
+	 */
+	private static function phone_fields( string $phone ): array {
+		$digits = preg_replace( '/\D+/', '', $phone ) ?: '';
+		if ( '' === $digits ) {
+			return array();
+		}
+		if ( 11 === strlen( $digits ) && '1' === $digits[0] ) {
+			$digits = substr( $digits, 1 );
+		}
+		if ( 10 === strlen( $digits ) ) {
+			return array(
+				'night_phone_a' => substr( $digits, 0, 3 ),
+				'night_phone_b' => substr( $digits, 3, 3 ),
+				'night_phone_c' => substr( $digits, 6, 4 ),
+			);
+		}
+		if ( 7 === strlen( $digits ) ) {
+			return array(
+				'night_phone_b' => substr( $digits, 0, 3 ),
+				'night_phone_c' => substr( $digits, 3, 4 ),
+			);
+		}
+
+		return array(
+			'night_phone_b' => substr( $digits, 0, 25 ),
 		);
 	}
 

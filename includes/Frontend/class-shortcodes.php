@@ -25,5 +25,6 @@ class Shortcodes {
 		add_shortcode( 'rbh_comments', array( Comments::class, 'render' ) );
 		add_shortcode( 'rbh_posts', array( Posts::class, 'render_create' ) );
 		add_shortcode( 'rbh_postshow', array( Posts::class, 'render_show' ) );
+		add_shortcode( 'rbh_2units', array( TwoUnits::class, 'render' ) );
 	}
 }

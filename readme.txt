@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.33
+Stable tag: 1.3.34
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -30,6 +30,7 @@ RentByHosting manages each condo unit as a bookable listing.
 * Guest comments shortcode `[rbh_reviews]` for listing approved guest comments and reviews on a page
 * Guest comments shortcode `[rbh_comments]` for posting comments and reviews that are saved in the WordPress Comments list
 * Post shortcodes `[rbh_posts]` and `[rbh_postshow]` for creating posts and showing published posts from the WordPress Posts list
+* Condo unit shortcode `[rbh_2units]` for a two-column homepage-style grid of picture links and captions
 * Cancellation rules in Settings for return percentages by time since reservation or before check-in
 * Gutenberg blocks and Elementor widgets
 * REST API under `/wp-json/rentbyhosting/v1/`
@@ -55,6 +56,9 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.34 =
+* Add [rbh_2units] to display condo units as two-column picture links with captions like the homepage
 
 = 1.3.33 =
 * Rename all shortcodes from the [rentbyhosting_] prefix to [rbh_]

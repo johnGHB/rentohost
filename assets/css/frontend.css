@@ -451,6 +451,40 @@ span.rh-review-unit {
 .rh-post-by,
 .rh-post-in { margin: 0 0.25em; }
 .rh-post-excerpt { margin: 0.45rem 0 0; }
+.rh-2units-grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 8px;
+}
+.rh-2units-item {
+	margin: 0;
+}
+.rh-2units-item a {
+	display: block;
+}
+.rh-2units-item img {
+	width: 100%;
+	height: auto;
+	display: block;
+}
+.rh-2units-caption {
+	display: block;
+	margin: 16.8px 0 0;
+	padding: 0;
+	text-align: center;
+	font-family: Poppins, sans-serif;
+	font-size: 12px;
+	font-weight: 400;
+	line-height: 18px;
+	color: #484848;
+}
+.rh-2units-missing {
+	display: block;
+	padding: 24px 8px;
+	text-align: center;
+	color: #484848;
+	text-decoration: none;
+}
 @media (max-width: 800px) {
 	.rh-comment-identity { grid-template-columns: 1fr; }
 }

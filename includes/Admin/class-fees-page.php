@@ -26,13 +26,17 @@ class FeesPage {
 			return;
 		}
 		check_admin_referer( 'rh_fees' );
-		$action = sanitize_key( wp_unslash( $_POST['rh_fee_action'] ) );
-		$data   = array(
+		$action      = sanitize_key( wp_unslash( $_POST['rh_fee_action'] ) );
+		$calculation = sanitize_key( wp_unslash( $_POST['calculation'] ?? 'fixed' ) );
+		if ( ! in_array( $calculation, array( 'fixed', 'per_night', 'per_person', 'per_night_person' ), true ) ) {
+			$calculation = 'fixed';
+		}
+		$data = array(
 			'accommodation_id' => (int) ( $_POST['accommodation_id'] ?? 0 ),
 			'name'             => sanitize_text_field( wp_unslash( $_POST['name'] ?? '' ) ),
 			'description'      => sanitize_textarea_field( wp_unslash( $_POST['description'] ?? '' ) ),
 			'amount'           => (float) ( $_POST['amount'] ?? 0 ),
-			'calculation'      => sanitize_key( wp_unslash( $_POST['calculation'] ?? 'fixed' ) ),
+			'calculation'      => $calculation,
 			'required'         => empty( $_POST['required'] ) ? 0 : 1,
 			'active'           => empty( $_POST['active'] ) ? 0 : 1,
 		);
@@ -41,7 +45,11 @@ class FeesPage {
 			Repository::insert_fee( $data );
 		}
 		if ( 'update' === $action ) {
-			Repository::update_fee( (int) ( $_POST['fee_id'] ?? 0 ), $data );
+			$fee_id   = (int) ( $_POST['fee_id'] ?? 0 );
+			$existing = Repository::get_fee( $fee_id );
+			if ( $existing ) {
+				Repository::update_fee( $fee_id, $data );
+			}
 		}
 		if ( 'delete' === $action ) {
 			Repository::delete_fee( (int) ( $_POST['fee_id'] ?? 0 ) );
@@ -58,52 +66,63 @@ class FeesPage {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
-		$fees  = Repository::all_fees();
-		$types = CondoUnit::all();
+		$fees     = Repository::all_fees();
+		$types    = CondoUnit::all();
+		$edit_id  = isset( $_GET['edit_fee'] ) ? (int) $_GET['edit_fee'] : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$editing  = $edit_id ? Repository::get_fee( $edit_id ) : null;
+		$calc     = (string) ( $editing['calculation'] ?? 'fixed' );
 		?>
 		<div class="wrap rh-admin">
 			<h1><?php esc_html_e( 'Fees & Add-ons', 'rentbyhosting' ); ?></h1>
 			<p><?php esc_html_e( 'Mandatory fees are always applied. Optional add-ons are offered at checkout.', 'rentbyhosting' ); ?></p>
 
-			<h2><?php esc_html_e( 'Add fee', 'rentbyhosting' ); ?></h2>
-			<form method="post" class="rh-form-grid">
+			<h2><?php echo $editing ? esc_html__( 'Edit fee', 'rentbyhosting' ) : esc_html__( 'Add fee', 'rentbyhosting' ); ?></h2>
+			<form method="post" class="rh-form-grid" id="rh-fee-form">
 				<?php wp_nonce_field( 'rh_fees' ); ?>
-				<input type="hidden" name="rh_fee_action" value="add" />
-				<input type="hidden" name="active" value="1" />
+				<input type="hidden" name="rh_fee_action" value="<?php echo $editing ? 'update' : 'add'; ?>" />
+				<input type="hidden" name="active" value="<?php echo $editing ? (int) $editing['active'] : 1; ?>" />
+				<?php if ( $editing ) : ?>
+					<input type="hidden" name="fee_id" value="<?php echo (int) $editing['id']; ?>" />
+				<?php endif; ?>
 				<p>
 					<label><?php esc_html_e( 'Name', 'rentbyhosting' ); ?></label>
-					<input name="name" required placeholder="<?php esc_attr_e( 'Cleaning fee', 'rentbyhosting' ); ?>" />
+					<input name="name" required placeholder="<?php esc_attr_e( 'Cleaning fee', 'rentbyhosting' ); ?>" value="<?php echo esc_attr( (string) ( $editing['name'] ?? '' ) ); ?>" />
 				</p>
 				<p>
 					<label><?php esc_html_e( 'Applies to', 'rentbyhosting' ); ?></label>
 					<select name="accommodation_id">
-						<option value="0"><?php esc_html_e( 'All condo units', 'rentbyhosting' ); ?></option>
+						<option value="0" <?php selected( (int) ( $editing['accommodation_id'] ?? 0 ), 0 ); ?>><?php esc_html_e( 'All condo units', 'rentbyhosting' ); ?></option>
 						<?php foreach ( $types as $type ) : ?>
-							<option value="<?php echo (int) $type->ID; ?>"><?php echo esc_html( $type->post_title ); ?></option>
+							<option value="<?php echo (int) $type->ID; ?>" <?php selected( (int) ( $editing['accommodation_id'] ?? 0 ), (int) $type->ID ); ?>><?php echo esc_html( $type->post_title ); ?></option>
 						<?php endforeach; ?>
 					</select>
 				</p>
 				<p>
 					<label><?php esc_html_e( 'Amount', 'rentbyhosting' ); ?></label>
-					<input type="number" step="0.01" name="amount" required />
+					<input type="number" step="0.01" name="amount" required value="<?php echo esc_attr( isset( $editing['amount'] ) ? (string) $editing['amount'] : '' ); ?>" />
 				</p>
 				<p>
 					<label><?php esc_html_e( 'Calculation', 'rentbyhosting' ); ?></label>
 					<select name="calculation">
-						<option value="fixed"><?php esc_html_e( 'Fixed per stay', 'rentbyhosting' ); ?></option>
-						<option value="per_night"><?php esc_html_e( 'Per night', 'rentbyhosting' ); ?></option>
-						<option value="per_person"><?php esc_html_e( 'Per person', 'rentbyhosting' ); ?></option>
-						<option value="per_night_person"><?php esc_html_e( 'Per person / night', 'rentbyhosting' ); ?></option>
+						<option value="fixed" <?php selected( $calc, 'fixed' ); ?>><?php esc_html_e( 'Fixed per stay', 'rentbyhosting' ); ?></option>
+						<option value="per_night" <?php selected( $calc, 'per_night' ); ?>><?php esc_html_e( 'Per night', 'rentbyhosting' ); ?></option>
+						<option value="per_person" <?php selected( $calc, 'per_person' ); ?>><?php esc_html_e( 'Per person', 'rentbyhosting' ); ?></option>
+						<option value="per_night_person" <?php selected( $calc, 'per_night_person' ); ?>><?php esc_html_e( 'Per person / night', 'rentbyhosting' ); ?></option>
 					</select>
 				</p>
 				<p>
-					<label><input type="checkbox" name="required" value="1" /> <?php esc_html_e( 'Mandatory', 'rentbyhosting' ); ?></label>
+					<label><input type="checkbox" name="required" value="1" <?php checked( ! empty( $editing['required'] ) ); ?> /> <?php esc_html_e( 'Mandatory', 'rentbyhosting' ); ?></label>
 				</p>
 				<p>
 					<label><?php esc_html_e( 'Description', 'rentbyhosting' ); ?></label>
-					<input name="description" />
+					<input name="description" value="<?php echo esc_attr( (string) ( $editing['description'] ?? '' ) ); ?>" />
 				</p>
-				<?php submit_button( __( 'Add fee', 'rentbyhosting' ) ); ?>
+				<p class="rh-form-actions">
+					<?php submit_button( $editing ? __( 'Save fee', 'rentbyhosting' ) : __( 'Add fee', 'rentbyhosting' ), 'primary', 'submit', false ); ?>
+					<?php if ( $editing ) : ?>
+						<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=rentbyhosting-fees' ) ); ?>"><?php esc_html_e( 'Cancel', 'rentbyhosting' ); ?></a>
+					<?php endif; ?>
+				</p>
 			</form>
 
 			<table class="widefat striped">
@@ -125,7 +144,11 @@ class FeesPage {
 							<td><?php echo esc_html( Settings::format_money( (float) $fee['amount'] ) ); ?></td>
 							<td><?php echo esc_html( $fee['calculation'] ); ?></td>
 							<td><?php echo ! empty( $fee['required'] ) ? esc_html__( 'Mandatory', 'rentbyhosting' ) : esc_html__( 'Optional add-on', 'rentbyhosting' ); ?></td>
-							<td>
+							<td class="rh-rule-actions">
+								<a
+									class="button rh-fees-edit"
+									href="<?php echo esc_url( admin_url( 'admin.php?page=rentbyhosting-fees&edit_fee=' . (int) $fee['id'] ) ); ?>"
+								><?php esc_html_e( 'Edit', 'rentbyhosting' ); ?></a>
 								<form method="post">
 									<?php wp_nonce_field( 'rh_fees' ); ?>
 									<input type="hidden" name="rh_fee_action" value="delete" />

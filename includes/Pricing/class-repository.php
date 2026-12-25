@@ -145,6 +145,22 @@ class Repository {
 	}
 
 	/**
+	 * One fee by ID.
+	 *
+	 * @param int $id Fee ID.
+	 * @return array|null
+	 */
+	public static function get_fee( int $id ): ?array {
+		global $wpdb;
+		$table = Schema::table( 'fees' );
+		$row   = $wpdb->get_row(
+			$wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $id ),
+			ARRAY_A
+		); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return $row ?: null;
+	}
+
+	/**
 	 * Insert a fee.
 	 *
 	 * @param array $data Fee data.

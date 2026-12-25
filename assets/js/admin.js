@@ -150,5 +150,43 @@
 				}
 			});
 		}
+
+		function currentScroll() {
+			return window.pageYOffset || document.documentElement.scrollTop || 0;
+		}
+		function saveFeesScroll() {
+			try {
+				sessionStorage.setItem('rhFeesScroll', String(currentScroll()));
+			} catch (e) {}
+		}
+		function restoreFeesScroll() {
+			var raw = null;
+			try {
+				raw = sessionStorage.getItem('rhFeesScroll');
+			} catch (e) {
+				return;
+			}
+			if (null === raw) {
+				return;
+			}
+			var y = parseInt(raw, 10);
+			if (isNaN(y)) {
+				return;
+			}
+			window.scrollTo(0, y);
+		}
+		function clearFeesScroll() {
+			try {
+				sessionStorage.removeItem('rhFeesScroll');
+			} catch (e) {}
+		}
+		document.querySelectorAll('.rh-fees-edit').forEach(function (link) {
+			link.addEventListener('click', saveFeesScroll);
+		});
+		restoreFeesScroll();
+		window.requestAnimationFrame(function () {
+			restoreFeesScroll();
+			clearFeesScroll();
+		});
 	});
 })(jQuery);

@@ -31,6 +31,12 @@ class ReservationsPage {
 			return;
 		}
 
+		$bulk = isset( $_POST['rh_bulk_action'] ) ? sanitize_key( wp_unslash( $_POST['rh_bulk_action'] ) ) : '';
+		if ( '' !== $bulk ) {
+			self::handle_bulk( $bulk );
+			return;
+		}
+
 		$action = isset( $_REQUEST['rh_action'] ) ? sanitize_key( wp_unslash( $_REQUEST['rh_action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$id     = isset( $_REQUEST['id'] ) ? (int) $_REQUEST['id'] : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		if ( '' === $action || $id <= 0 ) {
@@ -59,6 +65,58 @@ class ReservationsPage {
 	}
 
 	/**
+	 * Confirm, cancel, or delete the checked reservations.
+	 *
+	 * @param string $bulk Bulk action.
+	 */
+	private static function handle_bulk( string $bulk ): void {
+		check_admin_referer( 'rh_reservation_bulk' );
+		if ( ! in_array( $bulk, array( 'confirm', 'cancel', 'delete' ), true ) ) {
+			wp_safe_redirect( self::list_url() );
+			exit;
+		}
+
+		$ids = isset( $_POST['reservation_ids'] ) ? array_map( 'intval', (array) wp_unslash( $_POST['reservation_ids'] ) ) : array();
+		$ids = array_values( array_filter( $ids ) );
+		foreach ( $ids as $id ) {
+			if ( 'confirm' === $bulk ) {
+				Engine::confirm( $id, 'manual', 'admin' );
+			}
+			if ( 'cancel' === $bulk ) {
+				Engine::cancel( $id, 'admin', null, 'admin' );
+			}
+			if ( 'delete' === $bulk ) {
+				Engine::delete( $id );
+			}
+		}
+
+		wp_safe_redirect( self::list_url() );
+		exit;
+	}
+
+	/**
+	 * Reservations list URL, keeping the current filter.
+	 *
+	 * @return string
+	 */
+	private static function list_url(): string {
+		$args = array( 'page' => 'rentbyhosting-reservations' );
+		$status = isset( $_REQUEST['status'] ) ? sanitize_key( wp_unslash( $_REQUEST['status'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$search = isset( $_REQUEST['s'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['s'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$paged  = isset( $_REQUEST['paged'] ) ? max( 1, (int) $_REQUEST['paged'] ) : 1; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( '' !== $status ) {
+			$args['status'] = $status;
+		}
+		if ( '' !== $search ) {
+			$args['s'] = $search;
+		}
+		if ( $paged > 1 ) {
+			$args['paged'] = $paged;
+		}
+		return add_query_arg( $args, admin_url( 'admin.php' ) );
+	}
+
+	/**
 	 * Render list or detail.
 	 */
 	public static function render(): void {
@@ -84,20 +142,40 @@ class ReservationsPage {
 		?>
 		<div class="wrap rh-admin">
 			<h1><?php esc_html_e( 'Reservations', 'rentbyhosting' ); ?></h1>
-			<form method="get">
-				<input type="hidden" name="page" value="rentbyhosting-reservations" />
-				<select name="status">
-					<option value=""><?php esc_html_e( 'All statuses', 'rentbyhosting' ); ?></option>
-					<?php foreach ( array( 'pending', 'confirmed', 'cancelled', 'expired' ) as $st ) : ?>
-						<option value="<?php echo esc_attr( $st ); ?>" <?php selected( $status, $st ); ?>><?php echo esc_html( ucfirst( $st ) ); ?></option>
-					<?php endforeach; ?>
-				</select>
-				<input type="search" name="s" value="<?php echo esc_attr( $search ); ?>" placeholder="<?php esc_attr_e( 'Code, guest, email', 'rentbyhosting' ); ?>" />
-				<?php submit_button( __( 'Filter', 'rentbyhosting' ), 'secondary', '', false ); ?>
-			</form>
+			<div class="rh-reservations-toolbar">
+				<form method="get" class="rh-inline">
+					<input type="hidden" name="page" value="rentbyhosting-reservations" />
+					<select name="status">
+						<option value=""><?php esc_html_e( 'All statuses', 'rentbyhosting' ); ?></option>
+						<?php foreach ( array( 'pending', 'confirmed', 'cancelled', 'expired' ) as $st ) : ?>
+							<option value="<?php echo esc_attr( $st ); ?>" <?php selected( $status, $st ); ?>><?php echo esc_html( ucfirst( $st ) ); ?></option>
+						<?php endforeach; ?>
+					</select>
+					<input type="search" name="s" value="<?php echo esc_attr( $search ); ?>" placeholder="<?php esc_attr_e( 'Code, guest, email', 'rentbyhosting' ); ?>" />
+					<?php submit_button( __( 'Filter', 'rentbyhosting' ), 'secondary', '', false ); ?>
+				</form>
+				<form method="post" class="rh-inline" id="rh-reservations-bulk">
+					<?php wp_nonce_field( 'rh_reservation_bulk' ); ?>
+					<input type="hidden" name="page" value="rentbyhosting-reservations" />
+					<input type="hidden" name="status" value="<?php echo esc_attr( $status ); ?>" />
+					<input type="hidden" name="s" value="<?php echo esc_attr( $search ); ?>" />
+					<input type="hidden" name="paged" value="<?php echo esc_attr( (string) $page ); ?>" />
+					<label class="screen-reader-text" for="rh-reservations-bulk-action"><?php esc_html_e( 'Actions', 'rentbyhosting' ); ?></label>
+					<select name="rh_bulk_action" id="rh-reservations-bulk-action">
+						<option value=""><?php esc_html_e( 'Actions', 'rentbyhosting' ); ?></option>
+						<option value="confirm"><?php esc_html_e( 'Confirm', 'rentbyhosting' ); ?></option>
+						<option value="cancel"><?php esc_html_e( 'Cancel', 'rentbyhosting' ); ?></option>
+						<option value="delete"><?php esc_html_e( 'Delete', 'rentbyhosting' ); ?></option>
+					</select>
+					<?php submit_button( __( 'Apply', 'rentbyhosting' ), 'secondary', '', false ); ?>
+				</form>
+			</div>
 			<table class="widefat striped">
 				<thead>
 					<tr>
+						<td class="check-column">
+							<input type="checkbox" id="rh-reservations-all" />
+						</td>
 						<th><?php esc_html_e( 'Code', 'rentbyhosting' ); ?></th>
 						<th><?php esc_html_e( 'Guest', 'rentbyhosting' ); ?></th>
 						<th><?php esc_html_e( 'Condo unit', 'rentbyhosting' ); ?></th>
@@ -108,10 +186,18 @@ class ReservationsPage {
 				</thead>
 				<tbody>
 					<?php if ( empty( $data['items'] ) ) : ?>
-						<tr><td colspan="6"><?php esc_html_e( 'No reservations found.', 'rentbyhosting' ); ?></td></tr>
+						<tr><td colspan="7"><?php esc_html_e( 'No reservations found.', 'rentbyhosting' ); ?></td></tr>
 					<?php endif; ?>
 					<?php foreach ( $data['items'] as $row ) : ?>
 						<tr>
+							<th scope="row" class="check-column">
+								<input
+									type="checkbox"
+									name="reservation_ids[]"
+									value="<?php echo (int) $row['id']; ?>"
+									form="rh-reservations-bulk"
+								/>
+							</th>
 							<td><a href="<?php echo esc_url( admin_url( 'admin.php?page=rentbyhosting-reservations&id=' . (int) $row['id'] ) ); ?>"><?php echo esc_html( $row['code'] ); ?></a></td>
 							<td><?php echo esc_html( $row['guest_name'] ); ?><br /><span class="description"><?php echo esc_html( $row['guest_email'] ); ?></span></td>
 							<td><?php echo esc_html( $row['accommodation_title'] ); ?></td>

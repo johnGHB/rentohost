@@ -188,5 +188,38 @@
 			restoreFeesScroll();
 			clearFeesScroll();
 		});
+
+		var bulkForm = document.getElementById('rh-reservations-bulk');
+		var selectAll = document.getElementById('rh-reservations-all');
+		var i18n = (window.rhAdmin && window.rhAdmin.i18n) || {};
+		function reservationChecks() {
+			return document.querySelectorAll('input[name="reservation_ids[]"]');
+		}
+		if (selectAll) {
+			selectAll.addEventListener('change', function () {
+				reservationChecks().forEach(function (input) {
+					input.checked = selectAll.checked;
+				});
+			});
+		}
+		if (bulkForm) {
+			bulkForm.addEventListener('submit', function (ev) {
+				var action = bulkForm.querySelector('[name="rh_bulk_action"]');
+				var checked = document.querySelectorAll('input[name="reservation_ids[]"]:checked');
+				if (!action || !action.value) {
+					ev.preventDefault();
+					window.alert(i18n.bulkAction || 'Select an action.');
+					return;
+				}
+				if (!checked.length) {
+					ev.preventDefault();
+					window.alert(i18n.bulkNone || 'Select at least one reservation.');
+					return;
+				}
+				if ('delete' === action.value && !window.confirm(i18n.bulkDelete || 'Delete the selected reservations? This cannot be undone.')) {
+					ev.preventDefault();
+				}
+			});
+		}
 	});
 })(jQuery);

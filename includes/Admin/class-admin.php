@@ -141,6 +141,11 @@ class Admin {
 				'ajax'  => admin_url( 'admin-ajax.php' ),
 				'rest'  => esc_url_raw( rest_url( 'rentbyhosting/v1/' ) ),
 				'nonce' => wp_create_nonce( 'wp_rest' ),
+				'i18n'  => array(
+					'bulkAction'  => __( 'Select an action.', 'rentbyhosting' ),
+					'bulkNone'    => __( 'Select at least one reservation.', 'rentbyhosting' ),
+					'bulkDelete'  => __( 'Delete the selected reservations? This cannot be undone.', 'rentbyhosting' ),
+				),
 			)
 		);
 	}

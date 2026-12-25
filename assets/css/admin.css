@@ -145,6 +145,26 @@
 .rh-admin .rh-inline {
 	margin: 12px 0 20px;
 }
+.rh-admin .rh-reservations-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	margin: 12px 0 20px;
+}
+.rh-admin .rh-reservations-toolbar .rh-inline {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+}
+.rh-admin .rh-reservations-toolbar .check-column,
+.rh-admin .widefat .check-column {
+	width: 2.2em;
+	padding: 8px 10px;
+	vertical-align: middle;
+}
 .rh-admin .rh-tax-table input[type="number"] {
 	width: 8em;
 }

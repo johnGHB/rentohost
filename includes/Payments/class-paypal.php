@@ -171,7 +171,7 @@ class PayPal {
 			),
 			home_url( '/' )
 		);
-		$cancel = add_query_arg( 'rh_cancel', $reservation['code'], wp_get_referer() ?: home_url( '/' ) );
+		$cancel = BookingEngine::payment_cancel_url( $reservation );
 
 		$reservation = self::apply_fee( $reservation );
 		Store::update_gateway( (int) $reservation['id'], 'paypal', $reservation['code'] );

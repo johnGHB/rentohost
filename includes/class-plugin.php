@@ -11,6 +11,7 @@ defined( 'ABSPATH' ) || exit;
 
 use RentByHosting\Admin\Admin;
 use RentByHosting\Availability\Holds;
+use RentByHosting\Booking\Engine as BookingEngine;
 use RentByHosting\Booking\Reservations;
 use RentByHosting\Channel\Exporter;
 use RentByHosting\Channel\Importer;
@@ -76,6 +77,7 @@ final class Plugin {
 		Exporter::register();
 		Importer::register();
 		Holds::register();
+		BookingEngine::register();
 		Stripe::register();
 		PayPal::register();
 		Mailer::register();

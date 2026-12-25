@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.66
+Stable tag: 1.3.67
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -62,6 +62,9 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.67 =
+* Delete the unpaid reservation when the guest cancels PayPal or Stripe Checkout
 
 = 1.3.66 =
 * Add a Max guests limit on condo units and check adults, children, and guests on Check Availability and Confirm reservation

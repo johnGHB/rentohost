@@ -23,6 +23,69 @@ use RentByHosting\Support\Dates;
 class Engine {
 
 	/**
+	 * Handle PayPal and Stripe cancel returns.
+	 */
+	public static function register(): void {
+		add_action( 'init', array( __CLASS__, 'handle_payment_cancel' ) );
+	}
+
+	/**
+	 * Cancel URL used when the guest leaves PayPal or Stripe Checkout.
+	 *
+	 * @param array $reservation Reservation.
+	 * @return string
+	 */
+	public static function payment_cancel_url( array $reservation ): string {
+		return add_query_arg(
+			array(
+				'rh_cancel' => (string) ( $reservation['code'] ?? '' ),
+				'rh_token'  => (string) ( $reservation['hold_token'] ?? '' ),
+			),
+			home_url( '/' )
+		);
+	}
+
+	/**
+	 * Delete the unpaid reservation after a PayPal or Stripe cancel return.
+	 */
+	public static function handle_payment_cancel(): void {
+		if ( empty( $_GET['rh_cancel'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return;
+		}
+
+		$code  = sanitize_text_field( wp_unslash( $_GET['rh_cancel'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$token = sanitize_text_field( wp_unslash( $_GET['rh_token'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		self::discard_cancelled_payment( $code, $token );
+
+		wp_safe_redirect( remove_query_arg( array( 'rh_cancel', 'rh_token' ) ) );
+		exit;
+	}
+
+	/**
+	 * Delete a pending reservation after a cancelled gateway payment.
+	 *
+	 * @param string $code  Reservation code.
+	 * @param string $token Hold token from the cancel URL.
+	 * @return true|\WP_Error
+	 */
+	public static function discard_cancelled_payment( string $code, string $token ) {
+		$row = $code ? Store::get_by_code( $code ) : null;
+		if ( ! $row ) {
+			return true;
+		}
+		if ( 'pending' !== ( $row['status'] ?? '' ) ) {
+			return new \WP_Error( 'rh_keep', __( 'This reservation cannot be discarded.', 'rentbyhosting' ) );
+		}
+
+		$expected = (string) ( $row['hold_token'] ?? '' );
+		if ( '' === $expected || ! hash_equals( $expected, $token ) ) {
+			return new \WP_Error( 'rh_keep', __( 'This reservation cannot be discarded.', 'rentbyhosting' ) );
+		}
+
+		return self::discard_unpaid( (int) $row['id'] );
+	}
+
+	/**
 	 * Create a pending reservation and lock the condo unit.
 	 *
 	 * @param array $payload Checkout payload.

@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.41
+Stable tag: 1.3.42
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -53,6 +53,7 @@ RentByHosting manages each condo unit as a bookable listing.
 * `POST /wp-json/rentbyhosting/v1/checkout/pay`
 * `POST /wp-json/rentbyhosting/v1/checkout/paypal-fee`
 * `POST /wp-json/rentbyhosting/v1/checkout/stripe-fee`
+* `POST /wp-json/rentbyhosting/v1/checkout/discard`
 * `GET /wp-json/rentbyhosting/v1/reservation/{code}`
 * `POST /wp-json/rentbyhosting/v1/webhooks/stripe`
 * `POST /wp-json/rentbyhosting/v1/webhooks/paypal`
@@ -60,6 +61,9 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.42 =
+* Delete the unpaid reservation when Back or Cancel is selected during checkout and payment
 
 = 1.3.41 =
 * Add a Stripe transaction fee setting, defaulting to 3%, and apply it at checkout after Stripe is chosen

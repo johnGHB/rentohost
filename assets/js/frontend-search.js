@@ -299,7 +299,7 @@
 			});
 
 			box.querySelector('.rh-back').addEventListener('click', function () {
-				box.hidden = true;
+				abandonCheckout(root, false);
 			});
 
 			box.querySelector('.rh-guest').addEventListener('submit', function (ev) {
@@ -347,6 +347,36 @@
 		});
 	}
 
+	function reservationCode(root) {
+		return root.getAttribute('data-reservation-code') || '';
+	}
+
+	function setReservationCode(root, code) {
+		if (code) {
+			root.setAttribute('data-reservation-code', code);
+			return;
+		}
+		root.removeAttribute('data-reservation-code');
+	}
+
+	function discardCurrentReservation(root) {
+		var code = reservationCode(root);
+		if (!code) {
+			return Promise.resolve();
+		}
+		return refreshNonce().then(function (nonce) {
+			return request('checkout/discard', {
+				method: 'POST',
+				body: {
+					nonce: nonce,
+					code: code
+				}
+			});
+		}).then(function () {
+			setReservationCode(root, '');
+		});
+	}
+
 	function returnToAvailability(root) {
 		var checkout = qs(root, '.rh-checkout');
 		var results = qs(root, '.rh-results');
@@ -365,6 +395,22 @@
 		}
 	}
 
+	function abandonCheckout(root, toAvailability) {
+		var box = qs(root, '.rh-checkout');
+		return discardCurrentReservation(root).then(function () {
+			if (toAvailability) {
+				returnToAvailability(root);
+				return;
+			}
+			if (box) {
+				box.hidden = true;
+			}
+			showAlert(root, '');
+		}).catch(function (err) {
+			showAlert(root, err.message, box);
+		});
+	}
+
 	function reservationHeading(code) {
 		var label = (rhApp.i18n && rhApp.i18n.reservationId) || 'Reservation ID';
 		return '<h3>' + escapeHtml(label) + ': ' + escapeHtml(code || '') + '</h3>';
@@ -372,11 +418,13 @@
 
 	function afterCheckout(root, box, result, item, stay) {
 		var reservation = result.reservation;
+		setReservationCode(root, reservation.code);
 		if (reservation.status === 'confirmed' || Number(reservation.amount_due) <= 0) {
+			setReservationCode(root, '');
 			box.innerHTML = '<div class="rh-confirm-card">' + reservationHeading(reservation.code) + '<p>' + reservation.accommodation_title + '</p><p>' + reservation.check_in + ' → ' + reservation.check_out + '</p></div>';
 			return;
 		}
-		var buttons = '';
+		var buttons = '<button type="button" class="rh-btn rh-btn-ghost rh-back">' + ((rhApp.i18n && rhApp.i18n.back) || 'Back') + '</button>';
 		if (rhApp.stripe) {
 			buttons += '<button type="button" class="rh-btn rh-btn-primary" data-pay="stripe">' + ((rhApp.i18n && rhApp.i18n.payStripe) || 'Pay Now (Stripe)') + '</button>';
 		}
@@ -417,7 +465,7 @@
 				startPay(method);
 			});
 			paypalNote.querySelector('.rh-paypal-cancel').addEventListener('click', function () {
-				returnToAvailability(root);
+				abandonCheckout(root, true);
 			});
 		}
 
@@ -458,6 +506,10 @@
 				openCheckout(root, item, stay, err.message);
 			});
 		}
+
+		box.querySelector('.rh-back').addEventListener('click', function () {
+			abandonCheckout(root, false);
+		});
 
 		box.querySelectorAll('[data-pay]').forEach(function (btn) {
 			btn.addEventListener('click', function () {

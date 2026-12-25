@@ -110,6 +110,16 @@ class Controller {
 
 		register_rest_route(
 			self::NS,
+			'/checkout/discard',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( __CLASS__, 'discard' ),
+				'permission_callback' => '__return_true',
+			)
+		);
+
+		register_rest_route(
+			self::NS,
 			'/reservation/(?P<code>[A-Z0-9\-]+)',
 			array(
 				'methods'             => 'GET',
@@ -403,6 +413,33 @@ class Controller {
 		$result['reservation'] = $row;
 
 		return rest_ensure_response( $result );
+	}
+
+	/**
+	 * Delete an unpaid pending reservation after Back or Cancel.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public static function discard( \WP_REST_Request $request ) {
+		$params = self::payload( $request );
+		if ( ! self::valid_checkout_nonce( $request ) ) {
+			return new \WP_Error( 'rh_nonce', __( 'Session expired. Please refresh and try again.', 'rentbyhosting' ), array( 'status' => 403 ) );
+		}
+
+		$code = sanitize_text_field( $params['code'] ?? '' );
+		$row  = $code ? Store::get_by_code( $code ) : null;
+		if ( ! $row ) {
+			return rest_ensure_response( array( 'deleted' => true ) );
+		}
+
+		$result = BookingEngine::discard_unpaid( (int) $row['id'] );
+		if ( is_wp_error( $result ) ) {
+			$result->add_data( array( 'status' => 400 ) );
+			return $result;
+		}
+
+		return rest_ensure_response( array( 'deleted' => true ) );
 	}
 
 	/**

@@ -51,6 +51,7 @@ class Settings {
 	 */
 	public static function update( array $settings ): void {
 		update_option( self::OPTION, wp_parse_args( $settings, self::all() ) );
+		wp_cache_delete( self::OPTION, 'options' );
 	}
 
 	/**

@@ -30,9 +30,10 @@ class SettingsPage {
 		}
 		check_admin_referer( 'rh_save_settings' );
 
-		$current = Settings::all();
-		$posted  = isset( $_POST['rh'] ) ? wp_unslash( $_POST['rh'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-		$map     = array(
+		$current  = Settings::all();
+		$previous = $current;
+		$posted   = isset( $_POST['rh'] ) ? wp_unslash( $_POST['rh'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$map      = array(
 			'currency'          => 'sanitize_text_field',
 			'currency_symbol'   => 'sanitize_text_field',
 			'currency_position' => 'sanitize_key',
@@ -86,6 +87,15 @@ class SettingsPage {
 		$current['paypal_enabled']   = empty( $posted['paypal_enabled'] ) ? 0 : 1;
 		$current['paypal_sandbox']   = empty( $posted['paypal_sandbox'] ) ? 0 : 1;
 		$current['coupons']          = Coupons::sanitize( $posted['coupons'] ?? array() );
+
+		if ( isset( $posted['admin_email'] ) && '' !== trim( (string) $posted['admin_email'] ) && '' === (string) $current['admin_email'] ) {
+			$current['admin_email'] = (string) ( $previous['admin_email'] ?? '' );
+			add_settings_error( 'rh_settings', 'admin_email', __( 'Enter a valid admin email, or several addresses separated by commas.', 'rentbyhosting' ), 'error' );
+		}
+		if ( isset( $posted['from_email'] ) && '' !== trim( (string) $posted['from_email'] ) && ! is_email( (string) $current['from_email'] ) ) {
+			$current['from_email'] = (string) ( $previous['from_email'] ?? '' );
+			add_settings_error( 'rh_settings', 'from_email', __( 'Enter a valid From email.', 'rentbyhosting' ), 'error' );
+		}
 
 		Settings::update( $current );
 		add_settings_error( 'rh_settings', 'saved', __( 'Settings saved.', 'rentbyhosting' ), 'updated' );
@@ -376,19 +386,24 @@ class SettingsPage {
 				<h2><?php esc_html_e( 'Notifications', 'rentbyhosting' ); ?></h2>
 				<table class="form-table">
 					<tr>
-						<th><?php esc_html_e( 'Admin email', 'rentbyhosting' ); ?></th>
+						<th><label for="rh-admin-email"><?php esc_html_e( 'Admin email', 'rentbyhosting' ); ?></label></th>
 						<td>
 							<span class="rh-admin-email-field">
-								<input class="regular-text" name="rh[admin_email]" value="<?php echo esc_attr( $s['admin_email'] ); ?>" />
+								<input class="regular-text" type="text" id="rh-admin-email" name="rh[admin_email]" value="<?php echo esc_attr( (string) ( $s['admin_email'] ?? '' ) ); ?>" autocomplete="off" />
 								<span class="description"><?php esc_html_e( 'Separate multiple admin emails with commas.', 'rentbyhosting' ); ?></span>
 							</span>
 						</td>
 					</tr>
 					<tr>
-						<th><?php esc_html_e( 'From name / email', 'rentbyhosting' ); ?></th>
+						<th><label for="rh-from-name"><?php esc_html_e( 'From name', 'rentbyhosting' ); ?></label></th>
 						<td>
-							<input name="rh[from_name]" value="<?php echo esc_attr( $s['from_name'] ); ?>" />
-							<input name="rh[from_email]" value="<?php echo esc_attr( $s['from_email'] ); ?>" />
+							<input class="regular-text" type="text" id="rh-from-name" name="rh[from_name]" value="<?php echo esc_attr( (string) ( $s['from_name'] ?? '' ) ); ?>" />
+						</td>
+					</tr>
+					<tr>
+						<th><label for="rh-from-email"><?php esc_html_e( 'From email', 'rentbyhosting' ); ?></label></th>
+						<td>
+							<input class="regular-text" type="text" id="rh-from-email" name="rh[from_email]" value="<?php echo esc_attr( (string) ( $s['from_email'] ?? '' ) ); ?>" autocomplete="off" />
 						</td>
 					</tr>
 				</table>
@@ -433,7 +448,7 @@ class SettingsPage {
 			</label>
 			<label class="rh-coupon-percent" <?php echo 'percent' === $discount_type ? '' : 'hidden'; ?>>
 				<?php esc_html_e( 'Discount (% of stay subtotal)', 'rentbyhosting' ); ?>
-				<input type="number" step="0.01" min="0.01" max="100" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][discount_percent]" value="<?php echo esc_attr( (string) ( $coupon['discount_percent'] ?? 10 ) ); ?>" />
+				<input type="number" step="0.01" min="0.01" max="100" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][discount_percent]" value="<?php echo esc_attr( (string) ( $coupon['discount_percent'] ?? 10 ) ); ?>" <?php disabled( 'percent' !== $discount_type ); ?> />
 			</label>
 			<label class="rh-coupon-fixed" <?php echo 'fixed' === $discount_type ? '' : 'hidden'; ?>>
 				<?php
@@ -445,7 +460,7 @@ class SettingsPage {
 					)
 				);
 				?>
-				<input type="number" step="0.01" min="0.01" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][discount_amount]" value="<?php echo esc_attr( (string) ( $coupon['discount_amount'] ?? '' ) ); ?>" />
+				<input type="number" step="0.01" min="0.01" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][discount_amount]" value="<?php echo esc_attr( (string) ( $coupon['discount_amount'] ?? '' ) ); ?>" <?php disabled( 'fixed' !== $discount_type ); ?> />
 			</label>
 			<label>
 				<?php esc_html_e( 'Valid for', 'rentbyhosting' ); ?>
@@ -455,15 +470,15 @@ class SettingsPage {
 				</select>
 			</label>
 			<span class="rh-coupon-period" <?php echo 'period' === $type ? '' : 'hidden'; ?>>
-				<input type="number" min="1" step="1" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][period]" value="<?php echo esc_attr( (string) ( $coupon['period'] ?? 1 ) ); ?>" />
-				<select name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][period_unit]">
+				<input type="number" min="1" step="1" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][period]" value="<?php echo esc_attr( (string) ( $coupon['period'] ?? 1 ) ); ?>" <?php disabled( 'period' !== $type ); ?> />
+				<select name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][period_unit]" <?php disabled( 'period' !== $type ); ?>>
 					<?php foreach ( $units as $value => $label ) : ?>
 						<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $coupon['period_unit'] ?? 'months', $value ); ?>><?php echo esc_html( $label ); ?></option>
 					<?php endforeach; ?>
 				</select>
 			</span>
 			<span class="rh-coupon-date" <?php echo 'date' === $type ? '' : 'hidden'; ?>>
-				<input type="date" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][expires_on]" value="<?php echo esc_attr( (string) ( $coupon['expires_on'] ?? '' ) ); ?>" />
+				<input type="date" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][expires_on]" value="<?php echo esc_attr( (string) ( $coupon['expires_on'] ?? '' ) ); ?>" <?php disabled( 'date' !== $type ); ?> />
 			</span>
 			<button type="button" class="button rh-remove-coupon"><?php esc_html_e( 'Remove', 'rentbyhosting' ); ?></button>
 		</div>

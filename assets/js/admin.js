@@ -88,6 +88,14 @@
 		var coupons = document.getElementById('rh-coupons');
 		var addCoupon = document.getElementById('rh-add-coupon');
 		var couponTemplate = document.getElementById('rh-coupon-template');
+		function setCouponGroupEnabled(group, enabled) {
+			if (!group) {
+				return;
+			}
+			group.querySelectorAll('input, select').forEach(function (field) {
+				field.disabled = !enabled;
+			});
+		}
 		function syncCouponExpiry(row) {
 			if (!row) {
 				return;
@@ -102,6 +110,8 @@
 			if (date) {
 				date.hidden = !isDate;
 			}
+			setCouponGroupEnabled(period, !isDate);
+			setCouponGroupEnabled(date, isDate);
 		}
 		function syncCouponDiscount(row) {
 			if (!row) {
@@ -117,6 +127,8 @@
 			if (fixed) {
 				fixed.hidden = !isFixed;
 			}
+			setCouponGroupEnabled(percent, !isFixed);
+			setCouponGroupEnabled(fixed, isFixed);
 		}
 		function syncCouponRow(row) {
 			syncCouponExpiry(row);

@@ -296,6 +296,7 @@ class ReservationsPage {
 				<?php submit_button( __( 'Continue', 'rentbyhosting' ), 'primary', '', false ); ?>
 			<?php endif; ?>
 			<a class="button" href="<?php echo esc_url( self::list_url() ); ?>"><?php esc_html_e( 'Cancel', 'rentbyhosting' ); ?></a>
+			<span class="rh-create-hint" id="rh-create-hint" hidden><?php esc_html_e( 'Press Continue to Create a New Reservation', 'rentbyhosting' ); ?></span>
 		</form>
 		<?php
 	}

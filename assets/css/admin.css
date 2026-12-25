@@ -219,6 +219,12 @@
 	background: #fff;
 	border: 1px solid #dcdcde;
 }
+.rh-admin .rh-create-hint {
+	color: #1d2327;
+}
+.rh-admin .rh-create-hint[hidden] {
+	display: none;
+}
 .rh-admin .rh-reservations-toolbar .check-column,
 .rh-admin .widefat .check-column {
 	width: 2.2em;

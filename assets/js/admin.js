@@ -238,6 +238,18 @@
 		}
 		var createForm = document.getElementById('rh-create-reservation');
 		if (createForm) {
+			var unitSelect = createForm.querySelector('[name="unit_id"]');
+			var createHint = document.getElementById('rh-create-hint');
+			function syncCreateHint() {
+				if (!createHint) {
+					return;
+				}
+				createHint.hidden = !(unitSelect && unitSelect.value);
+			}
+			if (unitSelect) {
+				unitSelect.addEventListener('change', syncCreateHint);
+			}
+			syncCreateHint();
 			createForm.addEventListener('submit', function (ev) {
 				var unit = createForm.querySelector('[name="unit_id"]');
 				if (!unit || !unit.value) {

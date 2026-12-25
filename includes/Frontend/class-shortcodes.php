@@ -26,5 +26,7 @@ class Shortcodes {
 		add_shortcode( 'rbh_posts', array( Posts::class, 'render_create' ) );
 		add_shortcode( 'rbh_postshow', array( Posts::class, 'render_show' ) );
 		add_shortcode( 'rbh_2units', array( TwoUnits::class, 'render' ) );
+		add_shortcode( 'rbh_text_image', array( MediaText::class, 'render_text_image' ) );
+		add_shortcode( 'rbh_image_text', array( MediaText::class, 'render_image_text' ) );
 	}
 }

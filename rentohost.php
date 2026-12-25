@@ -3,7 +3,7 @@
  * Plugin Name:       RentByHosting PMS
  * Plugin URI:        https://rentbyhosting.com
  * Description:       Fully automated Property Management System and booking engine for hotels, vacation rentals, B&Bs, and guest houses.
- * Version:           1.3.34
+ * Version:           1.3.35
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            RentByHosting
@@ -40,7 +40,7 @@ if ( ! rh_php_supported() ) {
 	return;
 }
 
-define( 'RENTBYHOSTING_VERSION', '1.3.34' );
+define( 'RENTBYHOSTING_VERSION', '1.3.35' );
 define( 'RENTBYHOSTING_FILE', __FILE__ );
 define( 'RENTBYHOSTING_PATH', plugin_dir_path( __FILE__ ) );
 define( 'RENTBYHOSTING_URL', plugin_dir_url( __FILE__ ) );

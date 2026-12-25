@@ -485,6 +485,47 @@ span.rh-review-unit {
 	color: #484848;
 	text-decoration: none;
 }
+.rh-media-text {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	align-items: center;
+	gap: 0;
+	margin: 0 0 28px;
+	max-width: none;
+}
+.rh-media-text-copy {
+	padding: 0 38px;
+	color: #484848;
+	font-family: Poppins, sans-serif;
+	font-size: 15px;
+	line-height: 1.75;
+}
+.rh-media-text-copy p {
+	margin: 0 0 0.75em;
+}
+.rh-media-text-copy p:last-child { margin-bottom: 0; }
+.rh-media-text-image {
+	margin: 0;
+}
+.rh-media-text-image img {
+	width: 100%;
+	height: auto;
+	display: block;
+}
+.rh-media-text-text-image .rh-media-text-copy { order: 1; }
+.rh-media-text-text-image .rh-media-text-image { order: 2; }
+.rh-media-text-image-text .rh-media-text-image { order: 1; }
+.rh-media-text-image-text .rh-media-text-copy { order: 2; }
+@media (max-width: 800px) {
+	.rh-media-text {
+		grid-template-columns: 1fr;
+	}
+	.rh-media-text .rh-media-text-image { order: 1; }
+	.rh-media-text .rh-media-text-copy {
+		order: 2;
+		padding: 16px 0 0;
+	}
+}
 @media (max-width: 800px) {
 	.rh-comment-identity { grid-template-columns: 1fr; }
 }

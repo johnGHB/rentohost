@@ -12,6 +12,7 @@ defined( 'ABSPATH' ) || exit;
 use RentByHosting\Booking\Cancellation;
 use RentByHosting\Booking\Engine;
 use RentByHosting\Booking\Store;
+use RentByHosting\Notifications\Mailer;
 use RentByHosting\PostTypes\CondoUnit;
 use RentByHosting\Settings;
 
@@ -66,7 +67,13 @@ class ReservationsPage {
 			wp_safe_redirect( admin_url( 'admin.php?page=rentbyhosting-reservations' ) );
 			exit;
 		}
-		wp_safe_redirect( admin_url( 'admin.php?page=rentbyhosting-reservations&id=' . $id ) );
+		$redirect = admin_url( 'admin.php?page=rentbyhosting-reservations&id=' . $id );
+		if ( 'resend_admin' === $action ) {
+			$row  = Store::get( $id );
+			$sent = $row ? Mailer::resend_admin( $row ) : false;
+			$redirect = add_query_arg( $sent ? 'admin_mail' : 'admin_mail_failed', '1', $redirect );
+		}
+		wp_safe_redirect( $redirect );
 		exit;
 	}
 
@@ -306,12 +313,20 @@ class ReservationsPage {
 		}
 		$confirm = wp_nonce_url( admin_url( 'admin.php?page=rentbyhosting-reservations&id=' . $id . '&rh_action=confirm' ), 'rh_reservation_action' );
 		$delete  = wp_nonce_url( admin_url( 'admin.php?page=rentbyhosting-reservations&id=' . $id . '&rh_action=delete' ), 'rh_reservation_action' );
+		$resend  = wp_nonce_url( admin_url( 'admin.php?page=rentbyhosting-reservations&id=' . $id . '&rh_action=resend_admin' ), 'rh_reservation_action' );
 		$quote   = 'cancelled' === $row['status'] ? null : Cancellation::quote( $row );
 		?>
 		<div class="wrap rh-admin">
 			<h1><?php echo esc_html( $row['code'] ); ?></h1>
+			<?php if ( ! empty( $_GET['admin_mail'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended ?>
+				<div class="notice notice-success"><p><?php esc_html_e( 'Admin email sent to the Settings admin email.', 'rentbyhosting' ); ?></p></div>
+			<?php endif; ?>
+			<?php if ( ! empty( $_GET['admin_mail_failed'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'The admin email could not be sent. Check the Settings admin email.', 'rentbyhosting' ); ?></p></div>
+			<?php endif; ?>
 			<p>
 				<a href="<?php echo esc_url( $confirm ); ?>" class="button button-primary"><?php esc_html_e( 'Mark confirmed', 'rentbyhosting' ); ?></a>
+				<a href="<?php echo esc_url( $resend ); ?>" class="button"><?php esc_html_e( 'Resend admin email', 'rentbyhosting' ); ?></a>
 				<a href="<?php echo esc_url( $delete ); ?>" class="button button-link-delete" onclick="return confirm('<?php echo esc_js( __( 'Delete this reservation? This cannot be undone.', 'rentbyhosting' ) ); ?>');"><?php esc_html_e( 'Delete reservation', 'rentbyhosting' ); ?></a>
 			</p>
 			<?php if ( 'cancelled' !== $row['status'] && $quote ) : ?>

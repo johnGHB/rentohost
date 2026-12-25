@@ -168,6 +168,16 @@
 	gap: 8px;
 	margin: 0;
 }
+.rh-admin .rh-create-reservation {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	margin: 0 0 20px;
+	padding: 12px 16px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+}
 .rh-admin .rh-reservations-toolbar .check-column,
 .rh-admin .widefat .check-column {
 	width: 2.2em;

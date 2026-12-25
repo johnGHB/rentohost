@@ -12,6 +12,7 @@ defined( 'ABSPATH' ) || exit;
 use RentByHosting\Booking\Cancellation;
 use RentByHosting\Booking\Engine;
 use RentByHosting\Booking\Store;
+use RentByHosting\PostTypes\CondoUnit;
 use RentByHosting\Settings;
 
 /**
@@ -38,7 +39,12 @@ class ReservationsPage {
 		}
 
 		$action = isset( $_REQUEST['rh_action'] ) ? sanitize_key( wp_unslash( $_REQUEST['rh_action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$id     = isset( $_REQUEST['id'] ) ? (int) $_REQUEST['id'] : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( 'create' === $action ) {
+			self::handle_create();
+			return;
+		}
+
+		$id = isset( $_REQUEST['id'] ) ? (int) $_REQUEST['id'] : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		if ( '' === $action || $id <= 0 ) {
 			return;
 		}
@@ -71,6 +77,10 @@ class ReservationsPage {
 	 */
 	private static function handle_bulk( string $bulk ): void {
 		check_admin_referer( 'rh_reservation_bulk' );
+		if ( 'create' === $bulk ) {
+			wp_safe_redirect( add_query_arg( 'create', '1', self::list_url() ) );
+			exit;
+		}
 		if ( ! in_array( $bulk, array( 'confirm', 'cancel', 'delete' ), true ) ) {
 			wp_safe_redirect( self::list_url() );
 			exit;
@@ -117,6 +127,45 @@ class ReservationsPage {
 	}
 
 	/**
+	 * Send the admin to the selected unit Check Availability screen.
+	 */
+	private static function handle_create(): void {
+		check_admin_referer( 'rh_reservation_create' );
+		$unit_id = isset( $_REQUEST['unit_id'] ) ? (int) $_REQUEST['unit_id'] : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$url     = self::unit_availability_url( $unit_id );
+		if ( '' === $url ) {
+			wp_safe_redirect( add_query_arg( 'create', '1', self::list_url() ) );
+			exit;
+		}
+		wp_safe_redirect( $url );
+		exit;
+	}
+
+	/**
+	 * Public Check Availability URL for a published condo unit.
+	 *
+	 * @param int $unit_id Condo unit ID.
+	 * @return string
+	 */
+	private static function unit_availability_url( int $unit_id ): string {
+		$post = get_post( $unit_id );
+		if ( ! $post || CondoUnit::SLUG !== $post->post_type || 'publish' !== $post->post_status ) {
+			return '';
+		}
+		$url = get_permalink( $unit_id );
+		return $url ? (string) $url : '';
+	}
+
+	/**
+	 * Published condo units for the Create action.
+	 *
+	 * @return \WP_Post[]
+	 */
+	private static function create_units(): array {
+		return CondoUnit::query_published();
+	}
+
+	/**
 	 * Render list or detail.
 	 */
 	public static function render(): void {
@@ -131,6 +180,7 @@ class ReservationsPage {
 		$page   = isset( $_GET['paged'] ) ? max( 1, (int) $_GET['paged'] ) : 1; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$status = sanitize_key( wp_unslash( $_GET['status'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$search = sanitize_text_field( wp_unslash( $_GET['s'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$create = ! empty( $_GET['create'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$data   = Store::query(
 			array(
 				'page'     => $page,
@@ -163,6 +213,7 @@ class ReservationsPage {
 					<label class="screen-reader-text" for="rh-reservations-bulk-action"><?php esc_html_e( 'Actions', 'rentbyhosting' ); ?></label>
 					<select name="rh_bulk_action" id="rh-reservations-bulk-action">
 						<option value=""><?php esc_html_e( 'Actions', 'rentbyhosting' ); ?></option>
+						<option value="create"><?php esc_html_e( 'Create', 'rentbyhosting' ); ?></option>
 						<option value="confirm"><?php esc_html_e( 'Confirm', 'rentbyhosting' ); ?></option>
 						<option value="cancel"><?php esc_html_e( 'Cancel', 'rentbyhosting' ); ?></option>
 						<option value="delete"><?php esc_html_e( 'Delete', 'rentbyhosting' ); ?></option>
@@ -170,6 +221,9 @@ class ReservationsPage {
 					<?php submit_button( __( 'Apply', 'rentbyhosting' ), 'secondary', '', false ); ?>
 				</form>
 			</div>
+			<?php if ( $create ) : ?>
+				<?php self::render_create_picker(); ?>
+			<?php endif; ?>
 			<table class="widefat striped">
 				<thead>
 					<tr>
@@ -209,6 +263,33 @@ class ReservationsPage {
 				</tbody>
 			</table>
 		</div>
+		<?php
+	}
+
+	/**
+	 * Unit picker shown after the Create action is applied.
+	 */
+	private static function render_create_picker(): void {
+		$units = self::create_units();
+		?>
+		<form method="get" class="rh-create-reservation" id="rh-create-reservation">
+			<input type="hidden" name="page" value="rentbyhosting-reservations" />
+			<input type="hidden" name="rh_action" value="create" />
+			<?php wp_nonce_field( 'rh_reservation_create' ); ?>
+			<label for="rh-create-unit"><?php esc_html_e( 'Condo unit', 'rentbyhosting' ); ?></label>
+			<?php if ( empty( $units ) ) : ?>
+				<p class="description"><?php esc_html_e( 'No condo units found.', 'rentbyhosting' ); ?></p>
+			<?php else : ?>
+				<select name="unit_id" id="rh-create-unit" required>
+					<option value=""><?php esc_html_e( 'Select a condo unit', 'rentbyhosting' ); ?></option>
+					<?php foreach ( $units as $unit ) : ?>
+						<option value="<?php echo (int) $unit->ID; ?>"><?php echo esc_html( get_the_title( $unit ) ); ?></option>
+					<?php endforeach; ?>
+				</select>
+				<?php submit_button( __( 'Continue', 'rentbyhosting' ), 'primary', '', false ); ?>
+			<?php endif; ?>
+			<a class="button" href="<?php echo esc_url( self::list_url() ); ?>"><?php esc_html_e( 'Cancel', 'rentbyhosting' ); ?></a>
+		</form>
 		<?php
 	}
 

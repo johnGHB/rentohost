@@ -223,6 +223,9 @@
 					window.alert(i18n.bulkAction || 'Select an action.');
 					return;
 				}
+				if ('create' === action.value) {
+					return;
+				}
 				if (!checked.length) {
 					ev.preventDefault();
 					window.alert(i18n.bulkNone || 'Select at least one reservation.');
@@ -230,6 +233,16 @@
 				}
 				if ('delete' === action.value && !window.confirm(i18n.bulkDelete || 'Delete the selected reservations? This cannot be undone.')) {
 					ev.preventDefault();
+				}
+			});
+		}
+		var createForm = document.getElementById('rh-create-reservation');
+		if (createForm) {
+			createForm.addEventListener('submit', function (ev) {
+				var unit = createForm.querySelector('[name="unit_id"]');
+				if (!unit || !unit.value) {
+					ev.preventDefault();
+					window.alert(i18n.createUnit || 'Select a condo unit.');
 				}
 			});
 		}

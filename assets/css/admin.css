@@ -320,6 +320,11 @@
 .rh-pricing-grid td.is-reserved,
 .rh-airbnb-cell.is-reserved {
 	background: #f3f0ea;
+}
+.rh-pricing-grid td.is-reserved {
+	cursor: pointer;
+}
+.rh-airbnb-cell.is-reserved {
 	cursor: not-allowed;
 }
 .rh-pricing-grid td[data-date]:hover {

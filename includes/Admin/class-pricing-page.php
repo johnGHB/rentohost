@@ -9,7 +9,6 @@ namespace RentByHosting\Admin;
 
 defined( 'ABSPATH' ) || exit;
 
-use RentByHosting\Availability\Ledger;
 use RentByHosting\PostTypes\CondoUnit;
 use RentByHosting\Pricing\Repository;
 use RentByHosting\Settings;
@@ -32,17 +31,11 @@ class PricingPage {
 
 		if ( 'add' === $action || 'update' === $action ) {
 			$rule = self::posted_rule( $unit_id );
-			if ( self::rule_hits_reserved( $unit_id, $rule['start_date'], $rule['end_date'], $rule['days_of_week'] ) ) {
-				self::redirect_reserved( $unit_id );
-			}
 			if ( 'update' === $action ) {
 				$rule_id  = (int) ( $_POST['rule_id'] ?? 0 );
 				$existing = Repository::get_rule( $rule_id );
 				if ( ! $existing || (int) $existing['accommodation_id'] !== $unit_id ) {
 					self::redirect_unit( $unit_id );
-				}
-				if ( self::rule_hits_reserved( $unit_id, (string) $existing['start_date'], (string) $existing['end_date'], (int) $existing['days_of_week'] ) ) {
-					self::redirect_reserved( $unit_id );
 				}
 				Repository::update_rule( $rule_id, $rule );
 			} else {
@@ -72,11 +65,6 @@ class PricingPage {
 		if ( $editing && (int) $editing['accommodation_id'] !== $aid ) {
 			$editing = null;
 		}
-		$reserved_error = isset( $_GET['rh_error'] ) && 'reserved' === $_GET['rh_error']; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		if ( $editing && self::rule_hits_reserved( $aid, (string) $editing['start_date'], (string) $editing['end_date'], (int) $editing['days_of_week'] ) ) {
-			$editing        = null;
-			$reserved_error = true;
-		}
 		$week  = array(
 			1  => __( 'Sun', 'rentbyhosting' ),
 			2  => __( 'Mon', 'rentbyhosting' ),
@@ -89,15 +77,6 @@ class PricingPage {
 		?>
 		<div class="wrap rh-admin">
 			<h1><?php esc_html_e( 'Dynamic Pricing', 'rentbyhosting' ); ?></h1>
-			<div class="rh-rate-modal rh-error-modal" id="rh-pricing-error-modal" <?php echo $reserved_error ? '' : 'hidden'; ?>>
-				<div class="rh-rate-dialog" role="alertdialog" aria-modal="true" aria-labelledby="rh-pricing-error-title">
-					<h2 id="rh-pricing-error-title"><?php esc_html_e( 'Cannot save pricing rule', 'rentbyhosting' ); ?></h2>
-					<p class="rh-error-text"><?php esc_html_e( 'These dates are already reserved. Rates cannot be changed for reserved dates.', 'rentbyhosting' ); ?></p>
-					<div class="rh-rate-actions">
-						<button type="button" class="button button-primary rh-error-close"><?php esc_html_e( 'OK', 'rentbyhosting' ); ?></button>
-					</div>
-				</div>
-			</div>
 			<form method="get" class="rh-inline">
 				<input type="hidden" name="page" value="rentbyhosting-pricing" />
 				<label>
@@ -201,17 +180,8 @@ class PricingPage {
 								<td><?php echo ! empty( $rule['flat_rate'] ) ? esc_html__( 'Yes', 'rentbyhosting' ) : esc_html__( 'No', 'rentbyhosting' ); ?></td>
 								<td><?php echo (int) $rule['priority']; ?></td>
 								<td class="rh-rule-actions">
-									<?php
-									$rule_reserved = self::rule_hits_reserved(
-										$aid,
-										(string) $rule['start_date'],
-										(string) $rule['end_date'],
-										(int) $rule['days_of_week']
-									);
-									?>
 									<a
 										class="button rh-pricing-edit"
-										data-reserved="<?php echo $rule_reserved ? '1' : '0'; ?>"
 										href="<?php echo esc_url( admin_url( 'admin.php?page=rentbyhosting-pricing&accommodation_id=' . $aid . '&edit_rule=' . (int) $rule['id'] ) ); ?>"
 									><?php esc_html_e( 'Edit', 'rentbyhosting' ); ?></a>
 									<form method="post">
@@ -261,37 +231,12 @@ class PricingPage {
 	}
 
 	/**
-	 * Whether a rule's selected weekdays include a reserved night.
-	 *
-	 * @param int    $unit_id Unit ID.
-	 * @param string $start   Start date.
-	 * @param string $end     End date.
-	 * @param int    $days    Weekday mask.
-	 * @return bool
-	 */
-	private static function rule_hits_reserved( int $unit_id, string $start, string $end, int $days ): bool {
-		return Ledger::has_reserved_dates( $unit_id, $start, $end, $days );
-	}
-
-	/**
 	 * Return to the pricing screen for a condo unit.
 	 *
 	 * @param int $unit_id Unit ID.
 	 */
 	private static function redirect_unit( int $unit_id ): void {
 		wp_safe_redirect( admin_url( 'admin.php?page=rentbyhosting-pricing&accommodation_id=' . $unit_id ) );
-		exit;
-	}
-
-	/**
-	 * Return to the pricing screen with the reserved-date error.
-	 *
-	 * @param int $unit_id Unit ID.
-	 */
-	private static function redirect_reserved( int $unit_id ): void {
-		wp_safe_redirect(
-			admin_url( 'admin.php?page=rentbyhosting-pricing&accommodation_id=' . $unit_id . '&rh_error=reserved' )
-		);
 		exit;
 	}
 

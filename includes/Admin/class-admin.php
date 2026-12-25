@@ -106,7 +106,6 @@ class Admin {
 					'today'    => __( 'Today', 'rentbyhosting' ),
 					'help'     => __( 'Click a start date and an end date on the calendar to fill the rule below. The Calendar screen shows live inventory.', 'rentbyhosting' ),
 					'reserved' => array_values( $reserved ),
-					'reservedError' => __( 'These dates are already reserved. Rates cannot be changed for reserved dates.', 'rentbyhosting' ),
 					'weekdays' => array(
 						__( 'Sun', 'rentbyhosting' ),
 						__( 'Mon', 'rentbyhosting' ),

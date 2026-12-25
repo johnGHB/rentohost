@@ -22,45 +22,6 @@
 	var startInput = document.querySelector('.rh-form-grid input[name="start_date"]');
 	var endInput = document.querySelector('.rh-form-grid input[name="end_date"]');
 	var ruleForm = document.getElementById('rh-pricing-rule-form');
-	var errorModal = document.getElementById('rh-pricing-error-modal');
-
-	function showPricingError() {
-		if (!errorModal) {
-			window.alert(i18n.reservedError || 'These dates are already reserved. Rates cannot be changed for reserved dates.');
-			return;
-		}
-		errorModal.hidden = false;
-	}
-
-	function hidePricingError() {
-		if (errorModal) {
-			errorModal.hidden = true;
-		}
-	}
-
-	function weekdayBit(date) {
-		var parts = date.split('-');
-		var value = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-		return 1 << value.getDay();
-	}
-
-	function rangeHasReserved(from, to, daysMask) {
-		if (!from || !to) {
-			return false;
-		}
-		var start = from <= to ? from : to;
-		var end = from <= to ? to : from;
-		var cursor = start;
-		while (cursor <= end) {
-			if (reserved[cursor] && (!daysMask || (daysMask & weekdayBit(cursor)))) {
-				return true;
-			}
-			var parts = cursor.split('-');
-			var next = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]) + 1);
-			cursor = ymd(next);
-		}
-		return false;
-	}
 
 	function startOfDay(date) {
 		return new Date(date.getFullYear(), date.getMonth(), date.getDate());
@@ -125,21 +86,11 @@
 	}
 
 	function selectDate(date) {
-		if (reserved[date]) {
-			showPricingError();
-			return;
-		}
 		if (!rangeStart || rangeEnd) {
 			rangeStart = date;
 			rangeEnd = '';
 		} else {
 			rangeEnd = date;
-			var range = orderedRange();
-			if (rangeHasReserved(range.from, range.to, 127)) {
-				rangeStart = date;
-				rangeEnd = '';
-				showPricingError();
-			}
 		}
 		syncInputs();
 		paintSelection();
@@ -237,24 +188,6 @@
 		endInput.addEventListener('input', readInputs);
 	}
 
-	if (errorModal) {
-		errorModal.querySelector('.rh-error-close').addEventListener('click', hidePricingError);
-		errorModal.addEventListener('click', function (ev) {
-			if (ev.target === errorModal) {
-				hidePricingError();
-			}
-		});
-	}
-
-	document.querySelectorAll('.rh-pricing-edit').forEach(function (link) {
-		link.addEventListener('click', function (ev) {
-			if (link.getAttribute('data-reserved') === '1') {
-				ev.preventDefault();
-				showPricingError();
-			}
-		});
-	});
-
 	function syncRangeWeekdays() {
 		if (!ruleForm) {
 			return;
@@ -277,26 +210,6 @@
 			typeSelect.addEventListener('change', syncRangeWeekdays);
 		}
 		syncRangeWeekdays();
-		ruleForm.addEventListener('submit', function (ev) {
-			var from = startInput ? startInput.value : '';
-			var to = endInput ? endInput.value : '';
-			var daysMask = 0;
-			var typeSelect = ruleForm.querySelector('select[name="rule_type"]');
-			if (typeSelect && typeSelect.value === 'range') {
-				daysMask = 127;
-			} else {
-				ruleForm.querySelectorAll('input[name="days[]"]:checked').forEach(function (input) {
-					daysMask |= parseInt(input.value, 10) || 0;
-				});
-			}
-			if (!daysMask) {
-				daysMask = 127;
-			}
-			if (rangeHasReserved(from, to, daysMask)) {
-				ev.preventDefault();
-				showPricingError();
-			}
-		});
 	}
 
 	readInputs();

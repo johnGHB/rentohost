@@ -51,6 +51,18 @@ class ChannelsPage {
 		if ( 'sync_all' === $action ) {
 			Importer::sync_all();
 		}
+		$unit_id = (int) ( $_POST['unit_id'] ?? 0 );
+		$unit    = $unit_id ? get_post( $unit_id ) : null;
+		$valid   = $unit && CondoUnit::SLUG === $unit->post_type;
+		if ( $valid && 'export_edit' === $action ) {
+			Exporter::regenerate( $unit_id );
+		}
+		if ( $valid && 'export_delete' === $action ) {
+			Exporter::disable( $unit_id );
+		}
+		if ( $valid && 'export_create' === $action ) {
+			Exporter::enable( $unit_id );
+		}
 
 		wp_safe_redirect( admin_url( 'admin.php?page=rentbyhosting-channels' ) );
 		exit;
@@ -77,18 +89,54 @@ class ChannelsPage {
 			</form>
 
 			<h2><?php esc_html_e( 'Outbound export links', 'rentbyhosting' ); ?></h2>
+			<p class="description"><?php esc_html_e( 'Edit creates a new export URL. Delete turns the current export URL off until you create a new one.', 'rentbyhosting' ); ?></p>
 			<table class="widefat striped">
 				<thead>
 					<tr>
 						<th><?php esc_html_e( 'Condo unit', 'rentbyhosting' ); ?></th>
 						<th><?php esc_html_e( 'iCal URL', 'rentbyhosting' ); ?></th>
+						<th></th>
 					</tr>
 				</thead>
 				<tbody>
 					<?php foreach ( $units as $unit ) : ?>
+						<?php
+						$unit_id     = (int) $unit->ID;
+						$export_url  = Exporter::url( $unit_id );
+						$export_on   = Exporter::is_enabled( $unit_id );
+						?>
 						<tr>
 							<td><?php echo esc_html( get_the_title( $unit ) ); ?></td>
-							<td><code><?php echo esc_html( Exporter::url( (int) $unit->ID ) ); ?></code></td>
+							<td>
+								<?php if ( $export_on && $export_url ) : ?>
+									<code><?php echo esc_html( $export_url ); ?></code>
+								<?php else : ?>
+									<?php esc_html_e( 'Export link deleted.', 'rentbyhosting' ); ?>
+								<?php endif; ?>
+							</td>
+							<td class="rh-channel-actions">
+								<?php if ( $export_on && $export_url ) : ?>
+									<form method="post">
+										<?php wp_nonce_field( 'rh_channels' ); ?>
+										<input type="hidden" name="rh_channel_action" value="export_edit" />
+										<input type="hidden" name="unit_id" value="<?php echo (int) $unit_id; ?>" />
+										<button class="button"><?php esc_html_e( 'Edit', 'rentbyhosting' ); ?></button>
+									</form>
+									<form method="post">
+										<?php wp_nonce_field( 'rh_channels' ); ?>
+										<input type="hidden" name="rh_channel_action" value="export_delete" />
+										<input type="hidden" name="unit_id" value="<?php echo (int) $unit_id; ?>" />
+										<button class="button-link-delete"><?php esc_html_e( 'Delete', 'rentbyhosting' ); ?></button>
+									</form>
+								<?php else : ?>
+									<form method="post">
+										<?php wp_nonce_field( 'rh_channels' ); ?>
+										<input type="hidden" name="rh_channel_action" value="export_create" />
+										<input type="hidden" name="unit_id" value="<?php echo (int) $unit_id; ?>" />
+										<button class="button"><?php esc_html_e( 'Create export link', 'rentbyhosting' ); ?></button>
+									</form>
+								<?php endif; ?>
+							</td>
 						</tr>
 					<?php endforeach; ?>
 				</tbody>
@@ -110,13 +158,15 @@ class ChannelsPage {
 					<label><?php esc_html_e( 'Label', 'rentbyhosting' ); ?></label>
 					<input name="label" placeholder="<?php esc_attr_e( 'Airbnb', 'rentbyhosting' ); ?>" />
 				</p>
-				<p class="rh-span-2">
-					<label><?php esc_html_e( 'iCal URL', 'rentbyhosting' ); ?></label>
-					<input type="url" name="url" class="regular-text" required />
-				</p>
-				<p>
-					<label><?php esc_html_e( 'Calendar color', 'rentbyhosting' ); ?></label>
-					<input type="color" name="color" value="<?php echo esc_attr( Importer::DEFAULT_COLOR ); ?>" />
+				<p class="rh-span-2 rh-channel-url-color">
+					<label>
+						<?php esc_html_e( 'iCal URL', 'rentbyhosting' ); ?>
+						<input type="url" name="url" class="regular-text" required />
+					</label>
+					<label>
+						<?php esc_html_e( 'Calendar color', 'rentbyhosting' ); ?>
+						<input type="color" name="color" value="<?php echo esc_attr( Importer::DEFAULT_COLOR ); ?>" />
+					</label>
 				</p>
 				<?php submit_button( __( 'Add inbound feed', 'rentbyhosting' ) ); ?>
 			</form>
@@ -126,7 +176,7 @@ class ChannelsPage {
 					<tr>
 						<th><?php esc_html_e( 'Condo unit', 'rentbyhosting' ); ?></th>
 						<th><?php esc_html_e( 'Label', 'rentbyhosting' ); ?></th>
-						<th><?php esc_html_e( 'Calendar color', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'iCal URL', 'rentbyhosting' ); ?></th>
 						<th><?php esc_html_e( 'Last sync', 'rentbyhosting' ); ?></th>
 						<th><?php esc_html_e( 'Status', 'rentbyhosting' ); ?></th>
 						<th></th>
@@ -138,13 +188,16 @@ class ChannelsPage {
 							<td><?php echo esc_html( get_the_title( (int) $source['unit_id'] ) ); ?></td>
 							<td><?php echo esc_html( $source['label'] ); ?></td>
 							<td>
-								<form method="post" class="rh-channel-color">
-									<?php wp_nonce_field( 'rh_channels' ); ?>
-									<input type="hidden" name="rh_channel_action" value="color" />
-									<input type="hidden" name="source_id" value="<?php echo (int) $source['id']; ?>" />
-									<input type="color" name="color" value="<?php echo esc_attr( Importer::sanitize_color( (string) ( $source['color'] ?? '' ) ) ); ?>" />
-									<button class="button"><?php esc_html_e( 'Save color', 'rentbyhosting' ); ?></button>
-								</form>
+								<div class="rh-channel-url-color">
+									<code><?php echo esc_html( (string) ( $source['url'] ?? '' ) ); ?></code>
+									<form method="post" class="rh-channel-color">
+										<?php wp_nonce_field( 'rh_channels' ); ?>
+										<input type="hidden" name="rh_channel_action" value="color" />
+										<input type="hidden" name="source_id" value="<?php echo (int) $source['id']; ?>" />
+										<input type="color" name="color" value="<?php echo esc_attr( Importer::sanitize_color( (string) ( $source['color'] ?? '' ) ) ); ?>" />
+										<button class="button"><?php esc_html_e( 'Save color', 'rentbyhosting' ); ?></button>
+									</form>
+								</div>
 							</td>
 							<td><?php echo esc_html( $source['last_synced'] ?: '—' ); ?></td>
 							<td><?php echo esc_html( $source['last_status'] . ( $source['last_error'] ? ' — ' . $source['last_error'] : '' ) ); ?></td>

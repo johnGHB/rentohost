@@ -91,7 +91,7 @@ class CondoUnit {
 			return;
 		}
 		$token = get_post_meta( $post_id, '_rh_ical_token', true );
-		if ( ! $token ) {
+		if ( ! $token && ! get_post_meta( $post_id, '_rh_ical_export_disabled', true ) ) {
 			update_post_meta( $post_id, '_rh_ical_token', wp_generate_password( 24, false, false ) );
 		}
 

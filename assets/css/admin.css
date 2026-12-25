@@ -79,10 +79,21 @@
 	background: #fff;
 	cursor: pointer;
 }
-.rh-admin .rh-channel-color {
+.rh-admin .rh-channel-color,
+.rh-admin .rh-channel-url-color,
+.rh-admin .rh-channel-actions {
 	display: flex;
 	align-items: center;
 	gap: 8px;
+	flex-wrap: wrap;
+}
+.rh-admin .rh-channel-url-color label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.rh-admin .rh-channel-url-color code {
+	word-break: break-all;
 }
 .rh-admin .rh-priority-input {
 	display: flex;

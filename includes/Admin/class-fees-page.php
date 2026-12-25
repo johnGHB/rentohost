@@ -77,7 +77,7 @@ class FeesPage {
 			<p><?php esc_html_e( 'Mandatory fees are always applied. Optional add-ons are offered at checkout.', 'rentbyhosting' ); ?></p>
 
 			<h2><?php echo $editing ? esc_html__( 'Edit fee', 'rentbyhosting' ) : esc_html__( 'Add fee', 'rentbyhosting' ); ?></h2>
-			<form method="post" class="rh-form-grid" id="rh-fee-form">
+			<form method="post" class="rh-form-grid rh-fee-form" id="rh-fee-form">
 				<?php wp_nonce_field( 'rh_fees' ); ?>
 				<input type="hidden" name="rh_fee_action" value="<?php echo $editing ? 'update' : 'add'; ?>" />
 				<input type="hidden" name="active" value="<?php echo $editing ? (int) $editing['active'] : 1; ?>" />
@@ -110,7 +110,7 @@ class FeesPage {
 						<option value="per_night_person" <?php selected( $calc, 'per_night_person' ); ?>><?php esc_html_e( 'Per person / night', 'rentbyhosting' ); ?></option>
 					</select>
 				</p>
-				<p>
+				<p class="rh-fee-required">
 					<label><input type="checkbox" name="required" value="1" <?php checked( ! empty( $editing['required'] ) ); ?> /> <?php esc_html_e( 'Mandatory', 'rentbyhosting' ); ?></label>
 				</p>
 				<p>

@@ -104,6 +104,47 @@
 .rh-admin .rh-form-grid .rh-flat-rate-field label {
 	min-height: 30px;
 }
+.rh-admin .rh-fee-form {
+	grid-template-columns: repeat(2, minmax(220px, 1fr));
+}
+.rh-admin .rh-fee-form > p:not(.rh-form-actions) {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 6px;
+	margin: 0;
+}
+.rh-admin .rh-fee-form .rh-form-actions {
+	margin: 0;
+}
+.rh-admin .rh-fee-form .rh-form-actions .button {
+	width: auto;
+}
+.rh-admin .rh-fee-form > p > label {
+	display: block;
+}
+.rh-admin .rh-fee-form input[type="number"],
+.rh-admin .rh-fee-form input[type="text"],
+.rh-admin .rh-fee-form input:not([type]),
+.rh-admin .rh-fee-form select {
+	width: 100%;
+	max-width: none;
+	box-sizing: border-box;
+}
+.rh-admin .rh-fee-form .rh-fee-required {
+	justify-content: flex-end;
+}
+.rh-admin .rh-fee-form .rh-fee-required label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 30px;
+}
+@media (max-width: 782px) {
+	.rh-admin .rh-fee-form {
+		grid-template-columns: 1fr;
+	}
+}
 .rh-admin input[type="color"] {
 	width: 48px;
 	height: 32px;

@@ -62,6 +62,48 @@ class Repository {
 	}
 
 	/**
+	 * One pricing rule.
+	 *
+	 * @param int $id Rule ID.
+	 * @return array|null
+	 */
+	public static function get_rule( int $id ): ?array {
+		global $wpdb;
+		$table = Schema::table( 'pricing_rules' );
+		$row   = $wpdb->get_row(
+			$wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $id ),
+			ARRAY_A
+		); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return $row ?: null;
+	}
+
+	/**
+	 * Update a pricing rule.
+	 *
+	 * @param int   $id   Rule ID.
+	 * @param array $data Rule data.
+	 */
+	public static function update_rule( int $id, array $data ): void {
+		global $wpdb;
+		$wpdb->update(
+			Schema::table( 'pricing_rules' ),
+			array(
+				'rule_type'    => sanitize_key( $data['rule_type'] ?? 'range' ),
+				'label'        => sanitize_text_field( $data['label'] ?? '' ),
+				'start_date'   => sanitize_text_field( $data['start_date'] ),
+				'end_date'     => sanitize_text_field( $data['end_date'] ),
+				'days_of_week' => (int) ( $data['days_of_week'] ?? 127 ),
+				'price'        => (float) $data['price'],
+				'flat_rate'    => empty( $data['flat_rate'] ) ? 0 : 1,
+				'priority'     => (int) ( $data['priority'] ?? 10 ),
+			),
+			array( 'id' => $id ),
+			array( '%s', '%s', '%s', '%s', '%d', '%f', '%d', '%d' ),
+			array( '%d' )
+		);
+	}
+
+	/**
 	 * Delete a rule.
 	 *
 	 * @param int $id Rule ID.

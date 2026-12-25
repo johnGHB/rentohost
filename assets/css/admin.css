@@ -68,8 +68,19 @@
 }
 .rh-admin .rh-form-grid .rh-weekdays,
 .rh-admin .rh-form-grid .rh-span-2,
-.rh-admin .rh-form-grid .rh-priority-field {
+.rh-admin .rh-form-grid .rh-priority-field,
+.rh-admin .rh-form-grid .rh-form-actions {
 	grid-column: 1 / -1;
+}
+.rh-admin .rh-form-actions,
+.rh-admin .rh-rule-actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+.rh-admin .rh-rule-actions form {
+	margin: 0;
 }
 .rh-admin input[type="color"] {
 	width: 48px;

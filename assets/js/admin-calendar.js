@@ -246,6 +246,15 @@
 		});
 	}
 
+	document.querySelectorAll('.rh-pricing-edit').forEach(function (link) {
+		link.addEventListener('click', function (ev) {
+			if (link.getAttribute('data-reserved') === '1') {
+				ev.preventDefault();
+				showPricingError();
+			}
+		});
+	});
+
 	if (ruleForm) {
 		ruleForm.addEventListener('submit', function (ev) {
 			var from = startInput ? startInput.value : '';

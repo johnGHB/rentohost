@@ -142,12 +142,17 @@ class Stripe {
 		);
 		$cancel = add_query_arg( 'rh_cancel', $reservation['code'], wp_get_referer() ?: home_url( '/' ) );
 
+		$customer_id = self::ensure_customer( $reservation );
+		if ( is_wp_error( $customer_id ) ) {
+			return $customer_id;
+		}
+
 		$body = array(
 			'mode'                             => 'payment',
 			'success_url'                      => $success,
 			'cancel_url'                       => $cancel,
 			'client_reference_id'              => $reservation['code'],
-			'customer_email'                   => $reservation['guest_email'],
+			'customer'                         => $customer_id,
 			'metadata[reservation_id]'         => (string) $reservation['id'],
 			'metadata[code]'                   => $reservation['code'],
 			'line_items[0][quantity]'          => 1,
@@ -161,22 +166,10 @@ class Stripe {
 			),
 		);
 
-		$response = wp_remote_post(
-			'https://api.stripe.com/v1/checkout/sessions',
-			array(
-				'headers' => array(
-					'Authorization' => 'Bearer ' . $secret,
-				),
-				'body'    => $body,
-				'timeout' => 20,
-			)
-		);
-
-		if ( is_wp_error( $response ) ) {
-			return $response;
+		$data = self::request( 'POST', 'checkout/sessions', $body );
+		if ( is_wp_error( $data ) ) {
+			return $data;
 		}
-
-		$data = json_decode( wp_remote_retrieve_body( $response ), true );
 		if ( empty( $data['url'] ) ) {
 			$message = $data['error']['message'] ?? __( 'Stripe session could not be created.', 'rentbyhosting' );
 			return new \WP_Error( 'rh_stripe', $message, array( 'status' => 502 ) );
@@ -236,6 +229,151 @@ class Stripe {
 		if ( $row && 'pending' === $row['status'] ) {
 			BookingEngine::confirm( (int) $row['id'], 'stripe', (string) $row['gateway_ref'] );
 		}
+	}
+
+	/**
+	 * Create or update a Stripe Customer from the reservation guest details.
+	 *
+	 * @param array $reservation Reservation.
+	 * @return string|\WP_Error Customer ID.
+	 */
+	public static function ensure_customer( array $reservation ) {
+		$email = sanitize_email( (string) ( $reservation['guest_email'] ?? '' ) );
+		if ( ! is_email( $email ) ) {
+			return new \WP_Error( 'rh_stripe', __( 'A valid guest email is required for Stripe.', 'rentbyhosting' ), array( 'status' => 400 ) );
+		}
+
+		$name    = sanitize_text_field( (string) ( $reservation['guest_name'] ?? '' ) );
+		$phone   = self::customer_phone( (string) ( $reservation['guest_phone'] ?? '' ) );
+		$user_id = (int) ( $reservation['user_id'] ?? 0 );
+		$fields  = array(
+			'email' => $email,
+		);
+		if ( '' !== $name ) {
+			$fields['name'] = $name;
+		}
+		if ( '' !== $phone ) {
+			$fields['phone'] = $phone;
+		}
+		if ( $user_id > 0 ) {
+			$fields['metadata[wordpress_user_id]'] = (string) $user_id;
+		}
+		if ( ! empty( $reservation['code'] ) ) {
+			$fields['metadata[reservation_code]'] = sanitize_text_field( (string) $reservation['code'] );
+		}
+
+		$customer_id = self::existing_customer_id( $email, $user_id );
+		if ( is_wp_error( $customer_id ) ) {
+			return $customer_id;
+		}
+
+		$saved = $customer_id
+			? self::request( 'POST', 'customers/' . rawurlencode( $customer_id ), $fields )
+			: self::request( 'POST', 'customers', $fields );
+		if ( is_wp_error( $saved ) ) {
+			return $saved;
+		}
+		if ( empty( $saved['id'] ) ) {
+			return new \WP_Error( 'rh_stripe', __( 'Stripe customer could not be saved.', 'rentbyhosting' ), array( 'status' => 502 ) );
+		}
+
+		$customer_id = sanitize_text_field( (string) $saved['id'] );
+		if ( $user_id > 0 ) {
+			update_user_meta( $user_id, '_rh_stripe_customer_id', $customer_id );
+		}
+
+		return $customer_id;
+	}
+
+	/**
+	 * Find a reusable Stripe Customer ID for this guest.
+	 *
+	 * @param string $email   Guest email.
+	 * @param int    $user_id WordPress user ID.
+	 * @return string|\WP_Error
+	 */
+	private static function existing_customer_id( string $email, int $user_id ) {
+		if ( $user_id > 0 ) {
+			$stored = sanitize_text_field( (string) get_user_meta( $user_id, '_rh_stripe_customer_id', true ) );
+			if ( '' !== $stored ) {
+				$existing = self::request( 'GET', 'customers/' . rawurlencode( $stored ) );
+				if ( ! is_wp_error( $existing ) && empty( $existing['deleted'] ) && ! empty( $existing['id'] ) ) {
+					return sanitize_text_field( (string) $existing['id'] );
+				}
+			}
+		}
+
+		$list = self::request(
+			'GET',
+			'customers',
+			array(
+				'email' => $email,
+				'limit' => 1,
+			)
+		);
+		if ( is_wp_error( $list ) ) {
+			return $list;
+		}
+
+		return ! empty( $list['data'][0]['id'] ) ? sanitize_text_field( (string) $list['data'][0]['id'] ) : '';
+	}
+
+	/**
+	 * Keep a Stripe customer phone within the API length limit.
+	 *
+	 * @param string $phone Guest phone.
+	 * @return string
+	 */
+	private static function customer_phone( string $phone ): string {
+		$phone = trim( sanitize_text_field( $phone ) );
+		return substr( $phone, 0, 20 );
+	}
+
+	/**
+	 * Call the Stripe API.
+	 *
+	 * @param string $method GET or POST.
+	 * @param string $path   Path after /v1/.
+	 * @param array  $body   Form fields or query args.
+	 * @return array|\WP_Error
+	 */
+	private static function request( string $method, string $path, array $body = array() ) {
+		$secret = (string) Settings::get( 'stripe_sk', '' );
+		if ( '' === $secret ) {
+			return new \WP_Error( 'rh_stripe', __( 'Stripe is not configured.', 'rentbyhosting' ), array( 'status' => 400 ) );
+		}
+
+		$url  = 'https://api.stripe.com/v1/' . ltrim( $path, '/' );
+		$args = array(
+			'headers' => array(
+				'Authorization' => 'Bearer ' . $secret,
+			),
+			'timeout' => 20,
+		);
+
+		if ( 'GET' === $method ) {
+			if ( $body ) {
+				$url = add_query_arg( $body, $url );
+			}
+			$response = wp_remote_get( $url, $args );
+		} else {
+			$args['body'] = $body;
+			$response     = wp_remote_post( $url, $args );
+		}
+
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+
+		$data = json_decode( wp_remote_retrieve_body( $response ), true );
+		if ( ! is_array( $data ) ) {
+			return new \WP_Error( 'rh_stripe', __( 'Stripe returned an invalid response.', 'rentbyhosting' ), array( 'status' => 502 ) );
+		}
+		if ( ! empty( $data['error']['message'] ) ) {
+			return new \WP_Error( 'rh_stripe', (string) $data['error']['message'], array( 'status' => 502 ) );
+		}
+
+		return $data;
 	}
 
 	/**

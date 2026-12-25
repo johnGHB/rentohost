@@ -16,6 +16,7 @@ use RentByHosting\Channel\Exporter;
 use RentByHosting\Channel\Importer;
 use RentByHosting\Frontend\Accounts;
 use RentByHosting\Frontend\Comments;
+use RentByHosting\Frontend\Contact;
 use RentByHosting\Frontend\Posts;
 use RentByHosting\Frontend\Assets;
 use RentByHosting\Frontend\Blocks;
@@ -67,6 +68,7 @@ final class Plugin {
 		MediaText::register();
 		Accounts::register();
 		Comments::register();
+		Contact::register();
 		Posts::register();
 		Templates::register();
 		Assets::register();

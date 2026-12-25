@@ -43,6 +43,7 @@ class Assets {
 				|| has_shortcode( $post->post_content, 'rbh_2units' )
 				|| has_shortcode( $post->post_content, 'rbh_text_image' )
 				|| has_shortcode( $post->post_content, 'rbh_image_text' )
+				|| has_shortcode( $post->post_content, 'rbh_contact' )
 				|| has_block( 'rentbyhosting/search-wizard', $post )
 				|| has_block( 'rentbyhosting/confirmation', $post )
 				|| has_block( 'rentbyhosting/text-image', $post )

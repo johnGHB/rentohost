@@ -43,10 +43,9 @@ class Engine {
 			return new \WP_Error( 'rh_invalid_type', __( 'Unknown condo unit.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
 
-		$max_adults   = (int) get_post_meta( $accommodation_id, '_rh_max_adults', true ) ?: 2;
-		$max_children = (int) get_post_meta( $accommodation_id, '_rh_max_children', true );
-		if ( $adults > $max_adults || $children > $max_children ) {
-			return new \WP_Error( 'rh_occupancy', __( 'Guest count exceeds occupancy limits.', 'rentbyhosting' ), array( 'status' => 400 ) );
+		$occupancy_error = CondoUnit::occupancy_error( $accommodation_id, $adults, $children );
+		if ( $occupancy_error ) {
+			return new \WP_Error( 'rh_occupancy', $occupancy_error, array( 'status' => 400 ) );
 		}
 
 		$min   = max( 1, (int) get_post_meta( $accommodation_id, '_rh_min_nights', true ), (int) Settings::get( 'min_nights', 1 ) );

@@ -103,6 +103,7 @@ class MetaBoxes {
 		$base   = get_post_meta( $post->ID, '_rh_base_price', true );
 		$max_a  = get_post_meta( $post->ID, '_rh_max_adults', true );
 		$max_c  = get_post_meta( $post->ID, '_rh_max_children', true );
+		$limits = CondoUnit::occupancy_limits( $post->ID );
 		$min    = get_post_meta( $post->ID, '_rh_min_nights', true );
 		$status = get_post_meta( $post->ID, '_rh_unit_status', true ) ?: 'active';
 		?>
@@ -118,6 +119,10 @@ class MetaBoxes {
 			<p>
 				<label><?php esc_html_e( 'Max children', 'rentbyhosting' ); ?></label>
 				<input type="number" min="0" name="rh_max_children" value="<?php echo esc_attr( $max_c ?: 0 ); ?>" />
+			</p>
+			<p>
+				<label><?php esc_html_e( 'Max guests', 'rentbyhosting' ); ?></label>
+				<input type="number" min="1" name="rh_max_guests" value="<?php echo esc_attr( (string) $limits['guests'] ); ?>" />
 			</p>
 			<p>
 				<label><?php esc_html_e( 'Minimum nights', 'rentbyhosting' ); ?></label>
@@ -151,8 +156,11 @@ class MetaBoxes {
 		}
 
 		update_post_meta( $post_id, '_rh_base_price', (float) ( $_POST['rh_base_price'] ?? 0 ) );
-		update_post_meta( $post_id, '_rh_max_adults', max( 1, (int) ( $_POST['rh_max_adults'] ?? 2 ) ) );
-		update_post_meta( $post_id, '_rh_max_children', max( 0, (int) ( $_POST['rh_max_children'] ?? 0 ) ) );
+		$max_adults   = max( 1, (int) ( $_POST['rh_max_adults'] ?? 2 ) );
+		$max_children = max( 0, (int) ( $_POST['rh_max_children'] ?? 0 ) );
+		update_post_meta( $post_id, '_rh_max_adults', $max_adults );
+		update_post_meta( $post_id, '_rh_max_children', $max_children );
+		update_post_meta( $post_id, '_rh_max_guests', max( 1, (int) ( $_POST['rh_max_guests'] ?? ( $max_adults + $max_children ) ) ) );
 		update_post_meta( $post_id, '_rh_min_nights', max( 1, (int) ( $_POST['rh_min_nights'] ?? 1 ) ) );
 		update_post_meta( $post_id, '_rh_unit_status', sanitize_key( wp_unslash( $_POST['rh_unit_status'] ?? 'active' ) ) );
 		update_post_meta( $post_id, '_rh_title_line', sanitize_text_field( wp_unslash( $_POST['rh_title_line'] ?? '' ) ) );

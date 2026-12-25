@@ -113,6 +113,14 @@
 			btn.className = 'rh-btn rh-btn-primary';
 			btn.textContent = (rhApp.i18n && rhApp.i18n.select) || 'Book Now';
 			btn.addEventListener('click', function () {
+				var counts = currentStayCounts(root, stay);
+				var occupancyError = occupancyMessage(root, counts.adults, counts.children, item);
+				if (occupancyError) {
+					showAlert(root, occupancyError);
+					return;
+				}
+				stay.adults = counts.adults;
+				stay.children = counts.children;
 				openCheckout(root, item, stay);
 			});
 			price.appendChild(strong);
@@ -326,6 +334,14 @@
 			box.querySelector('.rh-guest').addEventListener('submit', function (ev) {
 				ev.preventDefault();
 				var form = ev.currentTarget;
+				var counts = currentStayCounts(root, stay);
+				var occupancyError = occupancyMessage(root, counts.adults, counts.children, item);
+				if (occupancyError) {
+					showAlert(root, occupancyError, box);
+					return;
+				}
+				stay.adults = counts.adults;
+				stay.children = counts.children;
 				if (!loggedInGuest) {
 					form.first_name.value = form.first_name.value.trim();
 					form.last_name.value = form.last_name.value.trim();
@@ -334,7 +350,9 @@
 						return;
 					}
 				}
-				refreshNonce().then(function (nonce) {
+				refreshQuote().then(function () {
+					return refreshNonce();
+				}).then(function (nonce) {
 					return request('checkout', {
 						method: 'POST',
 						body: {
@@ -588,6 +606,48 @@
 		note.textContent = template.replace('%1$s', amount).replace('%2$s', identity).replace('%3$s', reservation.code);
 	}
 
+	function occupancyLimits(root, item) {
+		if (item && (item.max_adults || item.max_guests)) {
+			return {
+				adults: Number(item.max_adults || 0),
+				children: Number(item.max_children || 0),
+				guests: Number(item.max_guests || 0)
+			};
+		}
+		return {
+			adults: Number(root.getAttribute('data-max-adults') || 0),
+			children: Number(root.getAttribute('data-max-children') || 0),
+			guests: Number(root.getAttribute('data-max-guests') || 0)
+		};
+	}
+
+	function occupancyMessage(root, adults, children, item) {
+		var limits = occupancyLimits(root, item);
+		if (!limits.adults && !limits.guests) {
+			return '';
+		}
+		var messages = [];
+		var i18n = (window.rhApp && rhApp.i18n) || {};
+		if (limits.adults && adults > limits.adults) {
+			messages.push((i18n.maxAdults || 'This condo allows up to %d adults.').replace('%d', String(limits.adults)));
+		}
+		if (children > limits.children) {
+			messages.push((i18n.maxChildren || 'This condo allows up to %d children.').replace('%d', String(limits.children)));
+		}
+		if (limits.guests && (adults + children) > limits.guests) {
+			messages.push((i18n.maxGuests || 'This condo allows up to %d guests.').replace('%d', String(limits.guests)));
+		}
+		return messages.join(' ');
+	}
+
+	function currentStayCounts(root, stay) {
+		var form = qs(root, '.rh-search-form');
+		return {
+			adults: Math.max(1, Number((form && form.adults.value) || stay.adults || 1)),
+			children: Math.max(0, Number((form && form.children.value) || stay.children || 0))
+		};
+	}
+
 	function bindSearch(root) {
 		var form = qs(root, '.rh-search-form');
 		if (!form) {
@@ -604,12 +664,18 @@
 			ev.preventDefault();
 			showAlert(root, '');
 			qs(root, '.rh-checkout').hidden = true;
+			qs(root, '.rh-results').hidden = true;
 			var stay = {
 				check_in: form.check_in.value,
 				check_out: form.check_out.value,
 				adults: form.adults.value,
 				children: form.children.value
 			};
+			var occupancyError = occupancyMessage(root, Number(stay.adults || 0), Number(stay.children || 0));
+			if (occupancyError) {
+				showAlert(root, occupancyError);
+				return;
+			}
 			var condoId = root.getAttribute('data-condo-id') || '';
 			var query = 'search?check_in=' + encodeURIComponent(stay.check_in) +
 				'&check_out=' + encodeURIComponent(stay.check_out) +

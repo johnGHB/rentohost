@@ -82,6 +82,10 @@
 .rh-field-submit {
 	justify-content: flex-end;
 }
+.rh-search-form .rh-search-alert {
+	grid-column: 1 / -1;
+	margin-top: 0;
+}
 .rh-btn {
 	appearance: none;
 	border: 0;

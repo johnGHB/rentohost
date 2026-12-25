@@ -49,12 +49,12 @@ class Search {
 				continue;
 			}
 
-			$max_adults   = (int) get_post_meta( $unit->ID, '_rh_max_adults', true );
-			$max_children = (int) get_post_meta( $unit->ID, '_rh_max_children', true );
-			if ( $max_adults < 1 ) {
-				$max_adults = 2;
-			}
-			if ( $adults > $max_adults || $children > $max_children ) {
+			$limits          = CondoUnit::occupancy_limits( (int) $unit->ID );
+			$occupancy_error = CondoUnit::occupancy_error( (int) $unit->ID, $adults, $children );
+			if ( $occupancy_error ) {
+				if ( $condo_id ) {
+					return new \WP_Error( 'rh_occupancy', $occupancy_error, array( 'status' => 400 ) );
+				}
 				continue;
 			}
 
@@ -78,8 +78,9 @@ class Search {
 				'thumbnail'       => get_the_post_thumbnail_url( $unit, 'large' ) ?: '',
 				'gallery'         => CondoUnit::gallery_urls( (int) $unit->ID ),
 				'details'         => CondoUnit::details( (int) $unit->ID ),
-				'max_adults'      => $max_adults,
-				'max_children'    => $max_children,
+				'max_adults'      => $limits['adults'],
+				'max_children'    => $limits['children'],
+				'max_guests'      => $limits['guests'],
 				'available_units' => count( $available ),
 				'quote'           => $quote,
 			);

@@ -136,6 +136,67 @@ class CondoUnit {
 	}
 
 	/**
+	 * Max adults, children, and guests allowed for a condo.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return array{adults:int,children:int,guests:int}
+	 */
+	public static function occupancy_limits( int $post_id ): array {
+		$max_adults = (int) get_post_meta( $post_id, '_rh_max_adults', true );
+		if ( $max_adults < 1 ) {
+			$max_adults = 2;
+		}
+		$max_children = max( 0, (int) get_post_meta( $post_id, '_rh_max_children', true ) );
+		if ( metadata_exists( 'post', $post_id, '_rh_max_guests' ) ) {
+			$max_guests = max( 1, (int) get_post_meta( $post_id, '_rh_max_guests', true ) );
+		} else {
+			$max_guests = $max_adults + $max_children;
+		}
+
+		return array(
+			'adults'   => $max_adults,
+			'children' => $max_children,
+			'guests'   => $max_guests,
+		);
+	}
+
+	/**
+	 * Occupancy error when adults, children, or total guests exceed the condo limits.
+	 *
+	 * @param int $post_id  Post ID.
+	 * @param int $adults   Adults.
+	 * @param int $children Children.
+	 * @return string Empty when the guest counts are allowed.
+	 */
+	public static function occupancy_error( int $post_id, int $adults, int $children ): string {
+		$limits   = self::occupancy_limits( $post_id );
+		$messages = array();
+		if ( $adults > $limits['adults'] ) {
+			$messages[] = sprintf(
+				/* translators: %d: max adults */
+				__( 'This condo allows up to %d adults.', 'rentbyhosting' ),
+				$limits['adults']
+			);
+		}
+		if ( $children > $limits['children'] ) {
+			$messages[] = sprintf(
+				/* translators: %d: max children */
+				__( 'This condo allows up to %d children.', 'rentbyhosting' ),
+				$limits['children']
+			);
+		}
+		if ( ( $adults + $children ) > $limits['guests'] ) {
+			$messages[] = sprintf(
+				/* translators: %d: max guests */
+				__( 'This condo allows up to %d guests.', 'rentbyhosting' ),
+				$limits['guests']
+			);
+		}
+
+		return implode( ' ', $messages );
+	}
+
+	/**
 	 * Whether the condo is bookable inventory.
 	 *
 	 * @param int $post_id Post ID.

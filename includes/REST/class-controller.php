@@ -17,6 +17,7 @@ use RentByHosting\Payments\PayPal;
 use RentByHosting\Payments\Stripe;
 use RentByHosting\Payments\Zelle;
 use RentByHosting\Pricing\Coupons;
+use RentByHosting\PostTypes\CondoUnit;
 use RentByHosting\Pricing\Engine as PricingEngine;
 use RentByHosting\Settings;
 
@@ -235,6 +236,12 @@ class Controller {
 	public static function quote( \WP_REST_Request $request ) {
 		$params = self::payload( $request );
 		$id     = (int) ( $params['accommodation_id'] ?? 0 );
+		$adults = (int) ( $params['adults'] ?? 1 );
+		$children = (int) ( $params['children'] ?? 0 );
+		$occupancy_error = CondoUnit::occupancy_error( $id, max( 1, $adults ), max( 0, $children ) );
+		if ( $occupancy_error ) {
+			return new \WP_Error( 'rh_occupancy', $occupancy_error, array( 'status' => 400 ) );
+		}
 		$quote  = PricingEngine::quote(
 			$id,
 			sanitize_text_field( $params['check_in'] ?? '' ),

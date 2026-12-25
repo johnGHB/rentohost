@@ -10,8 +10,9 @@ defined( 'ABSPATH' ) || exit;
 $today = ( new DateTimeImmutable( 'now', wp_timezone() ) )->format( 'Y-m-d' );
 $tomorrow = ( new DateTimeImmutable( 'now', wp_timezone() ) )->modify( '+1 day' )->format( 'Y-m-d' );
 $condo_id = is_singular( \RentByHosting\PostTypes\CondoUnit::SLUG ) ? (int) get_the_ID() : 0;
+$limits   = $condo_id ? \RentByHosting\PostTypes\CondoUnit::occupancy_limits( $condo_id ) : array();
 ?>
-<div class="rh-app" data-rh-wizard="search" data-condo-id="<?php echo (int) $condo_id; ?>">
+<div class="rh-app" data-rh-wizard="search" data-condo-id="<?php echo (int) $condo_id; ?>"<?php echo $condo_id ? ' data-max-adults="' . (int) $limits['adults'] . '" data-max-children="' . (int) $limits['children'] . '" data-max-guests="' . (int) $limits['guests'] . '"' : ''; ?>>
 	<form class="rh-search-form" novalidate>
 		<div class="rh-field">
 			<label for="rh-check-in"><?php esc_html_e( 'Check-in', 'rentbyhosting' ); ?></label>
@@ -32,8 +33,8 @@ $condo_id = is_singular( \RentByHosting\PostTypes\CondoUnit::SLUG ) ? (int) get_
 		<div class="rh-field rh-field-submit">
 			<button type="submit" class="rh-btn rh-btn-primary"><?php echo $condo_id ? esc_html__( 'Check Availability', 'rentbyhosting' ) : esc_html__( 'Search condo units', 'rentbyhosting' ); ?></button>
 		</div>
+		<div class="rh-alert rh-search-alert" hidden></div>
 	</form>
-	<div class="rh-alert" hidden></div>
 	<div class="rh-results" hidden></div>
 	<div class="rh-checkout" hidden></div>
 </div>

@@ -716,11 +716,287 @@
 		};
 	}
 
+	function startOfDay(date) {
+		return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+	}
+
+	function monthLabel(date) {
+		return date.toLocaleString(undefined, { month: 'long', year: 'numeric' });
+	}
+
+	function sameDay(a, b) {
+		return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+	}
+
+	function ymd(date) {
+		var month = String(date.getMonth() + 1);
+		var day = String(date.getDate());
+		if (month.length < 2) {
+			month = '0' + month;
+		}
+		if (day.length < 2) {
+			day = '0' + day;
+		}
+		return date.getFullYear() + '-' + month + '-' + day;
+	}
+
+	function parseYmd(value) {
+		if (!value) {
+			return null;
+		}
+		var parts = String(value).split('-');
+		if (parts.length !== 3) {
+			return null;
+		}
+		return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+	}
+
+	function addDays(value, days) {
+		var date = parseYmd(value);
+		if (!date) {
+			return '';
+		}
+		date.setDate(date.getDate() + days);
+		return ymd(date);
+	}
+
+	function reservedMap(dates) {
+		var map = {};
+		(dates || []).forEach(function (date) {
+			map[date] = true;
+		});
+		return map;
+	}
+
+	function stayHasReservedNight(reserved, checkIn, checkOut) {
+		var cursor = checkIn;
+		while (cursor && checkOut && cursor < checkOut) {
+			if (reserved[cursor]) {
+				return true;
+			}
+			cursor = addDays(cursor, 1);
+		}
+		return false;
+	}
+
+	function initAvailabilityCalendars(root) {
+		var wrap = qs(root, '[data-rh-availability]');
+		var form = qs(root, '.rh-search-form');
+		if (!wrap || !form) {
+			return;
+		}
+		var i18n = (window.rhApp && rhApp.i18n) || {};
+		var weekdays = i18n.weekdays || ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+		var condoId = root.getAttribute('data-condo-id') || '';
+		var query = 'availability';
+		if (condoId) {
+			query += '?condo_id=' + encodeURIComponent(condoId);
+		}
+		request(query).then(function (payload) {
+			var units = {};
+			(payload.units || []).forEach(function (unit) {
+				units[String(unit.id)] = unit;
+			});
+			wrap.querySelectorAll('.rh-availability-cal').forEach(function (cal) {
+				var unit = units[cal.getAttribute('data-condo-id')] || {};
+				renderAvailabilityCalendar(root, form, cal, unit, payload.today, weekdays, i18n);
+			});
+		}).catch(function () {
+			wrap.hidden = true;
+		});
+	}
+
+	function renderAvailabilityCalendar(root, form, cal, unit, todayValue, weekdays, i18n) {
+		var reserved = reservedMap(unit.reserved);
+		var today = parseYmd(todayValue) || startOfDay(new Date());
+		var view = new Date(today.getFullYear(), today.getMonth(), 1);
+		var rangeStart = form.check_in.value || '';
+		var rangeEnd = form.check_out.value || '';
+		var title = cal.getAttribute('data-title') || unit.title || unit.name || '';
+		var selectingEnd = false;
+
+		function paintSelection() {
+			cal.querySelectorAll('.rh-pricing-grid td[data-date]').forEach(function (cell) {
+				var date = cell.getAttribute('data-date');
+				var inStay = !!(rangeStart && rangeEnd && date >= rangeStart && date < rangeEnd);
+				cell.classList.toggle('is-selected', inStay);
+				cell.classList.toggle('is-range-start', date === rangeStart);
+				cell.classList.toggle('is-range-end', date === rangeEnd);
+			});
+		}
+
+		function syncForm() {
+			if (rangeStart) {
+				form.check_in.value = rangeStart;
+				form.check_out.min = rangeStart;
+			}
+			if (rangeEnd) {
+				form.check_out.value = rangeEnd;
+			}
+			root.dispatchEvent(new CustomEvent('rh-stay-change'));
+		}
+
+		function renderMonth(year, month) {
+			var first = new Date(year, month, 1);
+			var days = new Date(year, month + 1, 0).getDate();
+			var html = '<section class="rh-pricing-month">';
+			html += '<h2>' + monthLabel(first) + '</h2>';
+			html += '<table class="rh-pricing-grid"><thead><tr>';
+			weekdays.forEach(function (day) {
+				html += '<th scope="col">' + day + '</th>';
+			});
+			html += '</tr></thead><tbody><tr>';
+
+			var cell = 0;
+			for (var pad = 0; pad < first.getDay(); pad++) {
+				html += '<td class="is-empty"></td>';
+				cell++;
+			}
+
+			for (var day = 1; day <= days; day++) {
+				if (cell > 0 && cell % 7 === 0) {
+					html += '</tr><tr>';
+				}
+				var date = new Date(year, month, day);
+				var key = ymd(date);
+				var classes = [];
+				if (sameDay(date, today)) {
+					classes.push('is-today');
+				}
+				if (date.getDay() === 0 || date.getDay() === 6) {
+					classes.push('is-weekend');
+				}
+				if (date < today) {
+					classes.push('is-past');
+				}
+				if (reserved[key]) {
+					classes.push('is-reserved');
+				} else if (date >= today) {
+					classes.push('is-available');
+				}
+				html += '<td data-date="' + key + '"' + (classes.length ? ' class="' + classes.join(' ') + '"' : '') + '><span>' + day + '</span></td>';
+				cell++;
+			}
+
+			while (cell % 7 !== 0) {
+				html += '<td class="is-empty"></td>';
+				cell++;
+			}
+
+			html += '</tr></tbody></table></section>';
+			return html;
+		}
+
+		function render() {
+			var next = new Date(view.getFullYear(), view.getMonth() + 1, 1);
+			var html = '';
+			if (title) {
+				html += '<h3>' + escapeHtml(title) + '</h3>';
+			}
+			html += '<div class="rh-cal-toolbar">';
+			html += '<button type="button" class="rh-cal-nav rh-pricing-prev" aria-label="' + (i18n.prev || 'Previous month') + '">&larr;</button>';
+			html += '<strong class="rh-cal-month">' + monthLabel(view) + ' – ' + monthLabel(next) + '</strong>';
+			html += '<button type="button" class="rh-cal-nav rh-pricing-next" aria-label="' + (i18n.next || 'Next month') + '">&rarr;</button>';
+			html += '<button type="button" class="rh-cal-nav rh-pricing-today">' + (i18n.today || 'Today') + '</button>';
+			html += '</div>';
+			html += '<div class="rh-pricing-months">';
+			html += renderMonth(view.getFullYear(), view.getMonth());
+			html += renderMonth(next.getFullYear(), next.getMonth());
+			html += '</div>';
+			html += '<p class="rh-cal-legend"><span><i class="rh-cal-swatch is-available"></i>' + (i18n.available || 'Available') + '</span>';
+			html += '<span><i class="rh-cal-swatch is-reserved"></i>' + (i18n.reserved || 'Reserved or blocked') + '</span></p>';
+			html += '<p class="rh-cal-help">' + (i18n.calHelp || 'Click a check-in date and a check-out date on the calendar.') + '</p>';
+			cal.innerHTML = html;
+
+			cal.querySelector('.rh-pricing-prev').addEventListener('click', function () {
+				view = new Date(view.getFullYear(), view.getMonth() - 1, 1);
+				render();
+			});
+			cal.querySelector('.rh-pricing-next').addEventListener('click', function () {
+				view = new Date(view.getFullYear(), view.getMonth() + 1, 1);
+				render();
+			});
+			cal.querySelector('.rh-pricing-today').addEventListener('click', function () {
+				view = new Date(today.getFullYear(), today.getMonth(), 1);
+				render();
+			});
+			paintSelection();
+		}
+
+		function selectDate(date) {
+			var clicked = parseYmd(date);
+			if (!clicked || clicked < today) {
+				return;
+			}
+			if (!selectingEnd || !rangeStart) {
+				if (reserved[date]) {
+					showAlert(root, i18n.calReserved || 'Those dates include a reserved or blocked night.');
+					return;
+				}
+				rangeStart = date;
+				rangeEnd = addDays(date, 1);
+				selectingEnd = true;
+				showAlert(root, '');
+				syncForm();
+				paintSelection();
+				return;
+			}
+			var checkIn = rangeStart;
+			var checkOut = date;
+			if (checkOut <= checkIn) {
+				if (reserved[date]) {
+					showAlert(root, i18n.calReserved || 'Those dates include a reserved or blocked night.');
+					return;
+				}
+				rangeStart = date;
+				rangeEnd = addDays(date, 1);
+				syncForm();
+				paintSelection();
+				return;
+			}
+			if (stayHasReservedNight(reserved, checkIn, checkOut)) {
+				showAlert(root, i18n.calReserved || 'Those dates include a reserved or blocked night.');
+				return;
+			}
+			rangeEnd = checkOut;
+			selectingEnd = false;
+			showAlert(root, '');
+			syncForm();
+			paintSelection();
+		}
+
+		cal.addEventListener('click', function (ev) {
+			var cell = ev.target.closest('td[data-date]');
+			if (!cell || !cal.contains(cell)) {
+				return;
+			}
+			selectDate(cell.getAttribute('data-date'));
+		});
+
+		function readFormStay() {
+			rangeStart = form.check_in.value || '';
+			rangeEnd = form.check_out.value || '';
+			selectingEnd = false;
+			paintSelection();
+		}
+
+		form.check_in.addEventListener('change', readFormStay);
+		form.check_out.addEventListener('change', readFormStay);
+		root.addEventListener('rh-stay-change', function () {
+			rangeStart = form.check_in.value || '';
+			rangeEnd = form.check_out.value || '';
+			paintSelection();
+		});
+
+		render();
+	}
+
 	function bindSearch(root) {
 		var form = qs(root, '.rh-search-form');
 		if (!form) {
 			return;
 		}
+		initAvailabilityCalendars(root);
 		form.check_in.addEventListener('change', function () {
 			if (!form.check_in.value) {
 				return;

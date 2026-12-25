@@ -85,9 +85,170 @@
 .rh-field-submit {
 	justify-content: flex-end;
 }
+.rh-search-form .rh-field-submit {
+	grid-column: 1 / -1;
+	align-items: flex-start;
+}
 .rh-search-form .rh-search-alert {
 	grid-column: 1 / -1;
 	margin-top: 0;
+}
+.rh-availability-cals {
+	grid-column: 1 / -1;
+	display: grid;
+	gap: 18px;
+}
+.rh-availability-cal {
+	background: var(--rh-white);
+	border: 1px solid var(--rh-line);
+	border-radius: 8px;
+	padding: 12px 14px 16px;
+}
+.rh-availability-cal h3 {
+	margin: 0 0 8px;
+	font-size: 1.05rem;
+	color: var(--rh-navy);
+	text-align: center;
+}
+.rh-cal-toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin: 0 0 12px;
+}
+.rh-cal-month {
+	min-width: 180px;
+	text-align: center;
+	font-size: 0.95rem;
+	color: var(--rh-navy);
+}
+.rh-cal-nav {
+	appearance: none;
+	border: 1px solid var(--rh-line);
+	background: var(--rh-white);
+	color: var(--rh-navy);
+	border-radius: 8px;
+	padding: 6px 10px;
+	font: inherit;
+	cursor: pointer;
+}
+.rh-pricing-months {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(220px, 1fr));
+	gap: 16px;
+}
+.rh-pricing-month h2 {
+	margin: 0 0 8px;
+	font-size: 0.95rem;
+	text-align: center;
+	color: var(--rh-navy);
+}
+.rh-pricing-grid {
+	width: 100%;
+	border-collapse: collapse;
+	table-layout: fixed;
+}
+.rh-pricing-grid th,
+.rh-pricing-grid td {
+	width: 14.28%;
+	height: 40px;
+	padding: 0;
+	text-align: center;
+	font-size: 13px;
+	border: 1px solid #ececec;
+	background: #fff;
+}
+.rh-pricing-grid th {
+	height: 28px;
+	font-size: 11px;
+	font-weight: 600;
+	color: #646970;
+	background: #f6f7f7;
+}
+.rh-pricing-grid td.is-empty,
+.rh-pricing-grid td.is-weekend,
+.rh-pricing-grid td.is-past {
+	background: #fff;
+}
+.rh-pricing-grid td.is-past {
+	color: #9aa0a6;
+}
+.rh-pricing-grid td.is-today span {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 26px;
+	height: 26px;
+	border-radius: 999px;
+	background: #1b365d;
+	color: #fff;
+	font-weight: 600;
+}
+.rh-pricing-grid td[data-date] {
+	cursor: pointer;
+}
+.rh-pricing-grid td.is-available,
+.rh-pricing-grid td.is-available:hover {
+	background: #2f9e44;
+	color: #fff;
+}
+.rh-pricing-grid td.is-available.is-today span {
+	background: #fff;
+	color: #2f9e44;
+}
+.rh-pricing-grid td.is-reserved,
+.rh-pricing-grid td.is-reserved:hover,
+.rh-pricing-grid td.is-reserved.is-selected {
+	background: #e75480;
+	color: #fff;
+}
+.rh-pricing-grid td.is-reserved.is-today span {
+	background: #fff;
+	color: #e75480;
+}
+.rh-pricing-grid td.is-selected {
+	box-shadow: inset 0 0 0 2px #1b365d;
+}
+.rh-pricing-grid td.is-range-start,
+.rh-pricing-grid td.is-range-end {
+	background: #1b365d;
+	color: #fff;
+	font-weight: 600;
+}
+.rh-pricing-grid td.is-range-start span,
+.rh-pricing-grid td.is-range-end span,
+.rh-pricing-grid td.is-today.is-range-start span,
+.rh-pricing-grid td.is-today.is-range-end span {
+	background: transparent;
+	color: #fff;
+}
+.rh-cal-legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px 18px;
+	margin: 10px 0 0;
+	font-size: 0.85rem;
+	color: var(--rh-muted);
+}
+.rh-cal-legend span {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+.rh-cal-swatch {
+	width: 12px;
+	height: 12px;
+	border-radius: 3px;
+	display: inline-block;
+}
+.rh-cal-swatch.is-available { background: #2f9e44; }
+.rh-cal-swatch.is-reserved { background: #e75480; }
+.rh-cal-help {
+	margin: 8px 0 0;
+	font-size: 0.85rem;
+	color: var(--rh-muted);
 }
 .rh-btn {
 	appearance: none;
@@ -585,6 +746,9 @@ span.rh-review-unit {
 @media (max-width: 800px) {
 	.rh-search-form {
 		grid-template-columns: 1fr 1fr;
+	}
+	.rh-pricing-months {
+		grid-template-columns: 1fr;
 	}
 	.rh-field-submit { grid-column: 1 / -1; }
 	.rh-card { grid-template-columns: 1fr; }

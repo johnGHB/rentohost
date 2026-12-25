@@ -103,12 +103,16 @@
 			var type = row.querySelector('.rh-coupon-expiry-type');
 			var period = row.querySelector('.rh-coupon-period');
 			var date = row.querySelector('.rh-coupon-date');
+			var start = row.querySelector('.rh-coupon-start');
 			var isDate = type && type.value === 'date';
 			if (period) {
 				period.hidden = isDate;
 			}
 			if (date) {
 				date.hidden = !isDate;
+			}
+			if (start) {
+				start.hidden = isDate;
 			}
 			setCouponGroupEnabled(period, !isDate);
 			setCouponGroupEnabled(date, isDate);

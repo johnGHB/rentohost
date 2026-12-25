@@ -107,4 +107,51 @@ class Search {
 
 		return $results;
 	}
+
+	/**
+	 * Reserved dates for checkout availability calendars.
+	 *
+	 * @param int    $condo_id Optional condo to limit results.
+	 * @param string $from     Inclusive start date.
+	 * @param string $to       Inclusive end date.
+	 * @return array{from:string,to:string,today:string,units:array<int,array<string,mixed>>}
+	 */
+	public static function calendars( int $condo_id = 0, string $from = '', string $to = '' ): array {
+		$today = ( new \DateTimeImmutable( 'now', wp_timezone() ) )->format( 'Y-m-d' );
+		if ( ! Dates::parse( $from ) ) {
+			$from = ( new \DateTimeImmutable( 'now', wp_timezone() ) )->modify( 'first day of this month' )->format( 'Y-m-d' );
+		}
+		if ( ! Dates::parse( $to ) ) {
+			$to = ( new \DateTimeImmutable( 'now', wp_timezone() ) )->modify( '+2 years' )->format( 'Y-m-d' );
+		}
+		if ( $to < $from ) {
+			$swap = $from;
+			$from = $to;
+			$to   = $swap;
+		}
+
+		$units = array();
+		foreach ( CondoUnit::query_published() as $unit ) {
+			$id = (int) $unit->ID;
+			if ( $condo_id && $id !== $condo_id ) {
+				continue;
+			}
+			if ( ! CondoUnit::is_active( $id ) ) {
+				continue;
+			}
+			$units[] = array(
+				'id'       => $id,
+				'title'    => CondoUnit::title_line( $id ),
+				'name'     => get_the_title( $unit ),
+				'reserved' => array_keys( Ledger::range_map( $id, $from, $to ) ),
+			);
+		}
+
+		return array(
+			'from'  => $from,
+			'to'    => $to,
+			'today' => $today,
+			'units' => $units,
+		);
+	}
 }

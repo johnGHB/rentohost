@@ -13,6 +13,25 @@ $condo_id = is_singular( \RentByHosting\PostTypes\CondoUnit::SLUG ) ? (int) get_
 $limits   = $condo_id ? \RentByHosting\PostTypes\CondoUnit::occupancy_limits( $condo_id ) : array();
 $max_nights = max( 0, (int) \RentByHosting\Settings::get( 'max_nights', 180 ) );
 $min_nights = $condo_id ? \RentByHosting\PostTypes\CondoUnit::min_nights( $condo_id ) : max( 1, (int) \RentByHosting\Settings::get( 'min_nights', 1 ) );
+$calendar_units = array();
+if ( $condo_id ) {
+	if ( \RentByHosting\PostTypes\CondoUnit::is_active( $condo_id ) ) {
+		$calendar_units[] = array(
+			'id'    => $condo_id,
+			'title' => \RentByHosting\PostTypes\CondoUnit::title_line( $condo_id ),
+		);
+	}
+} else {
+	foreach ( \RentByHosting\PostTypes\CondoUnit::query_published() as $unit ) {
+		if ( ! \RentByHosting\PostTypes\CondoUnit::is_active( (int) $unit->ID ) ) {
+			continue;
+		}
+		$calendar_units[] = array(
+			'id'    => (int) $unit->ID,
+			'title' => \RentByHosting\PostTypes\CondoUnit::title_line( (int) $unit->ID ),
+		);
+	}
+}
 ?>
 <div class="rh-app" data-rh-wizard="search" data-condo-id="<?php echo (int) $condo_id; ?>" data-min-nights="<?php echo (int) $min_nights; ?>" data-max-nights="<?php echo (int) $max_nights; ?>"<?php echo $condo_id ? ' data-max-adults="' . (int) $limits['adults'] . '" data-max-children="' . (int) $limits['children'] . '" data-max-guests="' . (int) $limits['guests'] . '"' : ''; ?>>
 	<form class="rh-search-form" novalidate>
@@ -32,6 +51,13 @@ $min_nights = $condo_id ? \RentByHosting\PostTypes\CondoUnit::min_nights( $condo
 			<label for="rh-children"><?php esc_html_e( 'Children', 'rentbyhosting' ); ?></label>
 			<input id="rh-children" type="number" name="children" min="0" max="20" value="0" />
 		</div>
+		<?php if ( $calendar_units ) : ?>
+			<div class="rh-availability-cals" data-rh-availability>
+				<?php foreach ( $calendar_units as $calendar_unit ) : ?>
+					<div class="rh-availability-cal" data-condo-id="<?php echo (int) $calendar_unit['id']; ?>" data-title="<?php echo esc_attr( $calendar_unit['title'] ); ?>"></div>
+				<?php endforeach; ?>
+			</div>
+		<?php endif; ?>
 		<div class="rh-field rh-field-submit">
 			<button type="submit" class="rh-btn rh-btn-primary"><?php echo $condo_id ? esc_html__( 'Check Availability', 'rentbyhosting' ) : esc_html__( 'Search condo units', 'rentbyhosting' ); ?></button>
 		</div>

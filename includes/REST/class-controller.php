@@ -52,6 +52,30 @@ class Controller {
 
 		register_rest_route(
 			self::NS,
+			'/availability',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( __CLASS__, 'availability' ),
+				'permission_callback' => '__return_true',
+				'args'                => array(
+					'condo_id' => array(
+						'default'           => 0,
+						'sanitize_callback' => 'absint',
+					),
+					'from'     => array(
+						'default'           => '',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+					'to'       => array(
+						'default'           => '',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+				),
+			)
+		);
+
+		register_rest_route(
+			self::NS,
 			'/quote',
 			array(
 				'methods'             => 'POST',
@@ -198,6 +222,22 @@ class Controller {
 				'default'           => 0,
 				'sanitize_callback' => 'absint',
 			),
+		);
+	}
+
+	/**
+	 * Reserved dates for checkout availability calendars.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response
+	 */
+	public static function availability( \WP_REST_Request $request ) {
+		return rest_ensure_response(
+			Search::calendars(
+				(int) $request->get_param( 'condo_id' ),
+				(string) $request->get_param( 'from' ),
+				(string) $request->get_param( 'to' )
+			)
 		);
 	}
 

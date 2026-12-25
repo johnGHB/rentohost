@@ -445,10 +445,12 @@ class SettingsPage {
 		if ( ! in_array( $discount_type, array( 'percent', 'fixed' ), true ) ) {
 			$discount_type = 'percent';
 		}
-		$symbol = (string) Settings::get( 'currency_symbol', '$' );
+		$symbol     = (string) Settings::get( 'currency_symbol', '$' );
+		$created_at = (string) ( $coupon['created_at'] ?? '' );
+		$start_date = $created_at ? substr( $created_at, 0, 10 ) : current_time( 'Y-m-d' );
 		?>
 		<div class="rh-coupon">
-			<input type="hidden" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][created_at]" value="<?php echo esc_attr( (string) ( $coupon['created_at'] ?? '' ) ); ?>" />
+			<input type="hidden" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][created_at]" value="<?php echo esc_attr( $created_at ); ?>" />
 			<label>
 				<?php esc_html_e( 'Coupon code', 'rentbyhosting' ); ?>
 				<input type="text" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][code]" value="<?php echo esc_attr( (string) ( $coupon['code'] ?? '' ) ); ?>" maxlength="40" />
@@ -493,6 +495,10 @@ class SettingsPage {
 			</span>
 			<span class="rh-coupon-date" <?php echo 'date' === $type ? '' : 'hidden'; ?>>
 				<input type="date" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][expires_on]" value="<?php echo esc_attr( (string) ( $coupon['expires_on'] ?? '' ) ); ?>" <?php disabled( 'date' !== $type ); ?> />
+			</span>
+			<span class="rh-coupon-start" <?php echo 'period' === $type ? '' : 'hidden'; ?>>
+				<span class="rh-coupon-start-label"><?php esc_html_e( 'Start date', 'rentbyhosting' ); ?></span>
+				<span class="rh-coupon-start-date"><?php echo esc_html( $start_date ); ?></span>
 			</span>
 			<button type="button" class="button rh-remove-coupon"><?php esc_html_e( 'Remove', 'rentbyhosting' ); ?></button>
 		</div>

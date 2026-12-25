@@ -212,8 +212,50 @@
 		syncRangeWeekdays();
 	}
 
+	function currentScroll() {
+		return window.pageYOffset || document.documentElement.scrollTop || 0;
+	}
+
+	function savePricingScroll() {
+		try {
+			sessionStorage.setItem('rhPricingScroll', String(currentScroll()));
+		} catch (e) {}
+	}
+
+	function restorePricingScroll() {
+		var raw = null;
+		try {
+			raw = sessionStorage.getItem('rhPricingScroll');
+		} catch (e) {
+			return;
+		}
+		if (null === raw) {
+			return;
+		}
+		var y = parseInt(raw, 10);
+		if (isNaN(y)) {
+			return;
+		}
+		window.scrollTo(0, y);
+	}
+
+	function clearPricingScroll() {
+		try {
+			sessionStorage.removeItem('rhPricingScroll');
+		} catch (e) {}
+	}
+
+	document.querySelectorAll('.rh-pricing-edit').forEach(function (link) {
+		link.addEventListener('click', savePricingScroll);
+	});
+
 	readInputs();
 	render();
+	restorePricingScroll();
+	window.requestAnimationFrame(function () {
+		restorePricingScroll();
+		clearPricingScroll();
+	});
 	}
 
 	function initOccupancyCalendar() {

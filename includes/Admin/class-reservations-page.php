@@ -189,6 +189,9 @@ class ReservationsPage {
 				<tr><th><?php esc_html_e( 'Condo unit', 'rentbyhosting' ); ?></th><td><?php echo esc_html( $row['accommodation_title'] ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Notes', 'rentbyhosting' ); ?></th><td><?php echo nl2br( esc_html( (string) $row['guest_notes'] ) ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Subtotal', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['subtotal'] ) ); ?></td></tr>
+				<?php if ( ! empty( $row['coupon_discount'] ) ) : ?>
+					<tr><th><?php echo esc_html( sprintf( /* translators: %s: coupon code */ __( 'Coupon %s', 'rentbyhosting' ), (string) ( $row['coupon_code'] ?? '' ) ) ); ?></th><td><?php echo esc_html( '-' . Settings::format_money( (float) $row['coupon_discount'] ) ); ?></td></tr>
+				<?php endif; ?>
 				<tr><th><?php esc_html_e( 'Fees', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['fees_total'] ) ); ?></td></tr>
 				<?php foreach ( (array) ( $row['items'] ?? array() ) as $item ) : ?>
 					<tr><th><?php echo esc_html( (string) ( $item['name'] ?? __( 'Fee', 'rentbyhosting' ) ) ); ?></th><td><?php echo esc_html( Settings::format_money( (float) ( $item['amount'] ?? 0 ) ) ); ?></td></tr>

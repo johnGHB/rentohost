@@ -105,6 +105,46 @@
 .rh-admin .rh-cancel-rule input[type="number"] {
 	width: 6em;
 }
+.rh-admin .rh-coupons {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	max-width: 1100px;
+	margin: 12px 0;
+}
+.rh-admin .rh-coupon {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 10px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	padding: 10px 12px;
+}
+.rh-admin .rh-coupon label {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	font-weight: 600;
+}
+.rh-admin .rh-coupon input[type="text"] {
+	width: 12em;
+}
+.rh-admin .rh-coupon input[type="number"] {
+	width: 7em;
+}
+.rh-admin .rh-coupon-period,
+.rh-admin .rh-coupon-date {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.rh-admin .rh-coupon-period[hidden],
+.rh-admin .rh-coupon-date[hidden],
+.rh-admin .rh-coupon-percent[hidden],
+.rh-admin .rh-coupon-fixed[hidden] {
+	display: none;
+}
 .rh-occupancy-table-wrap {
 	overflow-x: auto;
 	background: #fff;

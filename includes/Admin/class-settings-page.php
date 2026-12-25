@@ -10,6 +10,7 @@ namespace RentByHosting\Admin;
 defined( 'ABSPATH' ) || exit;
 
 use RentByHosting\Booking\Cancellation;
+use RentByHosting\Pricing\Coupons;
 use RentByHosting\Settings;
 
 /**
@@ -79,6 +80,7 @@ class SettingsPage {
 		$current['stripe_test_mode'] = empty( $posted['stripe_test_mode'] ) ? 0 : 1;
 		$current['paypal_enabled']   = empty( $posted['paypal_enabled'] ) ? 0 : 1;
 		$current['paypal_sandbox']   = empty( $posted['paypal_sandbox'] ) ? 0 : 1;
+		$current['coupons']          = Coupons::sanitize( $posted['coupons'] ?? array() );
 
 		Settings::update( $current );
 		add_settings_error( 'rh_settings', 'saved', __( 'Settings saved.', 'rentbyhosting' ), 'updated' );
@@ -232,6 +234,53 @@ class SettingsPage {
 					?>
 				</template>
 
+				<h2><?php esc_html_e( 'Coupons', 'rentbyhosting' ); ?></h2>
+				<p class="description"><?php esc_html_e( 'Create coupon codes that guests can apply at checkout. Each coupon can take a percent or a fixed amount from the stay subtotal only. Fees, taxes, and Stripe or PayPal transaction fees stay the same. New coupons start at 10%. Each coupon stays valid for a period of time from the day it is added, or until a future date.', 'rentbyhosting' ); ?></p>
+				<?php
+				$coupons = Coupons::all();
+				if ( empty( $coupons ) ) {
+					$coupons = array(
+						array(
+							'code'             => '',
+							'discount_type'    => 'percent',
+							'discount_percent' => 10,
+							'discount_amount'  => 0,
+							'expiry_type'      => 'period',
+							'period'           => 1,
+							'period_unit'      => 'months',
+							'expires_on'       => '',
+							'created_at'       => '',
+						),
+					);
+				}
+				?>
+				<div id="rh-coupons" class="rh-coupons">
+					<?php foreach ( $coupons as $index => $coupon ) : ?>
+						<?php self::coupon_row( (int) $index, $coupon ); ?>
+					<?php endforeach; ?>
+				</div>
+				<p>
+					<button type="button" class="button" id="rh-add-coupon"><?php esc_html_e( 'Add coupon', 'rentbyhosting' ); ?></button>
+				</p>
+				<template id="rh-coupon-template">
+					<?php
+					self::coupon_row(
+						'__i__',
+						array(
+							'code'             => '',
+							'discount_type'    => 'percent',
+							'discount_percent' => 10,
+							'discount_amount'  => 0,
+							'expiry_type'      => 'period',
+							'period'           => 1,
+							'period_unit'      => 'months',
+							'expires_on'       => '',
+							'created_at'       => '',
+						)
+					);
+					?>
+				</template>
+
 				<h2><?php esc_html_e( 'Stripe', 'rentbyhosting' ); ?></h2>
 				<table class="form-table">
 					<tr>
@@ -329,6 +378,77 @@ class SettingsPage {
 
 				<?php submit_button( __( 'Save settings', 'rentbyhosting' ) ); ?>
 			</form>
+		</div>
+		<?php
+	}
+
+	/**
+	 * One coupon row.
+	 *
+	 * @param int|string           $index  Row index.
+	 * @param array<string, mixed> $coupon Coupon values.
+	 */
+	private static function coupon_row( $index, array $coupon ): void {
+		$units = array(
+			'days'   => __( 'days', 'rentbyhosting' ),
+			'weeks'  => __( 'weeks', 'rentbyhosting' ),
+			'months' => __( 'months', 'rentbyhosting' ),
+		);
+		$type          = (string) ( $coupon['expiry_type'] ?? 'period' );
+		$discount_type = (string) ( $coupon['discount_type'] ?? 'percent' );
+		if ( ! in_array( $discount_type, array( 'percent', 'fixed' ), true ) ) {
+			$discount_type = 'percent';
+		}
+		$symbol = (string) Settings::get( 'currency_symbol', '$' );
+		?>
+		<div class="rh-coupon">
+			<input type="hidden" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][created_at]" value="<?php echo esc_attr( (string) ( $coupon['created_at'] ?? '' ) ); ?>" />
+			<label>
+				<?php esc_html_e( 'Coupon code', 'rentbyhosting' ); ?>
+				<input type="text" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][code]" value="<?php echo esc_attr( (string) ( $coupon['code'] ?? '' ) ); ?>" maxlength="40" />
+			</label>
+			<label>
+				<?php esc_html_e( 'Discount type', 'rentbyhosting' ); ?>
+				<select class="rh-coupon-discount-type" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][discount_type]">
+					<option value="percent" <?php selected( $discount_type, 'percent' ); ?>><?php esc_html_e( 'Percent', 'rentbyhosting' ); ?></option>
+					<option value="fixed" <?php selected( $discount_type, 'fixed' ); ?>><?php esc_html_e( 'Fixed amount', 'rentbyhosting' ); ?></option>
+				</select>
+			</label>
+			<label class="rh-coupon-percent" <?php echo 'percent' === $discount_type ? '' : 'hidden'; ?>>
+				<?php esc_html_e( 'Discount (% of stay subtotal)', 'rentbyhosting' ); ?>
+				<input type="number" step="0.01" min="0.01" max="100" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][discount_percent]" value="<?php echo esc_attr( (string) ( $coupon['discount_percent'] ?? 10 ) ); ?>" />
+			</label>
+			<label class="rh-coupon-fixed" <?php echo 'fixed' === $discount_type ? '' : 'hidden'; ?>>
+				<?php
+				echo esc_html(
+					sprintf(
+						/* translators: %s: currency symbol */
+						__( 'Discount (%s off stay subtotal)', 'rentbyhosting' ),
+						$symbol
+					)
+				);
+				?>
+				<input type="number" step="0.01" min="0.01" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][discount_amount]" value="<?php echo esc_attr( (string) ( $coupon['discount_amount'] ?? '' ) ); ?>" />
+			</label>
+			<label>
+				<?php esc_html_e( 'Valid for', 'rentbyhosting' ); ?>
+				<select class="rh-coupon-expiry-type" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][expiry_type]">
+					<option value="period" <?php selected( $type, 'period' ); ?>><?php esc_html_e( 'Period of time', 'rentbyhosting' ); ?></option>
+					<option value="date" <?php selected( $type, 'date' ); ?>><?php esc_html_e( 'Future date', 'rentbyhosting' ); ?></option>
+				</select>
+			</label>
+			<span class="rh-coupon-period" <?php echo 'period' === $type ? '' : 'hidden'; ?>>
+				<input type="number" min="1" step="1" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][period]" value="<?php echo esc_attr( (string) ( $coupon['period'] ?? 1 ) ); ?>" />
+				<select name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][period_unit]">
+					<?php foreach ( $units as $value => $label ) : ?>
+						<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $coupon['period_unit'] ?? 'months', $value ); ?>><?php echo esc_html( $label ); ?></option>
+					<?php endforeach; ?>
+				</select>
+			</span>
+			<span class="rh-coupon-date" <?php echo 'date' === $type ? '' : 'hidden'; ?>>
+				<input type="date" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][expires_on]" value="<?php echo esc_attr( (string) ( $coupon['expires_on'] ?? '' ) ); ?>" />
+			</span>
+			<button type="button" class="button rh-remove-coupon"><?php esc_html_e( 'Remove', 'rentbyhosting' ); ?></button>
 		</div>
 		<?php
 	}

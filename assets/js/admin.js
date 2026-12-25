@@ -84,5 +84,71 @@
 				}
 			});
 		}
+
+		var coupons = document.getElementById('rh-coupons');
+		var addCoupon = document.getElementById('rh-add-coupon');
+		var couponTemplate = document.getElementById('rh-coupon-template');
+		function syncCouponExpiry(row) {
+			if (!row) {
+				return;
+			}
+			var type = row.querySelector('.rh-coupon-expiry-type');
+			var period = row.querySelector('.rh-coupon-period');
+			var date = row.querySelector('.rh-coupon-date');
+			var isDate = type && type.value === 'date';
+			if (period) {
+				period.hidden = isDate;
+			}
+			if (date) {
+				date.hidden = !isDate;
+			}
+		}
+		function syncCouponDiscount(row) {
+			if (!row) {
+				return;
+			}
+			var type = row.querySelector('.rh-coupon-discount-type');
+			var percent = row.querySelector('.rh-coupon-percent');
+			var fixed = row.querySelector('.rh-coupon-fixed');
+			var isFixed = type && type.value === 'fixed';
+			if (percent) {
+				percent.hidden = isFixed;
+			}
+			if (fixed) {
+				fixed.hidden = !isFixed;
+			}
+		}
+		function syncCouponRow(row) {
+			syncCouponExpiry(row);
+			syncCouponDiscount(row);
+		}
+		if (coupons && addCoupon && couponTemplate) {
+			var nextCoupon = coupons.querySelectorAll('.rh-coupon').length;
+			coupons.querySelectorAll('.rh-coupon').forEach(syncCouponRow);
+			addCoupon.addEventListener('click', function () {
+				var html = couponTemplate.innerHTML.replace(/__i__/g, String(nextCoupon));
+				nextCoupon += 1;
+				coupons.insertAdjacentHTML('beforeend', html);
+				syncCouponRow(coupons.lastElementChild);
+			});
+			coupons.addEventListener('change', function (event) {
+				if (event.target.classList.contains('rh-coupon-expiry-type')) {
+					syncCouponExpiry(event.target.closest('.rh-coupon'));
+				}
+				if (event.target.classList.contains('rh-coupon-discount-type')) {
+					syncCouponDiscount(event.target.closest('.rh-coupon'));
+				}
+			});
+			coupons.addEventListener('click', function (event) {
+				var button = event.target.closest('.rh-remove-coupon');
+				if (!button) {
+					return;
+				}
+				var row = button.closest('.rh-coupon');
+				if (row) {
+					row.remove();
+				}
+			});
+		}
 	});
 })(jQuery);

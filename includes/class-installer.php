@@ -313,6 +313,7 @@ class Installer {
 			'paypal_live_default_ready' => 1,
 			'cancellation_default_percent' => 0,
 			'cancellation_rules'     => \RentByHosting\Booking\Cancellation::default_rules(),
+			'coupons'                => array(),
 			'damage_protection_fee'  => 49,
 			'damage_protection_coverage' => 1000,
 			'ical_token_salt'        => wp_generate_password( 32, false, false ),

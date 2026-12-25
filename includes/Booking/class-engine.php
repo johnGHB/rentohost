@@ -78,7 +78,15 @@ class Engine {
 			return new \WP_Error( 'rh_guest', __( 'A valid first name, last name, and email are required.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
 
-		$quote = PricingEngine::quote( $accommodation_id, $check_in, $check_out, $adults, $children, $fee_ids );
+		$quote = PricingEngine::quote(
+			$accommodation_id,
+			$check_in,
+			$check_out,
+			$adults,
+			$children,
+			$fee_ids,
+			sanitize_text_field( $payload['coupon_code'] ?? '' )
+		);
 		if ( is_wp_error( $quote ) ) {
 			return $quote;
 		}
@@ -117,6 +125,8 @@ class Engine {
 				'guest_phone'      => $phone,
 				'guest_notes'      => sanitize_textarea_field( $guest['notes'] ?? '' ),
 				'subtotal'         => $quote['subtotal'],
+				'coupon_code'      => $quote['coupon_code'] ?? '',
+				'coupon_discount'  => $quote['coupon_discount'] ?? 0,
 				'fees_total'       => $quote['fees_total'],
 				'tax_total'        => $quote['tax_total'],
 				'tax_base'         => self::tax_amount( $quote, 'base' ),

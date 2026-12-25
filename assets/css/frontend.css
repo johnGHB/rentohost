@@ -214,6 +214,19 @@
 	border-bottom: 1px solid var(--rh-line);
 }
 .rh-totals .rh-grand { font-weight: 700; color: var(--rh-navy); }
+.rh-coupon-apply {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 8px;
+	margin: 12px 0;
+}
+.rh-coupon-apply .rh-field {
+	flex: 1 1 180px;
+}
+.rh-coupon-apply .rh-btn {
+	margin-bottom: 1px;
+}
 .rh-actions {
 	display: flex;
 	flex-wrap: wrap;

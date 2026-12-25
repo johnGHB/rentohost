@@ -16,6 +16,7 @@ use RentByHosting\Channel\Exporter;
 use RentByHosting\Payments\PayPal;
 use RentByHosting\Payments\Stripe;
 use RentByHosting\Payments\Zelle;
+use RentByHosting\Pricing\Coupons;
 use RentByHosting\Pricing\Engine as PricingEngine;
 use RentByHosting\Settings;
 
@@ -240,7 +241,8 @@ class Controller {
 			sanitize_text_field( $params['check_out'] ?? '' ),
 			(int) ( $params['adults'] ?? 1 ),
 			(int) ( $params['children'] ?? 0 ),
-			array_map( 'intval', (array) ( $params['fee_ids'] ?? array() ) )
+			array_map( 'intval', (array) ( $params['fee_ids'] ?? array() ) ),
+			Coupons::normalize_code( (string) ( $params['coupon_code'] ?? '' ) )
 		);
 		if ( is_wp_error( $quote ) ) {
 			return $quote;
@@ -466,6 +468,8 @@ class Controller {
 				'children'           => (int) $row['children'],
 				'guest_name'         => $row['guest_name'],
 				'subtotal'           => (float) $row['subtotal'],
+				'coupon_code'        => (string) ( $row['coupon_code'] ?? '' ),
+				'coupon_discount'    => (float) ( $row['coupon_discount'] ?? 0 ),
 				'fees_total'         => (float) $row['fees_total'],
 				'fees'               => PayPal::quote_from_reservation( $row )['fees'],
 				'taxes'              => $row['taxes'] ?? array(),

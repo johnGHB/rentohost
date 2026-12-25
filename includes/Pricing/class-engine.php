@@ -27,6 +27,7 @@ class Engine {
 	 * @param int    $adults           Adults.
 	 * @param int    $children         Children.
 	 * @param int[]  $extra_fee_ids    Optional add-on IDs.
+	 * @param string $coupon_code      Optional coupon code.
 	 * @return array|\WP_Error
 	 */
 	public static function quote(
@@ -35,7 +36,8 @@ class Engine {
 		string $check_out,
 		int $adults = 1,
 		int $children = 0,
-		array $extra_fee_ids = array()
+		array $extra_fee_ids = array(),
+		string $coupon_code = ''
 	) {
 		$nights = Dates::nights( $check_in, $check_out );
 		if ( empty( $nights ) ) {
@@ -88,22 +90,30 @@ class Engine {
 			$tax_rate  += $line['rate'];
 		}
 		$tax_total = round( $tax_total, 2 );
-		$grand     = round( $pretax + $tax_total, 2 );
-		$due       = self::amount_due( $grand );
+		$coupon    = Coupons::apply( $subtotal, $coupon_code );
+		if ( is_wp_error( $coupon ) ) {
+			return $coupon;
+		}
+		$discount = $coupon ? (float) $coupon['discount'] : 0.0;
+		$grand    = round( $pretax + $tax_total - $discount, 2 );
+		$due      = self::amount_due( $grand );
 
 		return array(
-			'nights'       => count( $nights ),
-			'nightly'      => $nightly,
-			'subtotal'     => round( $subtotal, 2 ),
-			'fees'         => $fee_lines,
-			'fees_total'   => round( $fees_total, 2 ),
-			'taxes'        => $taxes,
-			'tax_rate'     => round( $tax_rate, 4 ),
-			'tax_total'    => $tax_total,
-			'grand_total'  => $grand,
-			'amount_due'   => $due,
-			'currency'     => Settings::get( 'currency', 'USD' ),
-			'policy'       => Settings::get( 'payment_policy', 'full' ),
+			'nights'          => count( $nights ),
+			'nightly'         => $nightly,
+			'subtotal'        => round( $subtotal, 2 ),
+			'coupon_code'     => $coupon ? (string) $coupon['code'] : '',
+			'coupon_discount' => $discount,
+			'coupon_percent'  => $coupon ? (float) $coupon['percent'] : 0.0,
+			'fees'            => $fee_lines,
+			'fees_total'      => round( $fees_total, 2 ),
+			'taxes'           => $taxes,
+			'tax_rate'        => round( $tax_rate, 4 ),
+			'tax_total'       => $tax_total,
+			'grand_total'     => $grand,
+			'amount_due'      => $due,
+			'currency'        => Settings::get( 'currency', 'USD' ),
+			'policy'          => Settings::get( 'payment_policy', 'full' ),
 		);
 	}
 

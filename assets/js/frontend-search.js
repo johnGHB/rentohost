@@ -215,6 +215,10 @@
 	function totalsList(quote) {
 		var html = '<ul class="rh-totals">';
 		html += '<li><span>' + rhApp.i18n.subtotal + '</span><span>' + money(quote.subtotal) + '</span></li>';
+		if (Number(quote.coupon_discount) > 0) {
+			var couponLabel = (rhApp.i18n.coupon || 'Coupon') + (quote.coupon_code ? ' ' + quote.coupon_code : '');
+			html += '<li><span>' + escapeHtml(couponLabel) + '</span><span>-' + money(quote.coupon_discount) + '</span></li>';
+		}
 		html += feeLines(quote);
 		html += taxLines(quote);
 		html += '<li class="rh-grand"><span>' + rhApp.i18n.total + '</span><span>' + money(quote.grand_total) + '</span></li>';
@@ -260,6 +264,10 @@
 				'<form class="rh-guest">' +
 				identityFields +
 				'<div class="rh-field"><label>' + rhApp.i18n.notes + '</label><textarea name="notes" rows="3"></textarea></div>' +
+				'<div class="rh-coupon-apply">' +
+				'<div class="rh-field"><label>' + (rhApp.i18n.couponCode || 'Coupon code') + '</label><input name="coupon_code" autocomplete="off" /></div>' +
+				'<button type="button" class="rh-btn rh-btn-ghost rh-apply-coupon">' + (rhApp.i18n.applyCoupon || 'Apply') + '</button>' +
+				'</div>' +
 				'<div class="rh-quote">' + totalsList(data.quote) + '</div>' +
 				'<div class="rh-actions">' +
 				'<button type="button" class="rh-btn rh-btn-ghost rh-back">' + rhApp.i18n.back + '</button>' +
@@ -273,6 +281,11 @@
 				});
 			}
 
+			function couponCode() {
+				var input = box.querySelector('input[name="coupon_code"]');
+				return input ? input.value.trim() : '';
+			}
+
 			function refreshQuote() {
 				return request('quote', {
 					method: 'POST',
@@ -282,7 +295,8 @@
 						check_out: stay.check_out,
 						adults: stay.adults,
 						children: stay.children,
-						fee_ids: selectedFees()
+						fee_ids: selectedFees(),
+						coupon_code: couponCode()
 					}
 				}).then(function (fresh) {
 					box.querySelector('.rh-quote').innerHTML = totalsList(fresh.quote);
@@ -295,6 +309,13 @@
 					refreshQuote().catch(function (err) {
 						showAlert(root, err.message, box);
 					});
+				});
+			});
+
+			box.querySelector('.rh-apply-coupon').addEventListener('click', function () {
+				showAlert(root, '', box);
+				refreshQuote().catch(function (err) {
+					showAlert(root, err.message, box);
 				});
 			});
 
@@ -324,6 +345,7 @@
 							adults: stay.adults,
 							children: stay.children,
 							fee_ids: selectedFees(),
+							coupon_code: couponCode(),
 							guest: {
 								first_name: loggedInGuest ? (rhApp.guest.first_name || '') : form.first_name.value,
 								last_name: loggedInGuest ? (rhApp.guest.last_name || '') : form.last_name.value,
@@ -611,6 +633,8 @@
 			card.hidden = false;
 			card.innerHTML = '<h3>' + row.code + '</h3><p>' + row.status + '</p><p>' + row.accommodation + '</p><p>' + row.check_in + ' → ' + row.check_out + '</p>' + totalsList({
 				subtotal: row.subtotal,
+				coupon_code: row.coupon_code,
+				coupon_discount: row.coupon_discount,
 				fees: row.fees,
 				fees_total: row.fees_total,
 				taxes: row.taxes,

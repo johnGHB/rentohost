@@ -167,7 +167,7 @@ class Cancellation {
 		$fees         = $post_checkin ? (float) ( $reservation['fees_total'] ?? 0 ) : 0.0;
 		$taxes        = $post_checkin ? (float) ( $reservation['tax_total'] ?? 0 ) : 0.0;
 		$grand        = (float) ( $reservation['grand_total'] ?? 0 );
-		$subtotal     = (float) ( $reservation['subtotal'] ?? 0 );
+		$subtotal     = max( 0, (float) ( $reservation['subtotal'] ?? 0 ) - (float) ( $reservation['coupon_discount'] ?? 0 ) );
 		$base         = $post_checkin ? max( 0, round( $subtotal > 0 ? $subtotal : ( $grand - $fees - $taxes ), 2 ) ) : round( $grand, 2 );
 		$matched      = self::matching_rule( $reservation, $now );
 		$policy       = null !== $matched ? (float) $matched['percent'] : self::default_percent();

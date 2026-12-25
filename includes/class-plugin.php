@@ -20,6 +20,7 @@ use RentByHosting\Frontend\Posts;
 use RentByHosting\Frontend\Assets;
 use RentByHosting\Frontend\Blocks;
 use RentByHosting\Frontend\Elementor;
+use RentByHosting\Frontend\MediaText;
 use RentByHosting\Frontend\NavMenu;
 use RentByHosting\Frontend\Shortcodes;
 use RentByHosting\Frontend\Templates;
@@ -63,6 +64,7 @@ final class Plugin {
 		Controller::register();
 		Blocks::register();
 		Shortcodes::register();
+		MediaText::register();
 		Accounts::register();
 		Comments::register();
 		Posts::register();

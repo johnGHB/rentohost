@@ -516,6 +516,20 @@ span.rh-review-unit {
 .rh-media-text-text-image .rh-media-text-image { order: 2; }
 .rh-media-text-image-text .rh-media-text-image { order: 1; }
 .rh-media-text-image-text .rh-media-text-copy { order: 2; }
+.rh-media-text-editor .rh-media-text-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 0 0 12px;
+}
+.rh-media-text-editor .rh-media-text-placeholder {
+	min-height: 120px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: #f6f7f7;
+	color: #646970;
+}
 @media (max-width: 800px) {
 	.rh-media-text {
 		grid-template-columns: 1fr;

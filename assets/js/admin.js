@@ -38,6 +38,31 @@
 			frame.open();
 		});
 
+		$(document).on('click', '.rh-insert-text-image, .rh-insert-image-text', function (e) {
+			e.preventDefault();
+			if (typeof wp === 'undefined' || !wp.media) {
+				return;
+			}
+			var tag = $(this).hasClass('rh-insert-text-image') ? 'rbh_text_image' : 'rbh_image_text';
+			var frame = wp.media({
+				title: 'Select image',
+				button: { text: 'Use this image' },
+				multiple: false,
+				library: { type: 'image' }
+			});
+			frame.on('select', function () {
+				var att = frame.state().get('selection').first().toJSON();
+				var alt = String(att.alt || '').replace(/"/g, '');
+				var shortcode = '[' + tag + ' id="' + att.id + '"' + (alt ? ' alt="' + alt + '"' : '') + ']Enter text here[/' + tag + ']';
+				if (wp.media.editor && typeof wp.media.editor.insert === 'function') {
+					wp.media.editor.insert(shortcode);
+				} else if (typeof window.send_to_editor === 'function') {
+					window.send_to_editor(shortcode);
+				}
+			});
+			frame.open();
+		});
+
 		var rules = document.getElementById('rh-cancel-rules');
 		var addRule = document.getElementById('rh-add-cancel-rule');
 		var template = document.getElementById('rh-cancel-rule-template');

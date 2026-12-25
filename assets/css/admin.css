@@ -419,3 +419,22 @@
 .rh-cal-legend {
 	margin-top: 14px;
 }
+.rh-media-text-editor {
+	border: 1px solid #dcdcde;
+	padding: 12px;
+	background: #fff;
+}
+.rh-media-text-editor .rh-media-text-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 0 0 12px;
+}
+.rh-media-text-editor .rh-media-text-placeholder {
+	min-height: 120px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: #f6f7f7;
+	color: #646970;
+}

@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.42
+Stable tag: 1.3.43
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -61,6 +61,9 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.43 =
+* Add a Flat Rate checkbox for calendar and pricing rules, and skip taxes and fees when every stay night is a flat rate
 
 = 1.3.42 =
 * Delete the unpaid reservation when Back or Cancel is selected during checkout and payment

@@ -387,6 +387,11 @@
 	gap: 6px;
 	margin: 12px 0;
 }
+.rh-rate-dialog label.rh-rate-flat {
+	flex-direction: row;
+	align-items: center;
+	gap: 8px;
+}
 .rh-rate-actions {
 	display: flex;
 	justify-content: flex-end;

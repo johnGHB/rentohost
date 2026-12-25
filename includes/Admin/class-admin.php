@@ -110,8 +110,8 @@ class Admin {
 					'symbol'  => \RentByHosting\Settings::get( 'currency_symbol', '$' ),
 					'position'=> \RentByHosting\Settings::get( 'currency_position', 'before' ),
 					'i18n'    => array(
-						'saveError' => __( 'Could not save the flat rate.', 'rentbyhosting' ),
-						'price'     => __( 'Enter a flat rate of 0 or more.', 'rentbyhosting' ),
+						'saveError' => __( 'Could not save the rate.', 'rentbyhosting' ),
+						'price'     => __( 'Enter a rate of 0 or more.', 'rentbyhosting' ),
 					),
 				)
 			);

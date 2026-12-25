@@ -46,6 +46,7 @@ class PricingPage {
 					'end_date'         => sanitize_text_field( wp_unslash( $_POST['end_date'] ?? '' ) ),
 					'days_of_week'     => $days,
 					'price'            => (float) ( $_POST['price'] ?? 0 ),
+					'flat_rate'        => empty( $_POST['flat_rate'] ) ? 0 : 1,
 					'priority'         => (int) ( $_POST['priority'] ?? 10 ),
 				)
 			);
@@ -127,6 +128,12 @@ class PricingPage {
 						<label><?php esc_html_e( 'Nightly price', 'rentbyhosting' ); ?></label>
 						<input type="number" step="0.01" name="price" required />
 					</p>
+					<p>
+						<label>
+							<input type="checkbox" name="flat_rate" value="1" />
+							<?php esc_html_e( 'Flat Rate', 'rentbyhosting' ); ?>
+						</label>
+					</p>
 					<p class="rh-priority-field">
 						<label><?php esc_html_e( 'Priority', 'rentbyhosting' ); ?></label>
 						<span class="rh-priority-input">
@@ -151,6 +158,7 @@ class PricingPage {
 							<th><?php esc_html_e( 'Dates', 'rentbyhosting' ); ?></th>
 							<th><?php esc_html_e( 'Days', 'rentbyhosting' ); ?></th>
 							<th><?php esc_html_e( 'Price', 'rentbyhosting' ); ?></th>
+							<th><?php esc_html_e( 'Flat Rate', 'rentbyhosting' ); ?></th>
 							<th><?php esc_html_e( 'Priority', 'rentbyhosting' ); ?></th>
 							<th></th>
 						</tr>
@@ -162,6 +170,7 @@ class PricingPage {
 								<td><?php echo esc_html( $rule['start_date'] . ' → ' . $rule['end_date'] ); ?></td>
 								<td><?php echo esc_html( self::days_label( (int) $rule['days_of_week'], $week ) ); ?></td>
 								<td><?php echo esc_html( Settings::format_money( (float) $rule['price'] ) ); ?></td>
+								<td><?php echo ! empty( $rule['flat_rate'] ) ? esc_html__( 'Yes', 'rentbyhosting' ) : esc_html__( 'No', 'rentbyhosting' ); ?></td>
 								<td><?php echo (int) $rule['priority']; ?></td>
 								<td>
 									<form method="post">

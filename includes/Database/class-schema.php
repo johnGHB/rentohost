@@ -60,6 +60,7 @@ class Schema {
 			end_date date NOT NULL,
 			days_of_week tinyint(3) unsigned NOT NULL DEFAULT 127,
 			price decimal(12,2) NOT NULL DEFAULT 0.00,
+			flat_rate tinyint(1) NOT NULL DEFAULT 0,
 			priority int(11) NOT NULL DEFAULT 10,
 			created_at datetime NOT NULL,
 			PRIMARY KEY  (id),

@@ -52,10 +52,11 @@ class Repository {
 				'end_date'         => sanitize_text_field( $data['end_date'] ),
 				'days_of_week'     => (int) ( $data['days_of_week'] ?? 127 ),
 				'price'            => (float) $data['price'],
+				'flat_rate'        => empty( $data['flat_rate'] ) ? 0 : 1,
 				'priority'         => (int) ( $data['priority'] ?? 10 ),
 				'created_at'       => current_time( 'mysql' ),
 			),
-			array( '%d', '%s', '%s', '%s', '%s', '%d', '%f', '%d', '%s' )
+			array( '%d', '%s', '%s', '%s', '%s', '%d', '%f', '%d', '%d', '%s' )
 		);
 		return (int) $wpdb->insert_id;
 	}

@@ -301,6 +301,7 @@
 			modal.querySelector('.rh-rate-unit').textContent = unitName;
 			modal.querySelector('.rh-rate-range').textContent = from === to ? from : from + ' → ' + to;
 			modal.querySelector('.rh-rate-price').value = startCell ? startCell.getAttribute('data-price') : '';
+			modal.querySelector('.rh-rate-flat-rate').checked = false;
 			modal.querySelector('.rh-rate-error').hidden = true;
 			modal.querySelector('.rh-rate-price').focus();
 		}
@@ -397,7 +398,7 @@
 			var error = modal.querySelector('.rh-rate-error');
 			if (isNaN(price) || price < 0) {
 				error.hidden = false;
-				error.textContent = (cfg.i18n && cfg.i18n.price) || 'Enter a flat rate of 0 or more.';
+				error.textContent = (cfg.i18n && cfg.i18n.price) || 'Enter a rate of 0 or more.';
 				return;
 			}
 			var body = new URLSearchParams();
@@ -407,6 +408,7 @@
 			body.set('start_date', pending.start);
 			body.set('end_date', pending.end);
 			body.set('price', String(price));
+			body.set('flat_rate', modal.querySelector('.rh-rate-flat-rate').checked ? '1' : '0');
 			fetch(cfg.ajax || window.ajaxurl, {
 				method: 'POST',
 				credentials: 'same-origin',
@@ -416,7 +418,7 @@
 				return res.json();
 			}).then(function (payload) {
 				if (!payload || !payload.success) {
-					throw new Error((payload && payload.data && payload.data.message) || ((cfg.i18n && cfg.i18n.saveError) || 'Could not save the flat rate.'));
+					throw new Error((payload && payload.data && payload.data.message) || ((cfg.i18n && cfg.i18n.saveError) || 'Could not save the rate.'));
 				}
 				applySaved(payload.data);
 				closeModal();

@@ -33,7 +33,8 @@ class CalendarPage {
 		$unit_id = (int) ( $_POST['unit_id'] ?? 0 );
 		$start   = sanitize_text_field( wp_unslash( $_POST['start_date'] ?? '' ) );
 		$end     = sanitize_text_field( wp_unslash( $_POST['end_date'] ?? '' ) );
-		$price   = round( (float) ( $_POST['price'] ?? 0 ), 2 );
+		$price     = round( (float) ( $_POST['price'] ?? 0 ), 2 );
+		$flat_rate = empty( $_POST['flat_rate'] ) ? 0 : 1;
 
 		$unit = get_post( $unit_id );
 		if ( ! $unit || CondoUnit::SLUG !== $unit->post_type ) {
@@ -48,7 +49,7 @@ class CalendarPage {
 			$end   = $swap;
 		}
 		if ( $price < 0 ) {
-			wp_send_json_error( array( 'message' => __( 'Enter a flat rate of 0 or more.', 'rentbyhosting' ) ), 400 );
+			wp_send_json_error( array( 'message' => __( 'Enter a rate of 0 or more.', 'rentbyhosting' ) ), 400 );
 		}
 
 		$rule_id = Repository::insert_rule(
@@ -65,12 +66,13 @@ class CalendarPage {
 				'end_date'         => $end,
 				'days_of_week'     => 127,
 				'price'            => $price,
+				'flat_rate'        => $flat_rate,
 				'priority'         => 100,
 			)
 		);
 
 		if ( ! $rule_id ) {
-			wp_send_json_error( array( 'message' => __( 'Could not save the flat rate.', 'rentbyhosting' ) ), 500 );
+			wp_send_json_error( array( 'message' => __( 'Could not save the rate.', 'rentbyhosting' ) ), 500 );
 		}
 
 		wp_send_json_success(
@@ -79,6 +81,7 @@ class CalendarPage {
 				'start_date' => $start,
 				'end_date'   => $end,
 				'price'      => $price,
+				'flat_rate'  => $flat_rate,
 				'formatted'  => Settings::format_money( $price ),
 			)
 		);
@@ -122,7 +125,7 @@ class CalendarPage {
 		?>
 		<div class="wrap rh-admin rh-calendar-page">
 			<h1><?php esc_html_e( 'Calendar', 'rentbyhosting' ); ?></h1>
-			<p class="description"><?php esc_html_e( 'Direct reservations and synced channel stays for each condo unit. Click a date or drag a range on one unit to set a flat nightly rate.', 'rentbyhosting' ); ?></p>
+			<p class="description"><?php esc_html_e( 'Direct reservations and synced channel stays for each condo unit. Click a date or drag a range on one unit to set a nightly rate.', 'rentbyhosting' ); ?></p>
 
 			<div class="rh-cal-toolbar">
 				<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=rentbyhosting-calendar&month=' . $prev ) ); ?>">&larr;</a>
@@ -243,12 +246,16 @@ class CalendarPage {
 
 				<div class="rh-rate-modal" id="rh-rate-modal" hidden>
 					<div class="rh-rate-dialog" role="dialog" aria-modal="true" aria-labelledby="rh-rate-title">
-						<h2 id="rh-rate-title"><?php esc_html_e( 'Set flat rate', 'rentbyhosting' ); ?></h2>
+						<h2 id="rh-rate-title"><?php esc_html_e( 'Set Rate', 'rentbyhosting' ); ?></h2>
 						<p class="rh-rate-unit"></p>
 						<p class="rh-rate-range"></p>
 						<label>
 							<?php esc_html_e( 'Nightly price', 'rentbyhosting' ); ?>
 							<input type="number" min="0" step="0.01" class="rh-rate-price" />
+						</label>
+						<label class="rh-rate-flat">
+							<input type="checkbox" class="rh-rate-flat-rate" value="1" />
+							<?php esc_html_e( 'Flat Rate', 'rentbyhosting' ); ?>
 						</label>
 						<p class="rh-rate-error" hidden></p>
 						<div class="rh-rate-actions">

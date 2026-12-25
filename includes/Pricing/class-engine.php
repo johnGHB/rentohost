@@ -50,24 +50,36 @@ class Engine {
 		$rules   = self::rules_for( $accommodation_id, $check_in, $check_out );
 		$nightly = array();
 		$subtotal = 0.0;
+		$flat_nights = 0;
+		$taxable_stay = 0.0;
 
 		foreach ( $nights as $night ) {
-			$price = self::price_for_night( $night, $base, $rules );
+			$rule     = self::rule_for_night( $night, $rules );
+			$price    = $rule ? (float) $rule['price'] : $base;
+			$is_flat  = $rule && ! empty( $rule['flat_rate'] );
 			$nightly[] = array(
-				'date'  => $night,
-				'price' => round( $price, 2 ),
+				'date'      => $night,
+				'price'     => round( $price, 2 ),
+				'flat_rate' => $is_flat,
 			);
 			$subtotal += $price;
+			if ( $is_flat ) {
+				++$flat_nights;
+			} else {
+				$taxable_stay += $price;
+			}
 		}
 
+		$all_flat   = $flat_nights > 0 && $flat_nights === count( $nights );
 		$guests     = $adults + $children;
-		$fee_lines  = self::fee_lines( $accommodation_id, $nights, $guests, $extra_fee_ids );
+		$fee_lines  = $all_flat ? array() : self::fee_lines( $accommodation_id, $nights, $guests, $extra_fee_ids );
 		$fees_total = 0.0;
 		foreach ( $fee_lines as $line ) {
 			$fees_total += $line['amount'];
 		}
 
-		$taxable = $subtotal + $fees_total;
+		$pretax  = $subtotal + $fees_total;
+		$taxable = $all_flat ? 0.0 : ( $taxable_stay + $fees_total );
 		$taxes   = self::tax_lines( $taxable, $accommodation_id );
 		$tax_total = 0.0;
 		$tax_rate  = 0.0;
@@ -76,7 +88,7 @@ class Engine {
 			$tax_rate  += $line['rate'];
 		}
 		$tax_total = round( $tax_total, 2 );
-		$grand     = round( $taxable + $tax_total, 2 );
+		$grand     = round( $pretax + $tax_total, 2 );
 		$due       = self::amount_due( $grand );
 
 		return array(
@@ -186,6 +198,18 @@ class Engine {
 	 * @return float
 	 */
 	public static function price_for_night( string $night, float $base, array $rules ): float {
+		$rule = self::rule_for_night( $night, $rules );
+		return $rule ? (float) $rule['price'] : $base;
+	}
+
+	/**
+	 * Winning pricing rule for a night, if any.
+	 *
+	 * @param string $night Date.
+	 * @param array  $rules Rules.
+	 * @return array<string, mixed>|null
+	 */
+	public static function rule_for_night( string $night, array $rules ): ?array {
 		$bit = Dates::weekday_bit( $night );
 		foreach ( $rules as $rule ) {
 			if ( $night < $rule['start_date'] || $night > $rule['end_date'] ) {
@@ -195,9 +219,9 @@ class Engine {
 			if ( $days > 0 && 0 === ( $days & $bit ) ) {
 				continue;
 			}
-			return (float) $rule['price'];
+			return $rule;
 		}
-		return $base;
+		return null;
 	}
 
 	/**

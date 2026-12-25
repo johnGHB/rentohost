@@ -130,7 +130,7 @@
 		var lines = quote.taxes || [];
 		var shown = false;
 		lines.forEach(function (line) {
-			if (Number(line.rate) <= 0 && Number(line.amount) <= 0) {
+			if (Number(line.amount) <= 0) {
 				return;
 			}
 			shown = true;
@@ -146,7 +146,7 @@
 			}
 			html += '<li><span>' + escapeHtml(label) + '</span><span>' + money(line.amount) + '</span></li>';
 		});
-		if (!shown) {
+		if (!shown && Number(quote.tax_total) > 0) {
 			html += '<li><span>' + rhApp.i18n.tax + '</span><span>' + money(quote.tax_total) + '</span></li>';
 		}
 		return html;

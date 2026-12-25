@@ -49,7 +49,9 @@ class SettingsPage {
 			'stripe_pk'         => 'sanitize_text_field',
 			'stripe_sk'         => 'sanitize_text_field',
 			'stripe_whsec'      => 'sanitize_text_field',
+			'stripe_fee_percent' => 'floatval',
 			'paypal_email'      => 'sanitize_email',
+			'paypal_fee_percent' => 'floatval',
 			'zelle_identity'    => 'sanitize_text_field',
 			'cancellation_default_percent' => 'floatval',
 			'damage_protection_fee' => 'floatval',
@@ -70,6 +72,8 @@ class SettingsPage {
 		$current['cancellation_rules']           = Cancellation::sanitize_rules( $posted['cancellation_rules'] ?? array() );
 		$current['damage_protection_fee']        = max( 0, round( (float) ( $current['damage_protection_fee'] ?? 0 ), 2 ) );
 		$current['damage_protection_coverage']   = max( 0, round( (float) ( $current['damage_protection_coverage'] ?? 0 ), 2 ) );
+		$current['paypal_fee_percent']           = max( 0, min( 100, round( (float) ( $current['paypal_fee_percent'] ?? 3 ), 4 ) ) );
+		$current['stripe_fee_percent']           = max( 0, min( 100, round( (float) ( $current['stripe_fee_percent'] ?? 3 ), 4 ) ) );
 
 		$current['stripe_enabled']   = empty( $posted['stripe_enabled'] ) ? 0 : 1;
 		$current['stripe_test_mode'] = empty( $posted['stripe_test_mode'] ) ? 0 : 1;
@@ -256,6 +260,13 @@ class SettingsPage {
 							<p class="description"><?php echo esc_html( rest_url( 'rentbyhosting/v1/webhooks/stripe' ) ); ?></p>
 						</td>
 					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Stripe transaction fee (%)', 'rentbyhosting' ); ?></th>
+						<td>
+							<input type="number" step="0.01" min="0" max="100" name="rh[stripe_fee_percent]" value="<?php echo esc_attr( $s['stripe_fee_percent'] ?? 3 ); ?>" />
+							<p class="description"><?php esc_html_e( 'Added to the reservation total after the guest chooses Stripe at checkout. Default is 3%.', 'rentbyhosting' ); ?></p>
+						</td>
+					</tr>
 				</table>
 
 				<h2><?php esc_html_e( 'PayPal Standard', 'rentbyhosting' ); ?></h2>
@@ -279,6 +290,13 @@ class SettingsPage {
 						<td>
 							<input class="regular-text" name="rh[paypal_email]" value="<?php echo esc_attr( $s['paypal_email'] ); ?>" />
 							<p class="description"><?php echo esc_html( rest_url( 'rentbyhosting/v1/webhooks/paypal' ) ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'PayPal transaction fee (%)', 'rentbyhosting' ); ?></th>
+						<td>
+							<input type="number" step="0.01" min="0" max="100" name="rh[paypal_fee_percent]" value="<?php echo esc_attr( $s['paypal_fee_percent'] ?? 3 ); ?>" />
+							<p class="description"><?php esc_html_e( 'Added to the reservation total after the guest chooses PayPal at checkout. Default is 3%.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
 				</table>

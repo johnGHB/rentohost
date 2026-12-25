@@ -37,6 +37,8 @@ class Installer {
 			self::migrate_gateway_defaults();
 			self::migrate_paypal_live_default();
 			self::migrate_stay_time_defaults();
+			self::migrate_paypal_fee_default();
+			self::migrate_stripe_fee_default();
 		} catch ( \Throwable $e ) {
 			error_log( 'RentByHosting activation error: ' . $e->getMessage() );
 		}
@@ -57,6 +59,8 @@ class Installer {
 		self::migrate_gateway_defaults();
 		self::migrate_paypal_live_default();
 		self::migrate_stay_time_defaults();
+		self::migrate_paypal_fee_default();
+		self::migrate_stripe_fee_default();
 	}
 
 	/**
@@ -217,6 +221,38 @@ class Installer {
 	}
 
 	/**
+	 * Store the default 3% PayPal transaction fee when it has not been set.
+	 */
+	public static function migrate_paypal_fee_default(): void {
+		$stored = get_option( 'rh_settings', array() );
+		if ( ! is_array( $stored ) || empty( $stored ) ) {
+			return;
+		}
+		if ( isset( $stored['paypal_fee_percent'] ) ) {
+			return;
+		}
+
+		$stored['paypal_fee_percent'] = 3;
+		update_option( 'rh_settings', $stored );
+	}
+
+	/**
+	 * Store the default 3% Stripe transaction fee when it has not been set.
+	 */
+	public static function migrate_stripe_fee_default(): void {
+		$stored = get_option( 'rh_settings', array() );
+		if ( ! is_array( $stored ) || empty( $stored ) ) {
+			return;
+		}
+		if ( isset( $stored['stripe_fee_percent'] ) ) {
+			return;
+		}
+
+		$stored['stripe_fee_percent'] = 3;
+		update_option( 'rh_settings', $stored );
+	}
+
+	/**
 	 * Run on plugin deactivation.
 	 */
 	public static function deactivate(): void {
@@ -267,9 +303,11 @@ class Installer {
 			'stripe_pk'              => '',
 			'stripe_sk'              => '',
 			'stripe_whsec'           => '',
+			'stripe_fee_percent'     => 3,
 			'paypal_enabled'         => 1,
 			'paypal_sandbox'         => 0,
 			'paypal_email'           => '',
+			'paypal_fee_percent'     => 3,
 			'zelle_identity'         => '',
 			'gateways_default_ready' => 1,
 			'paypal_live_default_ready' => 1,

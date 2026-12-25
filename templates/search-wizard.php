@@ -30,7 +30,7 @@ $condo_id = is_singular( \RentByHosting\PostTypes\CondoUnit::SLUG ) ? (int) get_
 			<input id="rh-children" type="number" name="children" min="0" max="20" value="0" />
 		</div>
 		<div class="rh-field rh-field-submit">
-			<button type="submit" class="rh-btn rh-btn-primary"><?php echo $condo_id ? esc_html__( 'Check availability', 'rentbyhosting' ) : esc_html__( 'Search condo units', 'rentbyhosting' ); ?></button>
+			<button type="submit" class="rh-btn rh-btn-primary"><?php echo $condo_id ? esc_html__( 'Check Availability', 'rentbyhosting' ) : esc_html__( 'Search condo units', 'rentbyhosting' ); ?></button>
 		</div>
 	</form>
 	<div class="rh-alert" hidden></div>

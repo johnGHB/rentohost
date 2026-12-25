@@ -18,11 +18,133 @@ use RentByHosting\Settings;
  */
 class PayPal {
 
+	public const FEE_NAME = 'PayPal transaction fee';
+
 	/**
 	 * Register return handler.
 	 */
 	public static function register(): void {
 		add_action( 'init', array( __CLASS__, 'handle_return' ) );
+	}
+
+	/**
+	 * Configured PayPal transaction fee percent.
+	 *
+	 * @return float
+	 */
+	public static function fee_percent(): float {
+		return max( 0, min( 100, round( (float) Settings::get( 'paypal_fee_percent', 3 ), 4 ) ) );
+	}
+
+	/**
+	 * Whether the reservation already includes the PayPal fee line.
+	 *
+	 * @param array $reservation Reservation.
+	 * @return bool
+	 */
+	public static function has_fee( array $reservation ): bool {
+		foreach ( (array) ( $reservation['items'] ?? array() ) as $item ) {
+			if ( self::FEE_NAME === (string) ( $item['name'] ?? '' ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Add the PayPal transaction fee to a pending reservation.
+	 *
+	 * @param array $reservation Reservation.
+	 * @return array
+	 */
+	public static function apply_fee( array $reservation ): array {
+		$reservation = Stripe::remove_fee( $reservation );
+		if ( self::has_fee( $reservation ) ) {
+			return $reservation;
+		}
+
+		$percent = self::fee_percent();
+		$fee     = round( (float) $reservation['amount_due'] * ( $percent / 100 ), 2 );
+		if ( $percent <= 0 || $fee <= 0 ) {
+			return $reservation;
+		}
+
+		Store::add_item(
+			(int) $reservation['id'],
+			array(
+				'fee_id' => 0,
+				'name'   => self::FEE_NAME,
+				'amount' => $fee,
+				'qty'    => 1,
+			)
+		);
+		Store::update_totals(
+			(int) $reservation['id'],
+			array(
+				'fees_total'  => round( (float) $reservation['fees_total'] + $fee, 2 ),
+				'grand_total' => round( (float) $reservation['grand_total'] + $fee, 2 ),
+				'amount_due'  => round( (float) $reservation['amount_due'] + $fee, 2 ),
+			)
+		);
+
+		$updated = Store::get( (int) $reservation['id'] );
+		return $updated ? $updated : $reservation;
+	}
+
+	/**
+	 * Remove the PayPal transaction fee from a pending reservation.
+	 *
+	 * @param array $reservation Reservation.
+	 * @return array
+	 */
+	public static function remove_fee( array $reservation ): array {
+		if ( ! self::has_fee( $reservation ) ) {
+			return $reservation;
+		}
+
+		$fee = Store::remove_item_named( (int) $reservation['id'], self::FEE_NAME );
+		Store::update_totals(
+			(int) $reservation['id'],
+			array(
+				'fees_total'  => max( 0, round( (float) $reservation['fees_total'] - $fee, 2 ) ),
+				'grand_total' => max( 0, round( (float) $reservation['grand_total'] - $fee, 2 ) ),
+				'amount_due'  => max( 0, round( (float) $reservation['amount_due'] - $fee, 2 ) ),
+			)
+		);
+
+		$updated = Store::get( (int) $reservation['id'] );
+		return $updated ? $updated : $reservation;
+	}
+
+	/**
+	 * Quote totals for checkout after a PayPal fee change.
+	 *
+	 * @param array $reservation Reservation.
+	 * @return array<string, mixed>
+	 */
+	public static function quote_from_reservation( array $reservation ): array {
+		$fees = array();
+		foreach ( (array) ( $reservation['items'] ?? array() ) as $item ) {
+			$name   = (string) ( $item['name'] ?? '' );
+			$fees[] = array(
+				'name'        => $name,
+				'amount'      => (float) ( $item['amount'] ?? 0 ),
+				'required'    => true,
+				'calculation' => 'fixed',
+				'paypal_fee'  => self::FEE_NAME === $name,
+				'stripe_fee'  => Stripe::FEE_NAME === $name,
+			);
+		}
+
+		return array(
+			'subtotal'    => (float) $reservation['subtotal'],
+			'fees'        => $fees,
+			'fees_total'  => (float) $reservation['fees_total'],
+			'taxes'       => $reservation['taxes'] ?? array(),
+			'tax_total'   => (float) $reservation['tax_total'],
+			'grand_total' => (float) $reservation['grand_total'],
+			'amount_due'  => (float) $reservation['amount_due'],
+		);
 	}
 
 	/**
@@ -49,6 +171,7 @@ class PayPal {
 		);
 		$cancel = add_query_arg( 'rh_cancel', $reservation['code'], wp_get_referer() ?: home_url( '/' ) );
 
+		$reservation = self::apply_fee( $reservation );
 		Store::update_gateway( (int) $reservation['id'], 'paypal', $reservation['code'] );
 
 		$fields = array(

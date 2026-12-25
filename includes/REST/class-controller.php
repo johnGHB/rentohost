@@ -80,6 +80,26 @@ class Controller {
 
 		register_rest_route(
 			self::NS,
+			'/checkout/stripe-fee',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( __CLASS__, 'stripe_fee' ),
+				'permission_callback' => '__return_true',
+			)
+		);
+
+		register_rest_route(
+			self::NS,
+			'/checkout/paypal-fee',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( __CLASS__, 'paypal_fee' ),
+				'permission_callback' => '__return_true',
+			)
+		);
+
+		register_rest_route(
+			self::NS,
 			'/checkout/pay',
 			array(
 				'methods'             => 'POST',
@@ -286,6 +306,62 @@ class Controller {
 	}
 
 	/**
+	 * Apply the Stripe transaction fee before the guest continues to Stripe.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public static function stripe_fee( \WP_REST_Request $request ) {
+		$params = self::payload( $request );
+		if ( ! self::valid_checkout_nonce( $request ) ) {
+			return new \WP_Error( 'rh_nonce', __( 'Session expired. Please refresh and try again.', 'rentbyhosting' ), array( 'status' => 403 ) );
+		}
+
+		$code = sanitize_text_field( $params['code'] ?? '' );
+		$row  = Store::get_by_code( $code );
+		if ( ! $row || 'pending' !== $row['status'] ) {
+			return new \WP_Error( 'rh_pay', __( 'This reservation cannot be paid.', 'rentbyhosting' ), array( 'status' => 400 ) );
+		}
+
+		$row = Stripe::apply_fee( $row );
+		return rest_ensure_response(
+			array(
+				'reservation'        => $row,
+				'quote'              => PayPal::quote_from_reservation( $row ),
+				'stripe_fee_percent' => Stripe::fee_percent(),
+			)
+		);
+	}
+
+	/**
+	 * Apply the PayPal transaction fee before the guest continues to PayPal.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public static function paypal_fee( \WP_REST_Request $request ) {
+		$params = self::payload( $request );
+		if ( ! self::valid_checkout_nonce( $request ) ) {
+			return new \WP_Error( 'rh_nonce', __( 'Session expired. Please refresh and try again.', 'rentbyhosting' ), array( 'status' => 403 ) );
+		}
+
+		$code = sanitize_text_field( $params['code'] ?? '' );
+		$row  = Store::get_by_code( $code );
+		if ( ! $row || 'pending' !== $row['status'] ) {
+			return new \WP_Error( 'rh_pay', __( 'This reservation cannot be paid.', 'rentbyhosting' ), array( 'status' => 400 ) );
+		}
+
+		$row = PayPal::apply_fee( $row );
+		return rest_ensure_response(
+			array(
+				'reservation'         => $row,
+				'quote'               => PayPal::quote_from_reservation( $row ),
+				'paypal_fee_percent'  => PayPal::fee_percent(),
+			)
+		);
+	}
+
+	/**
 	 * Start a payment session.
 	 *
 	 * @param \WP_REST_Request $request Request.
@@ -306,10 +382,13 @@ class Controller {
 		$method = sanitize_key( $params['payment_method'] ?? '' );
 		$result = null;
 		if ( 'stripe' === $method ) {
+			$row    = Stripe::apply_fee( $row );
 			$result = Stripe::create_session( $row );
 		} elseif ( 'paypal' === $method ) {
+			$row    = PayPal::apply_fee( $row );
 			$result = PayPal::create_order( $row );
 		} elseif ( 'zelle' === $method ) {
+			$row    = Stripe::remove_fee( PayPal::remove_fee( $row ) );
 			$result = Zelle::instructions( $row );
 		} else {
 			$result = new \WP_Error( 'rh_gateway', __( 'Unsupported payment method.', 'rentbyhosting' ), array( 'status' => 400 ) );
@@ -319,6 +398,9 @@ class Controller {
 			BookingEngine::discard_unpaid( (int) $row['id'] );
 			return $result;
 		}
+
+		$result['quote']       = PayPal::quote_from_reservation( $row );
+		$result['reservation'] = $row;
 
 		return rest_ensure_response( $result );
 	}
@@ -348,6 +430,7 @@ class Controller {
 				'guest_name'         => $row['guest_name'],
 				'subtotal'           => (float) $row['subtotal'],
 				'fees_total'         => (float) $row['fees_total'],
+				'fees'               => PayPal::quote_from_reservation( $row )['fees'],
 				'taxes'              => $row['taxes'] ?? array(),
 				'tax_total'          => (float) $row['tax_total'],
 				'grand_total'        => (float) $row['grand_total'],

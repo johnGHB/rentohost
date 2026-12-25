@@ -331,6 +331,77 @@ class Store {
 	}
 
 	/**
+	 * Update reservation money totals.
+	 *
+	 * @param int   $id   Reservation ID.
+	 * @param array $data Totals.
+	 */
+	public static function update_totals( int $id, array $data ): void {
+		global $wpdb;
+		$wpdb->update(
+			Schema::table( 'reservations' ),
+			array(
+				'fees_total'  => (float) ( $data['fees_total'] ?? 0 ),
+				'grand_total' => (float) ( $data['grand_total'] ?? 0 ),
+				'amount_due'  => (float) ( $data['amount_due'] ?? 0 ),
+				'updated_at'  => current_time( 'mysql' ),
+			),
+			array( 'id' => $id ),
+			array( '%f', '%f', '%f', '%s' ),
+			array( '%d' )
+		);
+	}
+
+	/**
+	 * Append a reservation line item.
+	 *
+	 * @param int                  $reservation_id Reservation ID.
+	 * @param array<string, mixed> $item           Line item.
+	 */
+	public static function add_item( int $reservation_id, array $item ): void {
+		global $wpdb;
+		$wpdb->insert(
+			Schema::table( 'reservation_items' ),
+			array(
+				'reservation_id' => $reservation_id,
+				'fee_id'         => isset( $item['fee_id'] ) ? (int) $item['fee_id'] : null,
+				'name'           => sanitize_text_field( $item['name'] ?? '' ),
+				'amount'         => (float) ( $item['amount'] ?? 0 ),
+				'qty'            => (int) ( $item['qty'] ?? 1 ),
+			),
+			array( '%d', '%d', '%s', '%f', '%d' )
+		);
+	}
+
+	/**
+	 * Remove reservation line items with a given name.
+	 *
+	 * @param int    $reservation_id Reservation ID.
+	 * @param string $name           Item name.
+	 * @return float Removed amount.
+	 */
+	public static function remove_item_named( int $reservation_id, string $name ): float {
+		global $wpdb;
+		$table  = Schema::table( 'reservation_items' );
+		$amount = (float) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COALESCE(SUM(amount), 0) FROM {$table} WHERE reservation_id = %d AND name = %s",
+				$reservation_id,
+				$name
+			)
+		);
+		$wpdb->delete(
+			$table,
+			array(
+				'reservation_id' => $reservation_id,
+				'name'           => $name,
+			),
+			array( '%d', '%s' )
+		);
+		return $amount;
+	}
+
+	/**
 	 * Store gateway identifiers.
 	 *
 	 * @param int    $id      Reservation ID.

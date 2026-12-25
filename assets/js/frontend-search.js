@@ -167,6 +167,12 @@
 	}
 
 	function feeMeta(fee) {
+		if (fee.paypal_fee) {
+			return (Number(rhApp.paypalFeePercent || 3)) + '%';
+		}
+		if (fee.stripe_fee) {
+			return (Number(rhApp.stripeFeePercent || 3)) + '%';
+		}
 		var meta = feeTypeLabel(!!Number(fee.required)) + ' · ' + feeCalcLabel(fee.calculation);
 		if (Number(fee.coverage) > 0) {
 			meta += ' · ' + (rhApp.i18n.coverage || 'Coverage') + ' ' + money(fee.coverage);
@@ -341,6 +347,24 @@
 		});
 	}
 
+	function returnToAvailability(root) {
+		var checkout = qs(root, '.rh-checkout');
+		var results = qs(root, '.rh-results');
+		if (checkout) {
+			checkout.hidden = true;
+			checkout.innerHTML = '';
+		}
+		if (results) {
+			results.hidden = true;
+			results.innerHTML = '';
+		}
+		showAlert(root, '');
+		var form = qs(root, '.rh-search-form');
+		if (form && form.scrollIntoView) {
+			form.scrollIntoView({ block: 'start' });
+		}
+	}
+
 	function reservationHeading(code) {
 		var label = (rhApp.i18n && rhApp.i18n.reservationId) || 'Reservation ID';
 		return '<h3>' + escapeHtml(label) + ': ' + escapeHtml(code || '') + '</h3>';
@@ -354,44 +378,126 @@
 		}
 		var buttons = '';
 		if (rhApp.stripe) {
-			buttons += '<button type="button" class="rh-btn rh-btn-primary" data-pay="stripe">' + rhApp.i18n.pay + ' (Stripe)</button>';
+			buttons += '<button type="button" class="rh-btn rh-btn-primary" data-pay="stripe">' + ((rhApp.i18n && rhApp.i18n.payStripe) || 'Pay Now (Stripe)') + '</button>';
 		}
 		if (rhApp.paypal) {
-			buttons += '<button type="button" class="rh-btn rh-btn-primary" data-pay="paypal">' + rhApp.i18n.pay + ' (PayPal)</button>';
+			buttons += '<button type="button" class="rh-btn rh-btn-primary" data-pay="paypal">' + ((rhApp.i18n && rhApp.i18n.payPaypal) || 'Pay Now (PayPal)') + '</button>';
 		}
-		buttons += '<button type="button" class="rh-btn rh-btn-primary" data-pay="zelle">' + (rhApp.i18n.payZelle || 'Pay now (Zelle)') + '</button>';
+		buttons += '<button type="button" class="rh-btn rh-btn-primary" data-pay="zelle">' + ((rhApp.i18n && rhApp.i18n.payZelle) || 'Pay Now (Zelle)') + '</button>';
 		if (!buttons) {
 			buttons = '<p>' + rhApp.i18n.arrival + '</p>';
 		}
-		box.innerHTML = reservationHeading(reservation.code) + totalsList(result.quote) + '<div class="rh-actions">' + buttons + '</div><div class="rh-alert" hidden></div><div class="rh-zelle-note" hidden></div>';
+		box.innerHTML = reservationHeading(reservation.code) + '<div class="rh-quote">' + totalsList(result.quote) + '</div><div class="rh-actions">' + buttons + '</div><div class="rh-alert" hidden></div><div class="rh-paypal-note" hidden></div><div class="rh-zelle-note" hidden></div>';
+
+		function hidePaypalNote() {
+			var paypalNote = box.querySelector('.rh-paypal-note');
+			if (paypalNote) {
+				paypalNote.hidden = true;
+				paypalNote.innerHTML = '';
+			}
+		}
+
+		function showGatewayNote(method, percent) {
+			var paypalNote = box.querySelector('.rh-paypal-note');
+			if (!paypalNote) {
+				return;
+			}
+			var template = 'stripe' === method
+				? ((rhApp.i18n && rhApp.i18n.stripeFee) || 'A %s% Stripe transaction fee will be added to your total balance.')
+				: ((rhApp.i18n && rhApp.i18n.paypalFee) || 'A %s% PayPal transaction fee will be added to your total balance.');
+			paypalNote.hidden = false;
+			paypalNote.innerHTML = '<p>' + escapeHtml(template.replace('%s', String(percent))) + '</p>' +
+				'<div class="rh-paypal-actions">' +
+				'<button type="button" class="rh-btn rh-btn-primary rh-paypal-continue">' +
+				escapeHtml((rhApp.i18n && rhApp.i18n.continuePaypal) || 'Continue') + '</button>' +
+				'<button type="button" class="rh-btn rh-btn-ghost rh-paypal-cancel">' +
+				escapeHtml((rhApp.i18n && rhApp.i18n.cancelPaypal) || 'Cancel') + '</button>' +
+				'</div>';
+			paypalNote.querySelector('.rh-paypal-continue').addEventListener('click', function () {
+				startPay(method);
+			});
+			paypalNote.querySelector('.rh-paypal-cancel').addEventListener('click', function () {
+				returnToAvailability(root);
+			});
+		}
+
+		function startPay(method) {
+			showAlert(root, '', box);
+			var note = box.querySelector('.rh-zelle-note');
+			if (note) {
+				note.hidden = true;
+				note.textContent = '';
+			}
+			if ('paypal' !== method && 'stripe' !== method) {
+				hidePaypalNote();
+			}
+			refreshNonce().then(function (nonce) {
+				return request('checkout/pay', {
+					method: 'POST',
+					body: {
+						nonce: nonce,
+						code: reservation.code,
+						payment_method: method
+					}
+				});
+			}).then(function (pay) {
+				if (pay.quote) {
+					box.querySelector('.rh-quote').innerHTML = totalsList(pay.quote);
+				}
+				if (pay.reservation) {
+					reservation = pay.reservation;
+				}
+				if (pay.redirect) {
+					window.location.href = pay.redirect;
+					return;
+				}
+				if (pay.method === 'zelle') {
+					showZelleNote(box, reservation, pay);
+				}
+			}).catch(function (err) {
+				openCheckout(root, item, stay, err.message);
+			});
+		}
+
 		box.querySelectorAll('[data-pay]').forEach(function (btn) {
 			btn.addEventListener('click', function () {
-				showAlert(root, '', box);
-				var note = box.querySelector('.rh-zelle-note');
-				if (note) {
-					note.hidden = true;
-					note.textContent = '';
-				}
-				refreshNonce().then(function (nonce) {
-					return request('checkout/pay', {
-						method: 'POST',
-						body: {
-							nonce: nonce,
-							code: reservation.code,
-							payment_method: btn.getAttribute('data-pay')
+				var method = btn.getAttribute('data-pay');
+				if ('paypal' === method || 'stripe' === method) {
+					showAlert(root, '', box);
+					var zelleNote = box.querySelector('.rh-zelle-note');
+					if (zelleNote) {
+						zelleNote.hidden = true;
+						zelleNote.textContent = '';
+					}
+					refreshNonce().then(function (nonce) {
+						return request('stripe' === method ? 'checkout/stripe-fee' : 'checkout/paypal-fee', {
+							method: 'POST',
+							body: {
+								nonce: nonce,
+								code: reservation.code
+							}
+						});
+					}).then(function (payload) {
+						if (payload.quote) {
+							box.querySelector('.rh-quote').innerHTML = totalsList(payload.quote);
 						}
+						if (payload.reservation) {
+							reservation = payload.reservation;
+						}
+						var percent = 'stripe' === method
+							? (payload.stripe_fee_percent != null ? payload.stripe_fee_percent : (rhApp.stripeFeePercent || 3))
+							: (payload.paypal_fee_percent != null ? payload.paypal_fee_percent : (rhApp.paypalFeePercent || 3));
+						if (Number(percent) > 0) {
+							showGatewayNote(method, percent);
+							return;
+						}
+						startPay(method);
+					}).catch(function (err) {
+						showAlert(root, err.message, box);
 					});
-				}).then(function (pay) {
-					if (pay.redirect) {
-						window.location.href = pay.redirect;
-						return;
-					}
-					if (pay.method === 'zelle') {
-						showZelleNote(box, reservation, pay);
-					}
-				}).catch(function (err) {
-					openCheckout(root, item, stay, err.message);
-				});
+					return;
+				}
+				startPay(method);
 			});
 		});
 	}
@@ -453,6 +559,7 @@
 			card.hidden = false;
 			card.innerHTML = '<h3>' + row.code + '</h3><p>' + row.status + '</p><p>' + row.accommodation + '</p><p>' + row.check_in + ' → ' + row.check_out + '</p>' + totalsList({
 				subtotal: row.subtotal,
+				fees: row.fees,
 				fees_total: row.fees_total,
 				taxes: row.taxes,
 				tax_total: row.tax_total,

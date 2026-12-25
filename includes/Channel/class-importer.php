@@ -100,6 +100,63 @@ class Importer {
 	}
 
 	/**
+	 * One inbound feed.
+	 *
+	 * @param int $id Source ID.
+	 * @return array<string, mixed>|null
+	 */
+	public static function get( int $id ): ?array {
+		global $wpdb;
+		$row = $wpdb->get_row(
+			$wpdb->prepare( 'SELECT * FROM ' . Schema::table( 'ical_sources' ) . ' WHERE id = %d', $id ),
+			ARRAY_A
+		);
+		return $row ?: null;
+	}
+
+	/**
+	 * Update an inbound feed.
+	 *
+	 * @param int                  $id   Source ID.
+	 * @param array<string, mixed> $data Unit, label, URL, and color.
+	 * @return bool
+	 */
+	public static function update( int $id, array $data ): bool {
+		$row = self::get( $id );
+		if ( ! $row ) {
+			return false;
+		}
+
+		$unit_id = (int) ( $data['unit_id'] ?? $row['unit_id'] );
+		$label   = sanitize_text_field( (string) ( $data['label'] ?? $row['label'] ) );
+		$url     = esc_url_raw( (string) ( $data['url'] ?? $row['url'] ) );
+		$color   = self::sanitize_color( (string) ( $data['color'] ?? $row['color'] ) );
+		if ( $unit_id <= 0 || '' === $url ) {
+			return false;
+		}
+
+		if ( (int) $row['unit_id'] !== $unit_id ) {
+			Ledger::clear_source( (int) $row['unit_id'], self::source_key( $id ) );
+		}
+
+		global $wpdb;
+		$updated = $wpdb->update(
+			Schema::table( 'ical_sources' ),
+			array(
+				'unit_id' => $unit_id,
+				'label'   => $label,
+				'url'     => $url,
+				'color'   => $color,
+			),
+			array( 'id' => $id ),
+			array( '%d', '%s', '%s', '%s' ),
+			array( '%d' )
+		);
+
+		return false !== $updated;
+	}
+
+	/**
 	 * Save the calendar color for an inbound feed.
 	 *
 	 * @param int    $id    Source ID.

@@ -95,6 +95,11 @@
 .rh-admin .rh-channel-url-color code {
 	word-break: break-all;
 }
+.rh-admin .rh-channel-url-edit input[type="url"] {
+	width: 100%;
+	max-width: 640px;
+	margin-bottom: 8px;
+}
 .rh-admin .rh-priority-input {
 	display: flex;
 	align-items: center;

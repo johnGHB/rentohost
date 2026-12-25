@@ -22,6 +22,42 @@ class MetaBoxes {
 	public static function register(): void {
 		add_meta_box( 'rh_condo_presentation', __( 'Condo Presentation', 'rentbyhosting' ), array( __CLASS__, 'presentation' ), CondoUnit::SLUG, 'normal', 'high' );
 		add_meta_box( 'rh_condo_booking', __( 'Booking Details', 'rentbyhosting' ), array( __CLASS__, 'booking' ), CondoUnit::SLUG, 'side', 'high' );
+		self::reorder_core_boxes();
+	}
+
+	/**
+	 * Put Featured image at the top of the sidebar and Publish at the bottom.
+	 */
+	public static function reorder_core_boxes(): void {
+		$screen = CondoUnit::SLUG;
+		remove_meta_box( 'postimagediv', $screen, 'side' );
+		remove_meta_box( 'submitdiv', $screen, 'side' );
+		add_meta_box( 'postimagediv', __( 'Featured image' ), 'post_thumbnail_meta_box', $screen, 'side', 'high' );
+		add_meta_box( 'submitdiv', __( 'Publish' ), 'post_submit_meta_box', $screen, 'side', 'low' );
+		add_filter( 'get_user_option_meta-box-order_' . $screen, array( __CLASS__, 'box_order' ) );
+	}
+
+	/**
+	 * Keep Featured image first and Publish last in the sidebar.
+	 *
+	 * @param mixed $order Saved meta box order.
+	 * @return array<string, string>
+	 */
+	public static function box_order( $order ): array {
+		if ( ! is_array( $order ) ) {
+			$order = array();
+		}
+
+		$side = array();
+		if ( ! empty( $order['side'] ) ) {
+			$side = array_values( array_filter( array_map( 'trim', explode( ',', (string) $order['side'] ) ) ) );
+		}
+		$side = array_values( array_diff( $side, array( 'postimagediv', 'submitdiv' ) ) );
+		array_unshift( $side, 'postimagediv' );
+		$side[]        = 'submitdiv';
+		$order['side'] = implode( ',', $side );
+
+		return $order;
 	}
 
 	/**

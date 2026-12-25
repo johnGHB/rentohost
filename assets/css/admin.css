@@ -22,6 +22,16 @@
 	gap: 6px;
 	max-width: 640px;
 }
+.post-type-rh_condo_unit #side-sortables {
+	display: flex;
+	flex-direction: column;
+}
+.post-type-rh_condo_unit #postimagediv {
+	order: -1;
+}
+.post-type-rh_condo_unit #submitdiv {
+	order: 99;
+}
 .rh-admin .rh-gallery-preview {
 	display: flex;
 	flex-wrap: wrap;

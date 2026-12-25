@@ -22,6 +22,21 @@ class CondoUnit {
 	public static function register(): void {
 		add_action( 'init', array( __CLASS__, 'register_post_type' ) );
 		add_action( 'save_post_' . self::SLUG, array( __CLASS__, 'ensure_ical_token' ), 20, 2 );
+		add_filter( 'use_block_editor_for_post_type', array( __CLASS__, 'use_classic_editor' ), 10, 2 );
+	}
+
+	/**
+	 * Use the classic Add Condo Unit screen so Featured image and Publish stay movable blocks.
+	 *
+	 * @param bool   $use       Whether the block editor is enabled.
+	 * @param string $post_type Post type.
+	 * @return bool
+	 */
+	public static function use_classic_editor( $use, $post_type ): bool {
+		if ( self::SLUG === $post_type ) {
+			return false;
+		}
+		return (bool) $use;
 	}
 
 	/**

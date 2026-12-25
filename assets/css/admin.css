@@ -142,6 +142,15 @@
 .rh-admin .rh-priority-input input[type="number"] {
 	width: 6em;
 }
+.rh-admin .rh-admin-email-field {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+}
+.rh-admin .rh-admin-email-field .description {
+	margin: 0;
+}
 .rh-admin .rh-inline {
 	margin: 12px 0 20px;
 }

@@ -50,7 +50,7 @@ class Mailer {
 		);
 
 		self::send(
-			(string) Settings::get( 'admin_email', get_option( 'admin_email' ) ),
+			implode( ', ', Settings::admin_recipients() ),
 			sprintf(
 				/* translators: %s: booking code */
 				__( 'New reservation attempt: %s', 'rentbyhosting' ),
@@ -79,7 +79,7 @@ class Mailer {
 
 		if ( 'pending' === ( $previous['status'] ?? 'pending' ) ) {
 			self::send(
-				(string) Settings::get( 'admin_email', get_option( 'admin_email' ) ),
+				implode( ', ', Settings::admin_recipients() ),
 				sprintf(
 					/* translators: %s: booking code */
 					__( 'Reservation paid: %s', 'rentbyhosting' ),
@@ -108,7 +108,7 @@ class Mailer {
 		);
 
 		self::send(
-			(string) Settings::get( 'admin_email', get_option( 'admin_email' ) ),
+			implode( ', ', Settings::admin_recipients() ),
 			sprintf(
 				/* translators: %s: booking code */
 				__( 'Reservation cancelled: %s', 'rentbyhosting' ),
@@ -126,13 +126,14 @@ class Mailer {
 	 * @param string $body    HTML body.
 	 */
 	public static function send( string $to, string $subject, string $body ): void {
-		if ( ! is_email( $to ) || '' === $body ) {
+		$recipients = Settings::email_list( $to );
+		if ( ! $recipients || '' === $body ) {
 			return;
 		}
 		add_filter( 'wp_mail_from', array( __CLASS__, 'from_email' ) );
 		add_filter( 'wp_mail_from_name', array( __CLASS__, 'from_name' ) );
 		add_filter( 'wp_mail_content_type', array( __CLASS__, 'html_type' ) );
-		wp_mail( $to, $subject, $body );
+		wp_mail( $recipients, $subject, $body );
 		remove_filter( 'wp_mail_from', array( __CLASS__, 'from_email' ) );
 		remove_filter( 'wp_mail_from_name', array( __CLASS__, 'from_name' ) );
 		remove_filter( 'wp_mail_content_type', array( __CLASS__, 'html_type' ) );

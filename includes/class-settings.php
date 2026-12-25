@@ -138,6 +138,48 @@ class Settings {
 	}
 
 	/**
+	 * Admin notification addresses, falling back to the WordPress admin email.
+	 *
+	 * @return string[]
+	 */
+	public static function admin_recipients(): array {
+		$emails = self::email_list( (string) self::get( 'admin_email', '' ) );
+		if ( $emails ) {
+			return $emails;
+		}
+		$fallback = sanitize_email( (string) get_option( 'admin_email' ) );
+		return is_email( $fallback ) ? array( $fallback ) : array();
+	}
+
+	/**
+	 * Keep valid email addresses from a comma-separated line.
+	 *
+	 * @param mixed $value Raw addresses.
+	 * @return string
+	 */
+	public static function sanitize_email_list( $value ): string {
+		return implode( ', ', self::email_list( (string) $value ) );
+	}
+
+	/**
+	 * Split a comma-separated address line into unique valid emails.
+	 *
+	 * @param string $value Raw addresses.
+	 * @return string[]
+	 */
+	public static function email_list( string $value ): array {
+		$parts  = preg_split( '/\s*,\s*/', $value ) ?: array();
+		$emails = array();
+		foreach ( $parts as $part ) {
+			$email = sanitize_email( trim( $part ) );
+			if ( is_email( $email ) ) {
+				$emails[] = $email;
+			}
+		}
+		return array_values( array_unique( $emails ) );
+	}
+
+	/**
 	 * Clamp a tax percentage.
 	 *
 	 * @param mixed $value Raw value.

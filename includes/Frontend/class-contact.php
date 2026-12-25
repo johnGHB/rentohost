@@ -86,11 +86,8 @@ class Contact {
 			self::redirect( 'message' );
 		}
 
-		$admin = (string) Settings::get( 'admin_email', get_option( 'admin_email' ) );
-		if ( ! is_email( $admin ) ) {
-			$admin = (string) get_option( 'admin_email' );
-		}
-		if ( ! is_email( $admin ) ) {
+		$admins = Settings::admin_recipients();
+		if ( ! $admins ) {
 			self::redirect( 'failed' );
 		}
 
@@ -105,7 +102,7 @@ class Contact {
 		add_filter( 'wp_mail_from', array( Mailer::class, 'from_email' ) );
 		add_filter( 'wp_mail_from_name', array( Mailer::class, 'from_name' ) );
 		$sent = wp_mail(
-			$admin,
+			$admins,
 			$subject,
 			$body,
 			array(

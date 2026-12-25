@@ -44,7 +44,7 @@ class SettingsPage {
 			'deposit_percent'   => 'floatval',
 			'hold_minutes'      => 'intval',
 			'min_nights'        => 'intval',
-			'admin_email'       => 'sanitize_email',
+			'admin_email'       => array( Settings::class, 'sanitize_email_list' ),
 			'from_name'         => 'sanitize_text_field',
 			'from_email'        => 'sanitize_email',
 			'stripe_pk'         => 'sanitize_text_field',
@@ -377,7 +377,12 @@ class SettingsPage {
 				<table class="form-table">
 					<tr>
 						<th><?php esc_html_e( 'Admin email', 'rentbyhosting' ); ?></th>
-						<td><input class="regular-text" name="rh[admin_email]" value="<?php echo esc_attr( $s['admin_email'] ); ?>" /></td>
+						<td>
+							<span class="rh-admin-email-field">
+								<input class="regular-text" name="rh[admin_email]" value="<?php echo esc_attr( $s['admin_email'] ); ?>" />
+								<span class="description"><?php esc_html_e( 'Separate multiple admin emails with commas.', 'rentbyhosting' ); ?></span>
+							</span>
+						</td>
 					</tr>
 					<tr>
 						<th><?php esc_html_e( 'From name / email', 'rentbyhosting' ); ?></th>

@@ -82,6 +82,28 @@
 .rh-admin .rh-rule-actions form {
 	margin: 0;
 }
+.rh-admin .rh-weekdays input:disabled {
+	cursor: not-allowed;
+}
+.rh-admin .rh-form-grid .rh-price-field,
+.rh-admin .rh-form-grid .rh-flat-rate-field {
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+	margin: 0;
+}
+.rh-admin .rh-form-grid .rh-price-field label,
+.rh-admin .rh-form-grid .rh-flat-rate-field label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.rh-admin .rh-form-grid .rh-price-field label {
+	margin-bottom: 6px;
+}
+.rh-admin .rh-form-grid .rh-flat-rate-field label {
+	min-height: 30px;
+}
 .rh-admin input[type="color"] {
 	width: 48px;
 	height: 32px;

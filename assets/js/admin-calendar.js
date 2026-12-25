@@ -255,14 +255,40 @@
 		});
 	});
 
+	function syncRangeWeekdays() {
+		if (!ruleForm) {
+			return;
+		}
+		var typeSelect = ruleForm.querySelector('select[name="rule_type"]');
+		var isRange = !typeSelect || typeSelect.value === 'range';
+		ruleForm.querySelectorAll('input[name="days[]"]').forEach(function (input) {
+			if (isRange) {
+				input.checked = true;
+				input.disabled = true;
+			} else {
+				input.disabled = false;
+			}
+		});
+	}
+
 	if (ruleForm) {
+		var typeSelect = ruleForm.querySelector('select[name="rule_type"]');
+		if (typeSelect) {
+			typeSelect.addEventListener('change', syncRangeWeekdays);
+		}
+		syncRangeWeekdays();
 		ruleForm.addEventListener('submit', function (ev) {
 			var from = startInput ? startInput.value : '';
 			var to = endInput ? endInput.value : '';
 			var daysMask = 0;
-			ruleForm.querySelectorAll('input[name="days[]"]:checked').forEach(function (input) {
-				daysMask |= parseInt(input.value, 10) || 0;
-			});
+			var typeSelect = ruleForm.querySelector('select[name="rule_type"]');
+			if (typeSelect && typeSelect.value === 'range') {
+				daysMask = 127;
+			} else {
+				ruleForm.querySelectorAll('input[name="days[]"]:checked').forEach(function (input) {
+					daysMask |= parseInt(input.value, 10) || 0;
+				});
+			}
 			if (!daysMask) {
 				daysMask = 127;
 			}

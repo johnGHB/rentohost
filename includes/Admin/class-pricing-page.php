@@ -143,11 +143,11 @@ class PricingPage {
 						<label><?php esc_html_e( 'End', 'rentbyhosting' ); ?></label>
 						<input type="date" name="end_date" value="<?php echo esc_attr( (string) ( $editing['end_date'] ?? '' ) ); ?>" required />
 					</p>
-					<p>
+					<p class="rh-price-field">
 						<label><?php esc_html_e( 'Nightly price', 'rentbyhosting' ); ?></label>
 						<input type="number" step="0.01" name="price" value="<?php echo esc_attr( isset( $editing['price'] ) ? (string) $editing['price'] : '' ); ?>" required />
 					</p>
-					<p>
+					<p class="rh-flat-rate-field">
 						<label>
 							<input type="checkbox" name="flat_rate" value="1" <?php checked( ! empty( $editing['flat_rate'] ) ); ?> />
 							<?php esc_html_e( 'Flat Rate', 'rentbyhosting' ); ?>
@@ -163,10 +163,11 @@ class PricingPage {
 					<p class="rh-weekdays">
 						<label><?php esc_html_e( 'Days of week', 'rentbyhosting' ); ?></label>
 						<?php
-						$day_mask = (int) ( $editing['days_of_week'] ?? 127 );
+						$is_range = ! $editing || 'recurring' !== (string) ( $editing['rule_type'] ?? 'range' );
+						$day_mask = $is_range ? 127 : (int) ( $editing['days_of_week'] ?? 127 );
 						foreach ( $week as $bit => $label ) :
 							?>
-							<label><input type="checkbox" name="days[]" value="<?php echo (int) $bit; ?>" <?php checked( (bool) ( $day_mask & $bit ) ); ?> /> <?php echo esc_html( $label ); ?></label>
+							<label><input type="checkbox" name="days[]" value="<?php echo (int) $bit; ?>" <?php checked( (bool) ( $day_mask & $bit ) ); ?> <?php disabled( $is_range ); ?> /> <?php echo esc_html( $label ); ?></label>
 						<?php endforeach; ?>
 					</p>
 					<p class="rh-form-actions">
@@ -237,17 +238,18 @@ class PricingPage {
 	 * @return array
 	 */
 	private static function posted_rule( int $unit_id ): array {
-		$days     = 0;
-		$selected = isset( $_POST['days'] ) ? array_map( 'intval', (array) wp_unslash( $_POST['days'] ) ) : array();
+		$days      = 0;
+		$rule_type = sanitize_key( wp_unslash( $_POST['rule_type'] ?? 'range' ) );
+		$selected  = isset( $_POST['days'] ) ? array_map( 'intval', (array) wp_unslash( $_POST['days'] ) ) : array();
 		foreach ( $selected as $bit ) {
 			$days |= $bit;
 		}
-		if ( 0 === $days ) {
+		if ( 'range' === $rule_type || 0 === $days ) {
 			$days = 127;
 		}
 		return array(
 			'accommodation_id' => $unit_id,
-			'rule_type'        => sanitize_key( wp_unslash( $_POST['rule_type'] ?? 'range' ) ),
+			'rule_type'        => $rule_type,
 			'label'            => sanitize_text_field( wp_unslash( $_POST['label'] ?? '' ) ),
 			'start_date'       => sanitize_text_field( wp_unslash( $_POST['start_date'] ?? '' ) ),
 			'end_date'         => sanitize_text_field( wp_unslash( $_POST['end_date'] ?? '' ) ),

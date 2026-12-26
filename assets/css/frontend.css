@@ -44,11 +44,24 @@
 	display: grid;
 	grid-template-columns: repeat(5, minmax(0, 1fr));
 	gap: 12px;
+	width: 100%;
+	max-width: 100%;
 	background: var(--rh-paper);
 	border: 1px solid var(--rh-line);
 	border-radius: var(--rh-radius);
 	padding: 16px;
 	box-shadow: var(--rh-shadow);
+}
+.rh-search-form > *,
+.rh-lookup-form > *,
+.rh-field,
+.rh-availability-cals,
+.rh-availability-cal,
+.rh-pricing-month,
+.rh-checkout,
+.rh-guest {
+	min-width: 0;
+	max-width: 100%;
 }
 .rh-field {
 	display: flex;
@@ -65,18 +78,24 @@
 	color: var(--rh-danger);
 	letter-spacing: 0;
 }
-.rh-app input,
+.rh-app input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
 .rh-app select,
 .rh-app textarea {
+	display: block;
 	width: 100%;
+	max-width: 100%;
+	min-width: 0;
+	height: auto;
 	border: 1px solid var(--rh-line);
 	border-radius: 8px;
 	padding: 10px 12px;
 	font: inherit;
+	line-height: 1.4;
 	background: var(--rh-white);
 	color: var(--rh-ink);
+	box-sizing: border-box;
 }
-.rh-app input:focus,
+.rh-app input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):focus,
 .rh-app select:focus,
 .rh-app textarea:focus {
 	outline: 2px solid var(--rh-gold);
@@ -119,7 +138,8 @@
 	margin: 0 0 12px;
 }
 .rh-cal-month {
-	min-width: 180px;
+	min-width: 0;
+	flex: 1 1 10rem;
 	text-align: center;
 	font-size: 0.95rem;
 	color: var(--rh-navy);
@@ -136,8 +156,10 @@
 }
 .rh-pricing-months {
 	display: grid;
-	grid-template-columns: repeat(2, minmax(220px, 1fr));
+	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 16px;
+	min-width: 0;
+	max-width: 100%;
 }
 .rh-pricing-month h2 {
 	margin: 0 0 8px;
@@ -471,8 +493,9 @@
 	margin: 4px 0 8px;
 	color: var(--rh-muted);
 }
-.rh-remember input {
+.rh-remember input[type="checkbox"] {
 	width: auto;
+	min-width: 0;
 }
 .rh-stay-list {
 	list-style: none;
@@ -745,10 +768,10 @@ span.rh-review-unit {
 }
 @media (max-width: 800px) {
 	.rh-search-form {
-		grid-template-columns: 1fr 1fr;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 	.rh-pricing-months {
-		grid-template-columns: 1fr;
+		grid-template-columns: minmax(0, 1fr);
 	}
 	.rh-field-submit { grid-column: 1 / -1; }
 	.rh-card { grid-template-columns: 1fr; }
@@ -758,5 +781,31 @@ span.rh-review-unit {
 	.rh-stay-list li { grid-template-columns: 1fr; }
 }
 @media (max-width: 520px) {
-	.rh-search-form { grid-template-columns: 1fr; }
+	.rh-app { padding: 4px; }
+	.rh-search-form {
+		grid-template-columns: minmax(0, 1fr);
+		padding: 12px;
+	}
+	.rh-availability-cal { padding: 10px 8px 12px; }
+	.rh-cal-toolbar {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		justify-items: center;
+	}
+	.rh-cal-month {
+		grid-column: 2;
+		font-size: 0.85rem;
+	}
+	.rh-pricing-today { grid-column: 1 / -1; }
+	.rh-pricing-grid th,
+	.rh-pricing-grid td {
+		height: 36px;
+		font-size: 12px;
+	}
+	.rh-search-form .rh-field-submit .rh-btn,
+	.rh-checkout .rh-btn,
+	.rh-lookup-form .rh-btn {
+		width: 100%;
+	}
+	.rh-checkout { padding: 14px; }
 }

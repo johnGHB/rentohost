@@ -124,7 +124,7 @@ class PricingPage {
 					</p>
 					<p class="rh-price-field">
 						<label><?php esc_html_e( 'Nightly price', 'rentbyhosting' ); ?></label>
-						<input type="number" min="0" step="1" name="price" value="<?php echo esc_attr( isset( $editing['price'] ) ? (string) (int) round( (float) $editing['price'] ) : '' ); ?>" required />
+						<input type="number" min="0" step="1" class="rh-rate-input" name="price" value="<?php echo esc_attr( isset( $editing['price'] ) ? (string) (int) round( max( 0, (float) $editing['price'] ) ) : '' ); ?>" required />
 					</p>
 					<p class="rh-flat-rate-field">
 						<label>
@@ -224,7 +224,7 @@ class PricingPage {
 			'start_date'       => sanitize_text_field( wp_unslash( $_POST['start_date'] ?? '' ) ),
 			'end_date'         => sanitize_text_field( wp_unslash( $_POST['end_date'] ?? '' ) ),
 			'days_of_week'     => $days,
-			'price'            => (float) round( (float) ( $_POST['price'] ?? 0 ), 0 ),
+			'price'            => max( 0, (float) round( (float) ( $_POST['price'] ?? 0 ), 0 ) ),
 			'flat_rate'        => empty( $_POST['flat_rate'] ) ? 0 : 1,
 			'priority'         => (int) ( $_POST['priority'] ?? 10 ),
 		);

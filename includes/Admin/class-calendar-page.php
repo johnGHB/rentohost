@@ -346,7 +346,7 @@ class CalendarPage {
 						<p class="rh-rate-range"></p>
 						<label>
 							<?php esc_html_e( 'Nightly price', 'rentbyhosting' ); ?>
-							<input type="number" min="0" step="1" class="rh-rate-price" />
+							<input type="number" min="0" step="1" class="rh-rate-price rh-rate-input" />
 						</label>
 						<label class="rh-rate-flat">
 							<input type="checkbox" class="rh-rate-flat-rate" value="1" />

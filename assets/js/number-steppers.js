@@ -58,11 +58,49 @@
 		syncButtons(input);
 	}
 
+	function clampMin(input) {
+		if (!input || input.min === '') {
+			return;
+		}
+		var min = parseFloat(input.min);
+		var value = parseFloat(input.value);
+		if (!isNaN(min) && !isNaN(value) && value < min) {
+			input.value = String(min);
+		}
+	}
+
+	function preventNegative(input) {
+		if (!input || input.dataset.rhMinGuard === '1') {
+			return;
+		}
+		if (input.min === '' || parseFloat(input.min) < 0) {
+			return;
+		}
+		input.dataset.rhMinGuard = '1';
+		input.addEventListener('keydown', function (event) {
+			if (event.key === '-' || event.key === 'Minus' || event.key === 'Subtract') {
+				event.preventDefault();
+			}
+		});
+		input.addEventListener('input', function () {
+			clampMin(input);
+		});
+		input.addEventListener('change', function () {
+			clampMin(input);
+		});
+		input.addEventListener('paste', function () {
+			window.setTimeout(function () {
+				clampMin(input);
+			}, 0);
+		});
+	}
+
 	function enhance(input) {
 		if (!input || input.dataset.rhStepper === '1' || input.closest('.rh-number-stepper')) {
 			return;
 		}
 		input.dataset.rhStepper = '1';
+		preventNegative(input);
 
 		var wrap = document.createElement('span');
 		wrap.className = 'rh-number-stepper';

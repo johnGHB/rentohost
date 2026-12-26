@@ -104,6 +104,7 @@ class MetaBoxes {
 	 */
 	public static function booking( \WP_Post $post ): void {
 		$base   = get_post_meta( $post->ID, '_rh_base_price', true );
+		$base   = '' === (string) $base ? '' : (string) (int) round( max( 0, (float) $base ) );
 		$max_a  = get_post_meta( $post->ID, '_rh_max_adults', true );
 		$max_c  = get_post_meta( $post->ID, '_rh_max_children', true );
 		$limits = CondoUnit::occupancy_limits( $post->ID );
@@ -113,7 +114,7 @@ class MetaBoxes {
 		<div class="rh-metabox">
 			<p>
 				<label><?php esc_html_e( 'Default nightly rate', 'rentbyhosting' ); ?></label>
-				<input type="number" step="0.01" min="0" name="rh_base_price" value="<?php echo esc_attr( $base ); ?>" />
+				<input type="number" step="1" min="0" class="rh-rate-input" name="rh_base_price" value="<?php echo esc_attr( $base ); ?>" />
 			</p>
 			<p>
 				<label><?php esc_html_e( 'Max adults', 'rentbyhosting' ); ?></label>
@@ -257,7 +258,7 @@ class MetaBoxes {
 			return;
 		}
 
-		update_post_meta( $post_id, '_rh_base_price', (float) ( $_POST['rh_base_price'] ?? 0 ) );
+		update_post_meta( $post_id, '_rh_base_price', max( 0, round( (float) ( $_POST['rh_base_price'] ?? 0 ), 0 ) ) );
 		$max_adults   = max( 1, (int) ( $_POST['rh_max_adults'] ?? 2 ) );
 		$max_children = max( 0, (int) ( $_POST['rh_max_children'] ?? 0 ) );
 		update_post_meta( $post_id, '_rh_max_adults', $max_adults );

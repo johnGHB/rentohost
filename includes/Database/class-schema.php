@@ -125,6 +125,8 @@ class Schema {
 			cancel_base decimal(12,2) NOT NULL DEFAULT 0.00,
 			cancel_refund decimal(12,2) NOT NULL DEFAULT 0.00,
 			cancel_override tinyint(1) NOT NULL DEFAULT 0,
+			satisfaction_refund decimal(12,2) NOT NULL DEFAULT 0.00,
+			refund_note text NULL,
 			created_at datetime NOT NULL,
 			updated_at datetime NOT NULL,
 			PRIMARY KEY  (id),

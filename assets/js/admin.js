@@ -218,6 +218,35 @@
 				});
 			});
 		}
+		var refundModal = document.getElementById('rh-refund-modal');
+		var refundReady = false;
+		function closeRefundModal() {
+			if (refundModal) {
+				refundModal.hidden = true;
+			}
+		}
+		function openRefundModal() {
+			if (!refundModal) {
+				return;
+			}
+			var amount = document.getElementById('rh-refund-amount');
+			var description = document.getElementById('rh-refund-description');
+			var error = document.getElementById('rh-refund-error');
+			if (amount) {
+				amount.value = '';
+			}
+			if (description) {
+				description.value = '';
+			}
+			if (error) {
+				error.hidden = true;
+				error.textContent = '';
+			}
+			refundModal.hidden = false;
+			if (amount) {
+				amount.focus();
+			}
+		}
 		if (bulkForm) {
 			bulkForm.addEventListener('submit', function (ev) {
 				var action = bulkForm.querySelector('[name="rh_bulk_action"]');
@@ -235,10 +264,58 @@
 					window.alert(i18n.bulkNone || 'Select at least one reservation.');
 					return;
 				}
+				if ('refund' === action.value && !refundReady) {
+					ev.preventDefault();
+					openRefundModal();
+					return;
+				}
 				if ('delete' === action.value && !window.confirm(i18n.bulkDelete || 'Delete the selected reservations? This cannot be undone.')) {
 					ev.preventDefault();
 				}
 			});
+		}
+		if (refundModal && bulkForm) {
+			var refundCancel = refundModal.querySelector('.rh-refund-cancel');
+			var refundSubmit = refundModal.querySelector('.rh-refund-submit');
+			if (refundCancel) {
+				refundCancel.addEventListener('click', closeRefundModal);
+			}
+			refundModal.addEventListener('click', function (ev) {
+				if (ev.target === refundModal) {
+					closeRefundModal();
+				}
+			});
+			if (refundSubmit) {
+				refundSubmit.addEventListener('click', function () {
+					var amountInput = document.getElementById('rh-refund-amount');
+					var descriptionInput = document.getElementById('rh-refund-description');
+					var amountValue = document.getElementById('rh-refund-amount-value');
+					var descriptionValue = document.getElementById('rh-refund-description-value');
+					var error = document.getElementById('rh-refund-error');
+					var amount = amountInput ? parseFloat(amountInput.value) : NaN;
+					var description = descriptionInput ? descriptionInput.value.trim() : '';
+					if (!(amount > 0) || !description) {
+						if (error) {
+							error.hidden = false;
+							error.textContent = i18n.refundNeed || 'Enter a refund amount and description.';
+						}
+						return;
+					}
+					if (amountValue) {
+						amountValue.value = String(amount);
+					}
+					if (descriptionValue) {
+						descriptionValue.value = description;
+					}
+					refundReady = true;
+					closeRefundModal();
+					if (typeof bulkForm.requestSubmit === 'function') {
+						bulkForm.requestSubmit();
+					} else {
+						bulkForm.submit();
+					}
+				});
+			}
 		}
 		var createForm = document.getElementById('rh-create-reservation');
 		if (createForm) {

@@ -88,13 +88,17 @@ class ReservationsPage {
 			wp_safe_redirect( add_query_arg( 'create', '1', self::list_url() ) );
 			exit;
 		}
-		if ( ! in_array( $bulk, array( 'confirm', 'cancel', 'delete' ), true ) ) {
+		if ( ! in_array( $bulk, array( 'confirm', 'cancel', 'delete', 'refund' ), true ) ) {
 			wp_safe_redirect( self::list_url() );
 			exit;
 		}
 
 		$ids = isset( $_POST['reservation_ids'] ) ? array_map( 'intval', (array) wp_unslash( $_POST['reservation_ids'] ) ) : array();
 		$ids = array_values( array_filter( $ids ) );
+		if ( 'refund' === $bulk ) {
+			self::handle_refund( $ids );
+			return;
+		}
 		foreach ( $ids as $id ) {
 			if ( 'confirm' === $bulk ) {
 				Engine::confirm( $id, 'manual', 'admin' );
@@ -108,6 +112,34 @@ class ReservationsPage {
 		}
 
 		wp_safe_redirect( self::list_url() );
+		exit;
+	}
+
+	/**
+	 * Record a refund on each selected reservation and email the guest and admins.
+	 *
+	 * @param int[] $ids Reservation IDs.
+	 */
+	private static function handle_refund( array $ids ): void {
+		$amount = isset( $_POST['refund_amount'] ) ? (float) wp_unslash( $_POST['refund_amount'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$note   = isset( $_POST['refund_description'] ) ? sanitize_textarea_field( wp_unslash( $_POST['refund_description'] ) ) : '';
+		if ( empty( $ids ) || $amount <= 0 || '' === $note ) {
+			wp_safe_redirect( add_query_arg( 'rh_refund_error', '1', self::list_url() ) );
+			exit;
+		}
+
+		$saved = 0;
+		foreach ( $ids as $id ) {
+			$result = Engine::refund( $id, $amount, $note );
+			if ( ! is_wp_error( $result ) ) {
+				++$saved;
+			}
+		}
+
+		$redirect = $saved
+			? add_query_arg( 'rh_refunded', (string) $saved, self::list_url() )
+			: add_query_arg( 'rh_refund_error', '1', self::list_url() );
+		wp_safe_redirect( $redirect );
 		exit;
 	}
 
@@ -188,6 +220,8 @@ class ReservationsPage {
 		$status = sanitize_key( wp_unslash( $_GET['status'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$search = sanitize_text_field( wp_unslash( $_GET['s'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$create = ! empty( $_GET['create'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$refunded = isset( $_GET['rh_refunded'] ) ? (int) $_GET['rh_refunded'] : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$refund_error = ! empty( $_GET['rh_refund_error'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$data   = Store::query(
 			array(
 				'page'     => $page,
@@ -199,6 +233,12 @@ class ReservationsPage {
 		?>
 		<div class="wrap rh-admin">
 			<h1><?php esc_html_e( 'Reservations', 'rentbyhosting' ); ?></h1>
+			<?php if ( $refunded > 0 ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php echo esc_html( sprintf( /* translators: %d: reservation count */ _n( 'Refund recorded for %d reservation.', 'Refund recorded for %d reservations.', $refunded, 'rentbyhosting' ), $refunded ) ); ?></p></div>
+			<?php endif; ?>
+			<?php if ( $refund_error ) : ?>
+				<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'Select at least one reservation and enter a refund amount and description.', 'rentbyhosting' ); ?></p></div>
+			<?php endif; ?>
 			<div class="rh-reservations-toolbar">
 				<form method="get" class="rh-inline">
 					<input type="hidden" name="page" value="rentbyhosting-reservations" />
@@ -217,6 +257,8 @@ class ReservationsPage {
 					<input type="hidden" name="status" value="<?php echo esc_attr( $status ); ?>" />
 					<input type="hidden" name="s" value="<?php echo esc_attr( $search ); ?>" />
 					<input type="hidden" name="paged" value="<?php echo esc_attr( (string) $page ); ?>" />
+					<input type="hidden" name="refund_amount" id="rh-refund-amount-value" value="" />
+					<input type="hidden" name="refund_description" id="rh-refund-description-value" value="" />
 					<label class="screen-reader-text" for="rh-reservations-bulk-action"><?php esc_html_e( 'Actions', 'rentbyhosting' ); ?></label>
 					<select name="rh_bulk_action" id="rh-reservations-bulk-action">
 						<option value=""><?php esc_html_e( 'Actions', 'rentbyhosting' ); ?></option>
@@ -224,6 +266,7 @@ class ReservationsPage {
 						<option value="confirm"><?php esc_html_e( 'Confirm', 'rentbyhosting' ); ?></option>
 						<option value="cancel"><?php esc_html_e( 'Cancel', 'rentbyhosting' ); ?></option>
 						<option value="delete"><?php esc_html_e( 'Delete', 'rentbyhosting' ); ?></option>
+						<option value="refund"><?php esc_html_e( 'Refund', 'rentbyhosting' ); ?></option>
 					</select>
 					<?php submit_button( __( 'Apply', 'rentbyhosting' ), 'secondary', '', false ); ?>
 				</form>
@@ -269,6 +312,24 @@ class ReservationsPage {
 					<?php endforeach; ?>
 				</tbody>
 			</table>
+			<div class="rh-rate-modal" id="rh-refund-modal" hidden>
+				<div class="rh-rate-dialog rh-refund-dialog" role="dialog" aria-modal="true" aria-labelledby="rh-refund-title">
+					<h2 id="rh-refund-title"><?php esc_html_e( 'Refund', 'rentbyhosting' ); ?></h2>
+					<label>
+						<?php esc_html_e( 'Refund amount', 'rentbyhosting' ); ?>
+						<input type="number" min="0.01" step="0.01" id="rh-refund-amount" />
+					</label>
+					<label>
+						<?php esc_html_e( 'Description', 'rentbyhosting' ); ?>
+						<textarea id="rh-refund-description" rows="3"></textarea>
+					</label>
+					<p class="rh-rate-error" id="rh-refund-error" hidden></p>
+					<div class="rh-rate-actions">
+						<button type="button" class="button rh-refund-cancel"><?php esc_html_e( 'Cancel', 'rentbyhosting' ); ?></button>
+						<button type="button" class="button button-primary rh-refund-submit"><?php esc_html_e( 'Submit', 'rentbyhosting' ); ?></button>
+					</div>
+				</div>
+			</div>
 		</div>
 		<?php
 	}
@@ -397,6 +458,9 @@ class ReservationsPage {
 					<tr><th><?php esc_html_e( 'Cancellation amount', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['cancel_base'] ) ); ?></td></tr>
 					<tr><th><?php esc_html_e( 'Refund due', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['cancel_refund'] ) ); ?></td></tr>
 				<?php endif; ?>
+				<?php if ( self::has_satisfaction_refund( $row ) ) : ?>
+					<tr><th><?php esc_html_e( 'Guest satisfaction refund', 'rentbyhosting' ); ?></th><td><?php echo esc_html( self::satisfaction_refund_label( $row ) ); ?></td></tr>
+				<?php endif; ?>
 			</table>
 			<?php if ( 'cancelled' === $row['status'] ) : ?>
 				<form method="post" class="rh-inline">
@@ -413,5 +477,30 @@ class ReservationsPage {
 			<?php endif; ?>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Whether a guest satisfaction refund has been stored on the reservation.
+	 *
+	 * @param array $row Reservation.
+	 * @return bool
+	 */
+	private static function has_satisfaction_refund( array $row ): bool {
+		return (float) ( $row['satisfaction_refund'] ?? 0 ) > 0 || '' !== trim( (string) ( $row['refund_note'] ?? '' ) );
+	}
+
+	/**
+	 * Guest satisfaction refund amount, with the description on the same line.
+	 *
+	 * @param array $row Reservation.
+	 * @return string
+	 */
+	private static function satisfaction_refund_label( array $row ): string {
+		$label = Settings::format_money( (float) ( $row['satisfaction_refund'] ?? 0 ) );
+		$note  = trim( (string) ( $row['refund_note'] ?? '' ) );
+		if ( '' !== $note ) {
+			$label .= ' — ' . $note;
+		}
+		return $label;
 	}
 }

@@ -661,6 +661,13 @@
 #rh-channel-modal .rh-rate-dialog {
 	width: min(420px, 100%);
 }
+.rh-refund-dialog {
+	width: min(420px, 100%);
+}
+.rh-refund-dialog textarea {
+	width: 100%;
+	min-height: 72px;
+}
 .rh-channel-details {
 	margin: 0 0 16px;
 }

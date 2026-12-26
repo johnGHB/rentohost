@@ -148,6 +148,7 @@ class Admin {
 					'bulkNone'    => __( 'Select at least one reservation.', 'rentbyhosting' ),
 					'bulkDelete'  => __( 'Delete the selected reservations? This cannot be undone.', 'rentbyhosting' ),
 					'createUnit'  => __( 'Select a condo unit.', 'rentbyhosting' ),
+					'refundNeed'  => __( 'Enter a refund amount and description.', 'rentbyhosting' ),
 				),
 			)
 		);

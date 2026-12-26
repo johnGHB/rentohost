@@ -23,6 +23,7 @@ class Mailer {
 		add_action( 'rh_reservation_created', array( __CLASS__, 'on_created' ) );
 		add_action( 'rh_reservation_confirmed', array( __CLASS__, 'on_confirmed' ), 10, 2 );
 		add_action( 'rh_reservation_cancelled', array( __CLASS__, 'on_cancelled' ), 10, 2 );
+		add_action( 'rh_reservation_refunded', array( __CLASS__, 'on_refunded' ), 10, 3 );
 	}
 
 	/**
@@ -134,6 +135,35 @@ class Mailer {
 			'guest-cancelled',
 			array( 'reason' => $reason )
 		);
+	}
+
+	/**
+	 * Refund emails to the guest and admins.
+	 *
+	 * @param array  $reservation Reservation.
+	 * @param float  $amount      Refund amount.
+	 * @param string $note        Refund description.
+	 */
+	public static function on_refunded( array $reservation, float $amount = 0, string $note = '' ): void {
+		$extra = array(
+			'amount' => $amount,
+			'note'   => $note,
+		);
+		$subject = sprintf(
+			/* translators: %s: booking code */
+			__( 'Reservation refund: %s', 'rentbyhosting' ),
+			$reservation['code']
+		);
+
+		if ( ! empty( $reservation['guest_email'] ) ) {
+			self::send(
+				$reservation['guest_email'],
+				$subject,
+				self::render( 'guest-refund', $reservation, $extra )
+			);
+		}
+
+		self::notify_admin( $reservation, $subject, 'admin-refund', $extra );
 	}
 
 	/**

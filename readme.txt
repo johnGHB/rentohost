@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.87
+Stable tag: 1.3.89
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -62,6 +62,12 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.89 =
+* Record Reservations Refund amounts on a Guest satisfaction refund line and leave Refund due for cancellation refunds
+
+= 1.3.88 =
+* Add a Reservations Refund action that records the amount and description and emails the guest and admins
 
 = 1.3.87 =
 * Fit the Accounts checkout payment buttons on one line on desktop screens

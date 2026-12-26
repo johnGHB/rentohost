@@ -385,6 +385,32 @@ class Engine {
 	}
 
 	/**
+	 * Record a manual refund amount and description, then notify the guest and admins.
+	 *
+	 * @param int    $reservation_id Reservation ID.
+	 * @param float  $amount         Refund amount.
+	 * @param string $note           Refund description.
+	 * @return array|\WP_Error
+	 */
+	public static function refund( int $reservation_id, float $amount, string $note ) {
+		$row = Store::get( $reservation_id );
+		if ( ! $row ) {
+			return new \WP_Error( 'rh_missing', __( 'Reservation not found.', 'rentbyhosting' ) );
+		}
+
+		$amount = round( max( 0, $amount ), 2 );
+		$note   = sanitize_textarea_field( $note );
+		if ( $amount <= 0 || '' === $note ) {
+			return new \WP_Error( 'rh_refund', __( 'Enter a refund amount and description.', 'rentbyhosting' ) );
+		}
+
+		Store::save_refund( $reservation_id, $amount, $note );
+		$updated = Store::get( $reservation_id );
+		do_action( 'rh_reservation_refunded', $updated, $amount, $note );
+		return $updated;
+	}
+
+	/**
 	 * Restore a pending reservation hold so checkout payment can continue.
 	 *
 	 * @param array $reservation Reservation.

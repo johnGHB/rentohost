@@ -406,7 +406,7 @@ class SettingsPage {
 						<th><?php esc_html_e( 'Venmo ID', 'rentbyhosting' ); ?></th>
 						<td>
 							<input class="regular-text" name="rh[venmo_id]" value="<?php echo esc_attr( $s['venmo_id'] ?? '' ); ?>" />
-							<p class="description"><?php esc_html_e( 'Venmo username guests should pay. Pay Now (Venmo) is always shown at checkout. Guests see an error if this is blank. Checkout opens the Venmo payment website, then returns here to continue processing.', 'rentbyhosting' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Venmo username guests should pay, such as rentbyhosting. Do not add .com. Pay Now (Venmo) is always shown at checkout. Guests see an error if this is blank. Checkout opens the Venmo payment website, then returns here to continue processing.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
 				</table>

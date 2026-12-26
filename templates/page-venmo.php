@@ -16,14 +16,6 @@ if ( $reservation && ! $returned && ( '' === $cookie || empty( $_COOKIE[ $cookie
 		setcookie( $cookie, '1', time() + HOUR_IN_SECONDS, COOKIEPATH ? COOKIEPATH : '/', COOKIE_DOMAIN, is_ssl(), true );
 	}
 	$venmo_url = \RentByHosting\Payments\Venmo::payment_url( $reservation );
-	$return    = add_query_arg( 'rh_venmo_return', '1', \RentByHosting\Payments\Venmo::handoff_url( $reservation ) );
-	$venmo_url = add_query_arg(
-		array(
-			'return_url' => $return,
-			'cancel_url' => \RentByHosting\Payments\Venmo::cancel_url( $reservation ),
-		),
-		$venmo_url
-	);
 	wp_redirect( $venmo_url ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect
 	exit;
 }

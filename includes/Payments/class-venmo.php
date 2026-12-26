@@ -35,14 +35,63 @@ class Venmo {
 	}
 
 	/**
-	 * Normalize a Venmo username, email, or phone.
+	 * Normalize a Venmo username, email, phone, or profile URL.
 	 *
 	 * @param mixed $value Raw Venmo ID.
 	 * @return string
 	 */
 	public static function sanitize_identity( $value ): string {
 		$id = trim( sanitize_text_field( (string) $value ) );
-		return ltrim( $id, '@' );
+		if ( '' === $id ) {
+			return '';
+		}
+
+		if ( preg_match( '#(?:https?://)?(?:www\.)?(?:account\.)?venmo\.com/#i', $id ) ) {
+			$url = $id;
+			if ( ! preg_match( '#^https?://#i', $url ) ) {
+				$url = 'https://' . ltrim( $url, '/' );
+			}
+			$parts = wp_parse_url( $url );
+			if ( ! empty( $parts['query'] ) ) {
+				$query = array();
+				parse_str( (string) $parts['query'], $query );
+				if ( ! empty( $query['recipients'] ) ) {
+					$id = (string) $query['recipients'];
+				}
+			}
+			if ( $id === trim( sanitize_text_field( (string) $value ) ) && ! empty( $parts['path'] ) ) {
+				$segments = array_values( array_filter( explode( '/', trim( (string) $parts['path'], '/' ) ) ) );
+				if ( $segments ) {
+					$last = (string) end( $segments );
+					if ( 'u' === strtolower( (string) ( $segments[0] ?? '' ) ) && ! empty( $segments[1] ) ) {
+						$id = (string) $segments[1];
+					} elseif ( ! in_array( strtolower( $last ), array( 'pay', 'payment-link', 'u', 'account', 'code' ), true ) ) {
+						$id = $last;
+					}
+				}
+			}
+			$id = trim( $id );
+		}
+
+		$id = ltrim( $id, '@' );
+		$id = trim( $id );
+
+		if ( is_email( $id ) ) {
+			return $id;
+		}
+
+		$digits = preg_replace( '/\D+/', '', $id );
+		if ( is_string( $digits ) && strlen( $digits ) >= 10 && preg_match( '/^[+\d\s().-]+$/', $id ) ) {
+			return $digits;
+		}
+
+		// Venmo usernames cannot contain dots. A website-style suffix such as .com is not part of the handle.
+		if ( preg_match( '/^([A-Za-z0-9_-]{5,30})\.[A-Za-z]{2,}$/', $id, $matches ) ) {
+			$id = $matches[1];
+		}
+
+		$id = preg_replace( '/[^A-Za-z0-9_-]/', '', $id );
+		return is_string( $id ) ? $id : '';
 	}
 
 	/**
@@ -90,11 +139,12 @@ class Venmo {
 
 		return add_query_arg(
 			array(
-				'txn'    => 'pay',
-				'amount' => number_format( (float) $reservation['amount_due'], 2, '.', '' ),
-				'note'   => $note,
+				'txn'        => 'pay',
+				'recipients' => self::identity(),
+				'amount'     => number_format( (float) $reservation['amount_due'], 2, '.', '' ),
+				'note'       => $note,
 			),
-			'https://venmo.com/' . rawurlencode( self::identity() )
+			'https://account.venmo.com/payment-link'
 		);
 	}
 

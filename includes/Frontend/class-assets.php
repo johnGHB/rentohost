@@ -94,6 +94,7 @@ class Assets {
 					'continue'    => __( 'Continue', 'rentbyhosting' ),
 					'back'        => __( 'Back', 'rentbyhosting' ),
 					'pay'         => __( 'Pay now', 'rentbyhosting' ),
+					'payNow'      => __( 'Pay Now', 'rentbyhosting' ),
 					'payStripe'   => __( 'Pay Now (Stripe)', 'rentbyhosting' ),
 					'payPaypal'   => __( 'Pay Now (PayPal)', 'rentbyhosting' ),
 					'payZelle'    => __( 'Pay Now (Zelle)', 'rentbyhosting' ),

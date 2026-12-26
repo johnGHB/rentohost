@@ -646,6 +646,10 @@
 				startPay(method);
 			});
 			paypalNote.querySelector('.rh-paypal-cancel').addEventListener('click', function () {
+				if (root.classList.contains('rh-account')) {
+					closeAccountCheckout(root);
+					return;
+				}
 				abandonCheckout(root, true);
 			});
 		}
@@ -685,11 +689,19 @@
 					showZelleNote(box, reservation, pay);
 				}
 			}).catch(function (err) {
+				if (root.classList.contains('rh-account')) {
+					showAlert(root, err.message, box);
+					return;
+				}
 				openCheckout(root, item, stay, err.message);
 			});
 		}
 
 		box.querySelector('.rh-back').addEventListener('click', function () {
+			if (root.classList.contains('rh-account')) {
+				closeAccountCheckout(root);
+				return;
+			}
 			abandonCheckout(root, false);
 		});
 
@@ -1153,6 +1165,67 @@
 		});
 	}
 
+	function closeAccountCheckout(root) {
+		var box = qs(root, '.rh-checkout');
+		if (box) {
+			box.hidden = true;
+			box.innerHTML = '';
+		}
+		root.querySelectorAll('.rh-account-head, .rh-account-card').forEach(function (el) {
+			el.hidden = false;
+		});
+		setReservationCode(root, '');
+		showAlert(root, '');
+	}
+
+	function openAccountCheckout(root, code) {
+		var box = qs(root, '.rh-checkout');
+		if (!box) {
+			return;
+		}
+		showAlert(root, '');
+		refreshNonce().then(function (nonce) {
+			return request('checkout/resume', {
+				method: 'POST',
+				body: {
+					nonce: nonce,
+					code: code
+				}
+			});
+		}).then(function (result) {
+			root.querySelectorAll('.rh-account-head, .rh-account-card').forEach(function (el) {
+				el.hidden = true;
+			});
+			box.hidden = false;
+			afterCheckout(root, box, result, {
+				id: result.reservation.accommodation_id,
+				title: result.reservation.accommodation_title
+			}, {
+				check_in: result.reservation.check_in,
+				check_out: result.reservation.check_out,
+				adults: result.reservation.adults,
+				children: result.reservation.children
+			});
+			if (box.scrollIntoView) {
+				box.scrollIntoView({ block: 'start' });
+			}
+		}).catch(function (err) {
+			showAlert(root, err.message);
+		});
+	}
+
+	function bindAccount(root) {
+		var box = qs(root, '.rh-checkout');
+		if (!box) {
+			return;
+		}
+		root.querySelectorAll('.rh-account-pay').forEach(function (btn) {
+			btn.addEventListener('click', function () {
+				openAccountCheckout(root, btn.getAttribute('data-code') || '');
+			});
+		});
+	}
+
 	function bindConfirm(root) {
 		var code = root.getAttribute('data-code');
 		function paint(row) {
@@ -1193,6 +1266,7 @@
 		}
 		document.querySelectorAll('[data-rh-wizard="search"]').forEach(bindSearch);
 		document.querySelectorAll('[data-rh-wizard="confirm"]').forEach(bindConfirm);
+		document.querySelectorAll('.rh-account').forEach(bindAccount);
 		handleAbandonedGateway(false);
 	});
 	window.addEventListener('pageshow', function (ev) {

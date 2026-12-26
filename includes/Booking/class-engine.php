@@ -385,6 +385,140 @@ class Engine {
 	}
 
 	/**
+	 * Restore a pending reservation hold so checkout payment can continue.
+	 *
+	 * @param array $reservation Reservation.
+	 * @return array|\WP_Error
+	 */
+	public static function resume_pending( array $reservation ) {
+		if ( 'pending' !== ( $reservation['status'] ?? '' ) ) {
+			return new \WP_Error( 'rh_pay', __( 'This reservation cannot be paid.', 'rentbyhosting' ), array( 'status' => 400 ) );
+		}
+
+		Ledger::expire_holds();
+
+		$reservation_id = (int) $reservation['id'];
+		$mins           = max( 5, (int) Settings::get( 'hold_minutes', 15 ) );
+		$expires_at     = get_date_from_gmt( gmdate( 'Y-m-d H:i:s', time() + ( $mins * MINUTE_IN_SECONDS ) ) );
+		$hold_count     = self::hold_count( $reservation_id );
+
+		if ( $hold_count > 0 ) {
+			self::extend_hold( $reservation_id, $expires_at );
+		} else {
+			$restored = self::restore_hold( $reservation, $expires_at );
+			if ( is_wp_error( $restored ) ) {
+				return $restored;
+			}
+		}
+
+		Store::touch( $reservation_id );
+		$updated = Store::get( $reservation_id );
+		return $updated ? $updated : $reservation;
+	}
+
+	/**
+	 * Count active hold rows for a reservation.
+	 *
+	 * @param int $reservation_id Reservation ID.
+	 * @return int
+	 */
+	private static function hold_count( int $reservation_id ): int {
+		global $wpdb;
+
+		return (int) $wpdb->get_var(
+			$wpdb->prepare(
+				'SELECT COUNT(*) FROM ' . Schema::table( 'ledger' ) . ' WHERE reservation_id = %d AND status = %s',
+				$reservation_id,
+				'hold'
+			)
+		);
+	}
+
+	/**
+	 * Extend an existing pending hold.
+	 *
+	 * @param int    $reservation_id Reservation ID.
+	 * @param string $expires_at     Local expiry.
+	 */
+	private static function extend_hold( int $reservation_id, string $expires_at ): void {
+		global $wpdb;
+
+		$wpdb->update(
+			Schema::table( 'ledger' ),
+			array( 'expires_at' => $expires_at ),
+			array(
+				'reservation_id' => $reservation_id,
+				'status'         => 'hold',
+			),
+			array( '%s' ),
+			array( '%d', '%s' )
+		);
+	}
+
+	/**
+	 * Recreate a hold for a pending reservation when the earlier hold expired.
+	 *
+	 * @param array  $reservation Reservation.
+	 * @param string $expires_at  Local expiry.
+	 * @return true|\WP_Error
+	 */
+	private static function restore_hold( array $reservation, string $expires_at ) {
+		global $wpdb;
+
+		$unit_id = (int) ( $reservation['unit_id'] ?? 0 );
+		$nights  = Dates::nights( (string) $reservation['check_in'], (string) $reservation['check_out'] );
+		$token   = (string) ( $reservation['hold_token'] ?? '' );
+		if ( '' === $token ) {
+			$token = wp_generate_password( 32, false, false );
+			$wpdb->update(
+				Schema::table( 'reservations' ),
+				array( 'hold_token' => $token ),
+				array( 'id' => (int) $reservation['id'] ),
+				array( '%s' ),
+				array( '%d' )
+			);
+		}
+
+		if ( $unit_id <= 0 || empty( $nights ) || self::unit_nights_taken( $unit_id, $nights, (int) $reservation['id'] ) ) {
+			return new \WP_Error( 'rh_sold_out', __( 'That stay is no longer available. Please search again.', 'rentbyhosting' ), array( 'status' => 409 ) );
+		}
+
+		$ok = Ledger::insert_nights( $unit_id, $nights, 'hold', 'direct', (int) $reservation['id'], $expires_at, $token );
+		if ( ! $ok ) {
+			return new \WP_Error( 'rh_lock_failed', __( 'Could not lock inventory. Please try again.', 'rentbyhosting' ), array( 'status' => 409 ) );
+		}
+
+		return true;
+	}
+
+	/**
+	 * Whether another booking already occupies any night on this unit.
+	 *
+	 * @param int      $unit_id         Unit ID.
+	 * @param string[] $nights          Night dates.
+	 * @param int      $reservation_id  Reservation being restored.
+	 * @return bool
+	 */
+	private static function unit_nights_taken( int $unit_id, array $nights, int $reservation_id ): bool {
+		global $wpdb;
+
+		$ledger   = Schema::table( 'ledger' );
+		$now      = current_time( 'mysql' );
+		$night_ph = implode( ',', array_fill( 0, count( $nights ), '%s' ) );
+		$sql      = $wpdb->prepare(
+			"SELECT COUNT(*) FROM {$ledger}
+			WHERE unit_id = %d
+			AND stay_date IN ({$night_ph})
+			AND reservation_id <> %d
+			AND status IN ('booked','hold','blocked')
+			AND (status <> 'hold' OR expires_at IS NULL OR expires_at > %s)",
+			array_merge( array( $unit_id ), $nights, array( $reservation_id, $now ) )
+		); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		return (int) $wpdb->get_var( $sql ) > 0; // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+	}
+
+	/**
 	 * Drop an unpaid pending reservation after a checkout payment error.
 	 *
 	 * @param int $reservation_id Reservation ID.

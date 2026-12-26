@@ -573,6 +573,14 @@
 }
 .rh-stay-cancel p { margin: 0; }
 .rh-stay-cancel form { margin: 0; }
+.rh-stay-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-left: auto;
+}
+.rh-account-checkout { margin-top: 16px; }
 .rh-alert-ok {
 	background: #f0fff4;
 	color: #276749;

@@ -127,6 +127,16 @@ class Controller {
 
 		register_rest_route(
 			self::NS,
+			'/checkout/resume',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( __CLASS__, 'resume' ),
+				'permission_callback' => '__return_true',
+			)
+		);
+
+		register_rest_route(
+			self::NS,
 			'/checkout/pay',
 			array(
 				'methods'             => 'POST',
@@ -429,6 +439,40 @@ class Controller {
 				'reservation'         => $row,
 				'quote'               => PayPal::quote_from_reservation( $row ),
 				'paypal_fee_percent'  => PayPal::fee_percent(),
+			)
+		);
+	}
+
+	/**
+	 * Restore checkout for a pending reservation owned by the logged-in guest.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public static function resume( \WP_REST_Request $request ) {
+		$params = self::payload( $request );
+		if ( ! self::valid_checkout_nonce( $request ) ) {
+			return new \WP_Error( 'rh_nonce', __( 'Session expired. Please refresh and try again.', 'rentbyhosting' ), array( 'status' => 403 ) );
+		}
+		if ( ! is_user_logged_in() ) {
+			return new \WP_Error( 'rh_login', __( 'Log in to continue payment.', 'rentbyhosting' ), array( 'status' => 401 ) );
+		}
+
+		$code = sanitize_text_field( $params['code'] ?? '' );
+		$row  = $code ? Store::get_by_code( $code ) : null;
+		if ( ! $row || ! \RentByHosting\Booking\Cancellation::guest_owns( $row, wp_get_current_user() ) ) {
+			return new \WP_Error( 'rh_pay', __( 'This reservation cannot be paid.', 'rentbyhosting' ), array( 'status' => 403 ) );
+		}
+
+		$result = BookingEngine::resume_pending( $row );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		return rest_ensure_response(
+			array(
+				'reservation' => $result,
+				'quote'       => PayPal::quote_from_reservation( $result ),
 			)
 		);
 	}

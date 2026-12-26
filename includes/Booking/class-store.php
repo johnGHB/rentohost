@@ -264,6 +264,22 @@ class Store {
 	}
 
 	/**
+	 * Refresh the reservation updated time.
+	 *
+	 * @param int $id Reservation ID.
+	 */
+	public static function touch( int $id ): void {
+		global $wpdb;
+		$wpdb->update(
+			Schema::table( 'reservations' ),
+			array( 'updated_at' => current_time( 'mysql' ) ),
+			array( 'id' => $id ),
+			array( '%s' ),
+			array( '%d' )
+		);
+	}
+
+	/**
 	 * Update status.
 	 *
 	 * @param int    $id     ID.

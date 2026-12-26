@@ -17,6 +17,8 @@ $page_url = is_singular() ? (string) get_permalink() : home_url( '/' );
 <div class="rh-app rh-account">
 	<?php if ( $notice ) : ?>
 		<div class="rh-alert<?php echo 'error' === $notice['type'] ? '' : ' rh-alert-ok'; ?>"><?php echo esc_html( $notice['text'] ); ?></div>
+	<?php else : ?>
+		<div class="rh-alert" hidden></div>
 	<?php endif; ?>
 
 	<?php if ( is_user_logged_in() ) : ?>
@@ -51,6 +53,7 @@ $page_url = is_singular() ? (string) get_permalink() : home_url( '/' );
 						<?php
 						$cancellable = Cancellation::is_cancellable( $row );
 						$quote       = $cancellable ? Cancellation::quote( $row ) : null;
+						$pending     = 'pending' === (string) $row['status'];
 						?>
 						<li>
 							<strong><?php echo esc_html( $row['code'] ); ?></strong>
@@ -73,26 +76,42 @@ $page_url = is_singular() ? (string) get_permalink() : home_url( '/' );
 								</span>
 							<?php elseif ( in_array( (string) $row['status'], array( 'pending', 'confirmed' ), true ) && Cancellation::is_post_check_in( $row, new \DateTimeImmutable( 'now', wp_timezone() ) ) ) : ?>
 								<span class="rh-stay-refund rh-muted"><?php esc_html_e( 'After check-in, only an administrator can cancel this reservation.', 'rentbyhosting' ); ?></span>
-							<?php elseif ( $cancellable && $quote ) : ?>
+								<?php if ( $pending ) : ?>
+									<div class="rh-stay-cancel">
+										<div class="rh-stay-actions">
+											<button type="button" class="rh-btn rh-btn-primary rh-account-pay" data-code="<?php echo esc_attr( (string) $row['code'] ); ?>"><?php esc_html_e( 'Pay Now', 'rentbyhosting' ); ?></button>
+										</div>
+									</div>
+								<?php endif; ?>
+							<?php elseif ( $pending || ( $cancellable && $quote ) ) : ?>
 								<div class="rh-stay-cancel">
-									<p class="rh-muted">
-										<?php
-										echo esc_html(
-											sprintf(
-												/* translators: 1: percent, 2: refund amount */
-												__( 'Cancel now to return %1$s%% (%2$s).', 'rentbyhosting' ),
-												rtrim( rtrim( number_format_i18n( (float) $quote['percent'], 2 ), '0' ), '.' ),
-												Settings::format_money( (float) $quote['refund'] )
-											)
-										);
-										?>
-									</p>
-									<form method="post" action="<?php echo esc_url( $page_url ); ?>" onsubmit="return confirm('<?php echo esc_js( __( 'Cancel this reservation?', 'rentbyhosting' ) ); ?>');">
-										<input type="hidden" name="rh_account_action" value="cancel" />
-										<input type="hidden" name="reservation_id" value="<?php echo esc_attr( (string) $row['id'] ); ?>" />
-										<?php wp_nonce_field( 'rh_account', 'rh_account_nonce' ); ?>
-										<button type="submit" class="rh-btn rh-btn-ghost"><?php esc_html_e( 'Cancel reservation', 'rentbyhosting' ); ?></button>
-									</form>
+									<?php if ( $cancellable && $quote ) : ?>
+										<p class="rh-muted">
+											<?php
+											echo esc_html(
+												sprintf(
+													/* translators: 1: percent, 2: refund amount */
+													__( 'Cancel now to return %1$s%% (%2$s).', 'rentbyhosting' ),
+													rtrim( rtrim( number_format_i18n( (float) $quote['percent'], 2 ), '0' ), '.' ),
+													Settings::format_money( (float) $quote['refund'] )
+												)
+											);
+											?>
+										</p>
+									<?php endif; ?>
+									<div class="rh-stay-actions">
+										<?php if ( $pending ) : ?>
+											<button type="button" class="rh-btn rh-btn-primary rh-account-pay" data-code="<?php echo esc_attr( (string) $row['code'] ); ?>"><?php esc_html_e( 'Pay Now', 'rentbyhosting' ); ?></button>
+										<?php endif; ?>
+										<?php if ( $cancellable && $quote ) : ?>
+											<form method="post" action="<?php echo esc_url( $page_url ); ?>" onsubmit="return confirm('<?php echo esc_js( __( 'Cancel this reservation?', 'rentbyhosting' ) ); ?>');">
+												<input type="hidden" name="rh_account_action" value="cancel" />
+												<input type="hidden" name="reservation_id" value="<?php echo esc_attr( (string) $row['id'] ); ?>" />
+												<?php wp_nonce_field( 'rh_account', 'rh_account_nonce' ); ?>
+												<button type="submit" class="rh-btn rh-btn-ghost"><?php esc_html_e( 'Cancel reservation', 'rentbyhosting' ); ?></button>
+											</form>
+										<?php endif; ?>
+									</div>
 								</div>
 							<?php endif; ?>
 						</li>
@@ -100,6 +119,7 @@ $page_url = is_singular() ? (string) get_permalink() : home_url( '/' );
 				</ul>
 			<?php endif; ?>
 		</div>
+		<div class="rh-checkout rh-account-checkout" hidden></div>
 	<?php else : ?>
 		<h2 class="rh-heading"><?php esc_html_e( 'My account', 'rentbyhosting' ); ?></h2>
 		<p class="rh-muted"><?php esc_html_e( 'Log in to see your reservations, or create an account.', 'rentbyhosting' ); ?></p>

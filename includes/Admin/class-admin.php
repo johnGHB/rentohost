@@ -80,7 +80,8 @@ class Admin {
 
 		wp_enqueue_style( 'rh-admin', RENTBYHOSTING_URL . 'assets/css/admin.css', array(), RENTBYHOSTING_VERSION );
 		wp_enqueue_media();
-		wp_enqueue_script( 'rh-admin', RENTBYHOSTING_URL . 'assets/js/admin.js', array( 'jquery' ), RENTBYHOSTING_VERSION, true );
+		wp_enqueue_script( 'rh-number-steppers', RENTBYHOSTING_URL . 'assets/js/number-steppers.js', array(), RENTBYHOSTING_VERSION, true );
+		wp_enqueue_script( 'rh-admin', RENTBYHOSTING_URL . 'assets/js/admin.js', array( 'jquery', 'rh-number-steppers' ), RENTBYHOSTING_VERSION, true );
 
 		if ( false !== strpos( $hook, 'rentbyhosting-pricing' ) || false !== strpos( $hook, 'rentbyhosting-calendar' ) ) {
 			$reserved = array();

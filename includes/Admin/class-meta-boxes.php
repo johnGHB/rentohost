@@ -117,19 +117,19 @@ class MetaBoxes {
 			</p>
 			<p>
 				<label><?php esc_html_e( 'Max adults', 'rentbyhosting' ); ?></label>
-				<input type="number" min="1" name="rh_max_adults" value="<?php echo esc_attr( $max_a ?: 2 ); ?>" />
+				<input type="number" min="1" step="1" name="rh_max_adults" value="<?php echo esc_attr( $max_a ?: 2 ); ?>" />
 			</p>
 			<p>
 				<label><?php esc_html_e( 'Max children', 'rentbyhosting' ); ?></label>
-				<input type="number" min="0" name="rh_max_children" value="<?php echo esc_attr( $max_c ?: 0 ); ?>" />
+				<input type="number" min="0" step="1" name="rh_max_children" value="<?php echo esc_attr( $max_c ?: 0 ); ?>" />
 			</p>
 			<p>
 				<label><?php esc_html_e( 'Max guests', 'rentbyhosting' ); ?></label>
-				<input type="number" min="1" name="rh_max_guests" value="<?php echo esc_attr( (string) $limits['guests'] ); ?>" />
+				<input type="number" min="1" step="1" name="rh_max_guests" value="<?php echo esc_attr( (string) $limits['guests'] ); ?>" />
 			</p>
 			<p>
 				<label><?php esc_html_e( 'Minimum nights', 'rentbyhosting' ); ?></label>
-				<input type="number" min="1" name="rh_min_nights" value="<?php echo esc_attr( $min ?: 1 ); ?>" />
+				<input type="number" min="1" step="1" name="rh_min_nights" value="<?php echo esc_attr( $min ?: 1 ); ?>" />
 			</p>
 			<p>
 				<label><?php esc_html_e( 'Inventory status', 'rentbyhosting' ); ?></label>

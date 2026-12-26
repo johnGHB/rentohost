@@ -161,18 +161,18 @@ class SettingsPage {
 					</tr>
 					<tr>
 						<th><?php esc_html_e( 'Default minimum nights', 'rentbyhosting' ); ?></th>
-						<td><input type="number" min="1" name="rh[min_nights]" value="<?php echo esc_attr( $s['min_nights'] ); ?>" /></td>
+						<td><input type="number" min="1" step="1" name="rh[min_nights]" value="<?php echo esc_attr( $s['min_nights'] ); ?>" /></td>
 					</tr>
 					<tr>
 						<th><?php esc_html_e( 'Max Reservation Nights', 'rentbyhosting' ); ?></th>
 						<td>
-							<input type="number" min="0" name="rh[max_nights]" value="<?php echo esc_attr( (string) ( $s['max_nights'] ?? 180 ) ); ?>" />
+							<input type="number" min="0" step="1" name="rh[max_nights]" value="<?php echo esc_attr( (string) ( $s['max_nights'] ?? 180 ) ); ?>" />
 							<p class="description"><?php esc_html_e( 'Longest stay allowed at checkout. Default is 180 nights. Set to 0 for no maximum.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
 					<tr>
 						<th><?php esc_html_e( 'Inventory hold (minutes)', 'rentbyhosting' ); ?></th>
-						<td><input type="number" min="5" name="rh[hold_minutes]" value="<?php echo esc_attr( $s['hold_minutes'] ); ?>" /></td>
+						<td><input type="number" min="5" step="1" name="rh[hold_minutes]" value="<?php echo esc_attr( $s['hold_minutes'] ); ?>" /></td>
 					</tr>
 					<tr>
 						<th><?php esc_html_e( 'Calendar color', 'rentbyhosting' ); ?></th>

@@ -135,7 +135,7 @@ class PricingPage {
 					<p class="rh-priority-field">
 						<label><?php esc_html_e( 'Priority', 'rentbyhosting' ); ?></label>
 						<span class="rh-priority-input">
-							<input type="number" name="priority" value="<?php echo esc_attr( (string) ( $editing['priority'] ?? 10 ) ); ?>" />
+							<input type="number" min="0" step="1" name="priority" value="<?php echo esc_attr( (string) ( $editing['priority'] ?? 10 ) ); ?>" />
 							<span class="description"><?php esc_html_e( 'A priority of 20, 30, 40, etc. is higher than 10', 'rentbyhosting' ); ?></span>
 						</span>
 					</p>

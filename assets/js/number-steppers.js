@@ -1,0 +1,132 @@
+(function () {
+	'use strict';
+
+	var SELECTOR = '.rh-app input[type="number"], .rh-admin input[type="number"], .post-type-rh_condo_unit input[type="number"]';
+
+	function syncButtons(input) {
+		var wrap = input.closest('.rh-number-stepper');
+		if (!wrap) {
+			return;
+		}
+		var disabled = input.disabled || input.readOnly;
+		wrap.querySelectorAll('button').forEach(function (button) {
+			button.disabled = disabled;
+		});
+	}
+
+	function stepInput(input, direction) {
+		if (input.disabled || input.readOnly) {
+			return;
+		}
+		try {
+			if (direction > 0) {
+				input.stepUp();
+			} else {
+				input.stepDown();
+			}
+		} catch (err) {
+			var step = parseFloat(input.step);
+			if (!step || step <= 0) {
+				step = 1;
+			}
+			var next = (parseFloat(input.value) || 0) + direction * step;
+			if (input.min !== '' && next < parseFloat(input.min)) {
+				next = parseFloat(input.min);
+			}
+			if (input.max !== '' && next > parseFloat(input.max)) {
+				next = parseFloat(input.max);
+			}
+			input.value = String(next);
+		}
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		input.dispatchEvent(new Event('change', { bubbles: true }));
+		syncButtons(input);
+	}
+
+	function enhance(input) {
+		if (!input || input.dataset.rhStepper === '1' || input.closest('.rh-number-stepper')) {
+			return;
+		}
+		input.dataset.rhStepper = '1';
+
+		var wrap = document.createElement('span');
+		wrap.className = 'rh-number-stepper';
+		input.parentNode.insertBefore(wrap, input);
+		wrap.appendChild(input);
+
+		var controls = document.createElement('span');
+		controls.className = 'rh-number-stepper-btns';
+
+		var up = document.createElement('button');
+		up.type = 'button';
+		up.className = 'rh-number-stepper-up';
+		up.setAttribute('aria-label', 'Increase');
+		up.tabIndex = -1;
+		up.textContent = '▲';
+
+		var down = document.createElement('button');
+		down.type = 'button';
+		down.className = 'rh-number-stepper-down';
+		down.setAttribute('aria-label', 'Decrease');
+		down.tabIndex = -1;
+		down.textContent = '▼';
+
+		up.addEventListener('click', function (event) {
+			event.preventDefault();
+			stepInput(input, 1);
+			input.focus();
+		});
+		down.addEventListener('click', function (event) {
+			event.preventDefault();
+			stepInput(input, -1);
+			input.focus();
+		});
+
+		controls.appendChild(up);
+		controls.appendChild(down);
+		wrap.appendChild(controls);
+		syncButtons(input);
+	}
+
+	function enhanceAll(root) {
+		(root || document).querySelectorAll(SELECTOR).forEach(enhance);
+	}
+
+	function start() {
+		enhanceAll(document);
+		if (!window.MutationObserver) {
+			return;
+		}
+		var observer = new MutationObserver(function (mutations) {
+			mutations.forEach(function (mutation) {
+				if (mutation.type === 'attributes' && mutation.target.matches && mutation.target.matches('input[type="number"]')) {
+					syncButtons(mutation.target);
+					return;
+				}
+				mutation.addedNodes.forEach(function (node) {
+					if (node.nodeType !== 1) {
+						return;
+					}
+					if (node.matches && node.matches(SELECTOR)) {
+						enhance(node);
+					}
+					if (node.querySelectorAll) {
+						enhanceAll(node);
+					}
+				});
+			});
+		});
+		observer.observe(document.documentElement, {
+			childList: true,
+			subtree: true,
+			attributes: true,
+			attributeFilter: ['disabled', 'readonly']
+		});
+	}
+
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', start);
+	} else {
+		start();
+	}
+})();

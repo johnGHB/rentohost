@@ -1,4 +1,67 @@
 /* RentByHosting admin — scoped to plugin screens */
+.rh-admin .rh-number-stepper,
+.post-type-rh_condo_unit .rh-number-stepper {
+	display: inline-flex;
+	align-items: stretch;
+	vertical-align: middle;
+	max-width: 100%;
+}
+.rh-admin .rh-number-stepper input[type="number"],
+.post-type-rh_condo_unit .rh-number-stepper input[type="number"] {
+	min-height: 36px;
+	border-top-right-radius: 0;
+	border-bottom-right-radius: 0;
+	-moz-appearance: textfield;
+	appearance: textfield;
+}
+.rh-admin .rh-number-stepper input[type="number"]::-webkit-inner-spin-button,
+.rh-admin .rh-number-stepper input[type="number"]::-webkit-outer-spin-button,
+.post-type-rh_condo_unit .rh-number-stepper input[type="number"]::-webkit-inner-spin-button,
+.post-type-rh_condo_unit .rh-number-stepper input[type="number"]::-webkit-outer-spin-button {
+	-webkit-appearance: none;
+	margin: 0;
+}
+.rh-admin .rh-number-stepper-btns,
+.post-type-rh_condo_unit .rh-number-stepper-btns {
+	display: flex;
+	flex-direction: column;
+	width: 36px;
+	flex: 0 0 36px;
+	border: 1px solid #8c8f94;
+	border-left: 0;
+	border-radius: 0 4px 4px 0;
+	overflow: hidden;
+	background: #f6f7f7;
+}
+.rh-admin .rh-number-stepper-btns button,
+.post-type-rh_condo_unit .rh-number-stepper-btns button {
+	flex: 1 1 50%;
+	min-height: 18px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: #1d2327;
+	font-size: 15px;
+	line-height: 1;
+	cursor: pointer;
+}
+.rh-admin .rh-number-stepper-btns button + button,
+.post-type-rh_condo_unit .rh-number-stepper-btns button + button {
+	border-top: 1px solid #8c8f94;
+}
+.rh-admin .rh-number-stepper-btns button:hover,
+.rh-admin .rh-number-stepper-btns button:focus,
+.post-type-rh_condo_unit .rh-number-stepper-btns button:hover,
+.post-type-rh_condo_unit .rh-number-stepper-btns button:focus {
+	background: #fff;
+	outline: none;
+}
+.rh-admin .rh-number-stepper-btns button:disabled,
+.post-type-rh_condo_unit .rh-number-stepper-btns button:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
 .rh-admin .rh-cards {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));

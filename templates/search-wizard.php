@@ -43,11 +43,11 @@ if ( $condo_id ) {
 		</div>
 		<div class="rh-field">
 			<label for="rh-adults"><?php esc_html_e( 'Adults', 'rentbyhosting' ); ?></label>
-			<input id="rh-adults" type="number" name="adults" min="1" max="20" value="2" />
+			<input id="rh-adults" type="number" name="adults" min="1" max="20" step="1" value="2" />
 		</div>
 		<div class="rh-field">
 			<label for="rh-children"><?php esc_html_e( 'Children', 'rentbyhosting' ); ?></label>
-			<input id="rh-children" type="number" name="children" min="0" max="20" value="0" />
+			<input id="rh-children" type="number" name="children" min="0" max="20" step="1" value="0" />
 		</div>
 		<?php if ( $calendar_units ) : ?>
 			<div class="rh-availability-cals" data-rh-availability>

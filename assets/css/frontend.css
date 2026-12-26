@@ -108,6 +108,61 @@
 	min-width: 0;
 	box-sizing: border-box;
 }
+.rh-app .rh-number-stepper {
+	display: flex;
+	align-items: stretch;
+	width: 100%;
+	max-width: 100%;
+	min-width: 0;
+}
+.rh-app .rh-number-stepper input[type="number"] {
+	flex: 1 1 auto;
+	width: auto;
+	border-top-right-radius: 0;
+	border-bottom-right-radius: 0;
+	-moz-appearance: textfield;
+	appearance: textfield;
+}
+.rh-app .rh-number-stepper input[type="number"]::-webkit-inner-spin-button,
+.rh-app .rh-number-stepper input[type="number"]::-webkit-outer-spin-button {
+	-webkit-appearance: none;
+	margin: 0;
+}
+.rh-app .rh-number-stepper-btns {
+	display: flex;
+	flex-direction: column;
+	width: 40px;
+	flex: 0 0 40px;
+	border: 1px solid var(--rh-line);
+	border-left: 0;
+	border-radius: 0 8px 8px 0;
+	overflow: hidden;
+	background: var(--rh-paper);
+}
+.rh-app .rh-number-stepper-btns button {
+	flex: 1 1 50%;
+	min-height: 22px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--rh-navy);
+	font-size: 16px;
+	line-height: 1;
+	cursor: pointer;
+}
+.rh-app .rh-number-stepper-btns button + button {
+	border-top: 1px solid var(--rh-line);
+}
+.rh-app .rh-number-stepper-btns button:hover,
+.rh-app .rh-number-stepper-btns button:focus {
+	background: #f3ead6;
+	outline: none;
+}
+.rh-app .rh-number-stepper-btns button:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
 .rh-search-form input[type="date"] {
 	-webkit-appearance: none;
 	appearance: none;

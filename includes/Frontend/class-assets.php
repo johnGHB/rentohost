@@ -64,7 +64,8 @@ class Assets {
 	 */
 	public static function enqueue(): void {
 		wp_enqueue_style( 'rh-frontend', RENTBYHOSTING_URL . 'assets/css/frontend.css', array(), RENTBYHOSTING_VERSION );
-		wp_enqueue_script( 'rh-frontend', RENTBYHOSTING_URL . 'assets/js/frontend-search.js', array(), RENTBYHOSTING_VERSION, true );
+		wp_enqueue_script( 'rh-number-steppers', RENTBYHOSTING_URL . 'assets/js/number-steppers.js', array(), RENTBYHOSTING_VERSION, true );
+		wp_enqueue_script( 'rh-frontend', RENTBYHOSTING_URL . 'assets/js/frontend-search.js', array( 'rh-number-steppers' ), RENTBYHOSTING_VERSION, true );
 		wp_localize_script(
 			'rh-frontend',
 			'rhApp',

@@ -32,6 +32,14 @@
 .post-type-rh_condo_unit #submitdiv {
 	order: 99;
 }
+.post-type-rh_condo_unit .wp-list-table .column-primary,
+.post-type-rh_condo_unit .wp-list-table .column-title {
+	width: 34%;
+	min-width: 24em;
+}
+.post-type-rh_condo_unit .wp-list-table .row-actions {
+	white-space: nowrap;
+}
 .rh-admin .rh-gallery-preview {
 	display: flex;
 	flex-wrap: wrap;

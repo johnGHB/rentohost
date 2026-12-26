@@ -73,7 +73,7 @@ class Admin {
 		$hook = is_string( $hook ) ? $hook : '';
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
 		$screen_id = $screen->id ?? '';
-		$is_rh     = false !== strpos( $hook, 'rentbyhosting' ) || CondoUnit::SLUG === $screen_id;
+		$is_rh     = false !== strpos( $hook, 'rentbyhosting' ) || CondoUnit::SLUG === $screen_id || 'edit-' . CondoUnit::SLUG === $screen_id;
 		if ( ! $is_rh && ! in_array( $hook, array( 'post.php', 'post-new.php' ), true ) ) {
 			return;
 		}

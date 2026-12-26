@@ -404,6 +404,36 @@
 			return true;
 		}
 
+		function scrollToDate(date) {
+			var cell = date ? cal.querySelector('.rh-airbnb-date[data-date="' + date + '"]') : null;
+			if (!cell || !scroller) {
+				return false;
+			}
+			var view = scroller.getBoundingClientRect();
+			var box = cell.getBoundingClientRect();
+			var pad = stickyPad();
+			var visible = Math.max(0, view.width - pad);
+			var cellCenter = box.left + (box.width / 2);
+			var viewCenter = view.left + pad + (visible / 2);
+			scroller.scrollLeft += cellCenter - viewCenter;
+			focusMonth = String(date).slice(0, 7);
+			syncMonthLabel();
+			return true;
+		}
+
+		function todayDate() {
+			var link = document.querySelector('.rh-calendar-page .rh-cal-today');
+			return link ? (link.getAttribute('data-date') || '') : '';
+		}
+
+		function wantsTodayCenter() {
+			try {
+				return new URLSearchParams(window.location.search).get('today') === '1';
+			} catch (err) {
+				return /(?:\?|&)today=1(?:&|$)/.test(window.location.search || '');
+			}
+		}
+
 		function edgeScroll() {
 			if (!drag || !scroller) {
 				scrollRaf = 0;
@@ -599,18 +629,24 @@
 
 		if (scroller) {
 			scroller.addEventListener('scroll', syncMonthLabel);
-			scrollToMonth(focusMonth);
+			if (!(wantsTodayCenter() && scrollToDate(todayDate()))) {
+				scrollToMonth(focusMonth);
+			}
 		}
 
 		document.querySelectorAll('.rh-calendar-page .rh-cal-prev, .rh-calendar-page .rh-cal-next, .rh-calendar-page .rh-cal-today').forEach(function (link) {
 			link.addEventListener('click', function (ev) {
+				if (link.classList.contains('rh-cal-today')) {
+					if (scrollToDate(link.getAttribute('data-date') || todayDate())) {
+						ev.preventDefault();
+					}
+					return;
+				}
 				var target = focusMonth;
 				if (link.classList.contains('rh-cal-prev')) {
 					target = shiftMonth(visibleMonth(), -1);
 				} else if (link.classList.contains('rh-cal-next')) {
 					target = shiftMonth(visibleMonth(), 1);
-				} else {
-					target = link.getAttribute('data-month') || '';
 				}
 				if (target && scrollToMonth(target)) {
 					ev.preventDefault();

@@ -183,7 +183,7 @@ class CalendarPage {
 				<a class="button rh-cal-prev" href="<?php echo esc_url( admin_url( 'admin.php?page=rentbyhosting-calendar&month=' . $prev ) ); ?>">&larr;</a>
 				<strong class="rh-cal-month"><?php echo esc_html( wp_date( 'F Y', $month_dt->getTimestamp() ) ); ?></strong>
 				<a class="button rh-cal-next" href="<?php echo esc_url( admin_url( 'admin.php?page=rentbyhosting-calendar&month=' . $next ) ); ?>">&rarr;</a>
-				<a class="button rh-cal-today" href="<?php echo esc_url( admin_url( 'admin.php?page=rentbyhosting-calendar&month=' . wp_date( 'Y-m' ) ) ); ?>" data-month="<?php echo esc_attr( wp_date( 'Y-m' ) ); ?>"><?php esc_html_e( 'Today', 'rentbyhosting' ); ?></a>
+				<a class="button rh-cal-today" href="<?php echo esc_url( admin_url( 'admin.php?page=rentbyhosting-calendar&month=' . wp_date( 'Y-m' ) . '&today=1' ) ); ?>" data-month="<?php echo esc_attr( wp_date( 'Y-m' ) ); ?>" data-date="<?php echo esc_attr( $today ); ?>"><?php esc_html_e( 'Today', 'rentbyhosting' ); ?></a>
 				<form method="post" class="rh-cal-sync">
 					<?php wp_nonce_field( 'rh_calendar' ); ?>
 					<input type="hidden" name="rh_calendar_action" value="sync_all" />

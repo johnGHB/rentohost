@@ -92,9 +92,9 @@ class TaxPage {
 											<span class="description"><?php echo esc_html( ucfirst( $unit->post_status ) ); ?></span>
 										<?php endif; ?>
 									</td>
-									<td><input type="number" step="0.0001" min="0" max="100" name="rh_units[<?php echo (int) $unit->ID; ?>][tax_state]" value="<?php echo esc_attr( $rates['state'] ); ?>" /></td>
-									<td><input type="number" step="0.0001" min="0" max="100" name="rh_units[<?php echo (int) $unit->ID; ?>][tax_county]" value="<?php echo esc_attr( $rates['county'] ); ?>" /></td>
-									<td><input type="number" step="0.0001" min="0" max="100" name="rh_units[<?php echo (int) $unit->ID; ?>][tax_city]" value="<?php echo esc_attr( $rates['city'] ); ?>" /></td>
+									<td><input type="number" step="1" min="0" max="100" name="rh_units[<?php echo (int) $unit->ID; ?>][tax_state]" value="<?php echo esc_attr( $rates['state'] ); ?>" /></td>
+									<td><input type="number" step="1" min="0" max="100" name="rh_units[<?php echo (int) $unit->ID; ?>][tax_county]" value="<?php echo esc_attr( $rates['county'] ); ?>" /></td>
+									<td><input type="number" step="1" min="0" max="100" name="rh_units[<?php echo (int) $unit->ID; ?>][tax_city]" value="<?php echo esc_attr( $rates['city'] ); ?>" /></td>
 									<td><?php echo esc_html( number_format_i18n( $combined, 4 ) ); ?>%</td>
 								</tr>
 							<?php endforeach; ?>

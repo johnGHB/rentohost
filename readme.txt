@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.94
+Stable tag: 1.3.96
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -62,6 +62,12 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.96 =
+* Step Calendar and Pricing price fields by whole numbers and show Calendar prices without decimals
+
+= 1.3.95 =
+* Step Taxes, Fees, and Settings number fields by whole numbers, including rates and percents
 
 = 1.3.94 =
 * Make number field up and down arrows larger

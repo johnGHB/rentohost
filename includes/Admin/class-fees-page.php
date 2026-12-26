@@ -99,7 +99,7 @@ class FeesPage {
 				</p>
 				<p>
 					<label><?php esc_html_e( 'Amount', 'rentbyhosting' ); ?></label>
-					<input type="number" step="0.01" name="amount" required value="<?php echo esc_attr( isset( $editing['amount'] ) ? (string) $editing['amount'] : '' ); ?>" />
+					<input type="number" step="1" min="0" name="amount" required value="<?php echo esc_attr( isset( $editing['amount'] ) ? (string) $editing['amount'] : '' ); ?>" />
 				</p>
 				<p>
 					<label><?php esc_html_e( 'Calculation', 'rentbyhosting' ); ?></label>

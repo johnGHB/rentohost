@@ -57,13 +57,14 @@ class Settings {
 	/**
 	 * Format a money amount for display.
 	 *
-	 * @param float $amount Amount.
+	 * @param float $amount   Amount.
+	 * @param int   $decimals Decimal places.
 	 * @return string
 	 */
-	public static function format_money( float $amount ): string {
-		$symbol   = (string) self::get( 'currency_symbol', '$' );
-		$position = (string) self::get( 'currency_position', 'before' );
-		$formatted = number_format_i18n( $amount, 2 );
+	public static function format_money( float $amount, int $decimals = 2 ): string {
+		$symbol    = (string) self::get( 'currency_symbol', '$' );
+		$position  = (string) self::get( 'currency_position', 'before' );
+		$formatted = number_format_i18n( $amount, max( 0, $decimals ) );
 		return 'after' === $position ? $formatted . $symbol : $symbol . $formatted;
 	}
 

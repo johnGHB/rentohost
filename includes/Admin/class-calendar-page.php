@@ -34,7 +34,7 @@ class CalendarPage {
 		$unit_id = (int) ( $_POST['unit_id'] ?? 0 );
 		$start   = sanitize_text_field( wp_unslash( $_POST['start_date'] ?? '' ) );
 		$end     = sanitize_text_field( wp_unslash( $_POST['end_date'] ?? '' ) );
-		$price     = round( (float) ( $_POST['price'] ?? 0 ), 2 );
+		$price     = round( (float) ( $_POST['price'] ?? 0 ), 0 );
 		$flat_rate = empty( $_POST['flat_rate'] ) ? 0 : 1;
 
 		$unit = get_post( $unit_id );
@@ -83,7 +83,7 @@ class CalendarPage {
 				'end_date'   => $end,
 				'price'      => $price,
 				'flat_rate'  => $flat_rate,
-				'formatted'  => Settings::format_money( $price ),
+				'formatted'  => Settings::format_money( $price, 0 ),
 			)
 		);
 	}
@@ -250,7 +250,7 @@ class CalendarPage {
 										?>
 										<?php foreach ( $dates as $date ) : ?>
 											<?php
-											$price        = PricingEngine::price_for_night( $date, $base, $rules );
+											$price        = (float) round( PricingEngine::price_for_night( $date, $base, $rules ), 0 );
 											$channel_stay = $channel_stays[ $date ] ?? null;
 											$cls          = array( 'rh-airbnb-cell' );
 											if ( $date === $today ) {
@@ -274,7 +274,7 @@ class CalendarPage {
 												data-reserved="<?php echo isset( $reserved[ $date ] ) ? '1' : '0'; ?>"
 												<?php echo $channel_stay ? self::channel_data_attrs( $channel_stay ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 											>
-												<span class="rh-airbnb-price"><?php echo esc_html( Settings::format_money( $price ) ); ?></span>
+												<span class="rh-airbnb-price"><?php echo esc_html( Settings::format_money( $price, 0 ) ); ?></span>
 											</div>
 										<?php endforeach; ?>
 									</div>
@@ -346,7 +346,7 @@ class CalendarPage {
 						<p class="rh-rate-range"></p>
 						<label>
 							<?php esc_html_e( 'Nightly price', 'rentbyhosting' ); ?>
-							<input type="number" min="0" step="0.01" class="rh-rate-price" />
+							<input type="number" min="0" step="1" class="rh-rate-price" />
 						</label>
 						<label class="rh-rate-flat">
 							<input type="checkbox" class="rh-rate-flat-rate" value="1" />

@@ -277,7 +277,7 @@
 		var focusMonth = cal.getAttribute('data-month') || '';
 
 		function money(amount) {
-			var value = Number(amount || 0).toFixed(2);
+			var value = String(Math.round(Number(amount || 0)));
 			return cfg.position === 'after' ? value + (cfg.symbol || '$') : (cfg.symbol || '$') + value;
 		}
 
@@ -535,7 +535,8 @@
 			modal.hidden = false;
 			modal.querySelector('.rh-rate-unit').textContent = unitName;
 			modal.querySelector('.rh-rate-range').textContent = from === to ? from : from + ' → ' + to;
-			modal.querySelector('.rh-rate-price').value = startCell ? startCell.getAttribute('data-price') : '';
+			var rawPrice = startCell ? parseFloat(startCell.getAttribute('data-price')) : NaN;
+			modal.querySelector('.rh-rate-price').value = isNaN(rawPrice) ? '' : String(Math.round(rawPrice));
 			modal.querySelector('.rh-rate-flat-rate').checked = false;
 			modal.querySelector('.rh-rate-error').hidden = true;
 			modal.querySelector('.rh-rate-price').focus();
@@ -680,7 +681,7 @@
 			if (!pending) {
 				return;
 			}
-			var price = parseFloat(modal.querySelector('.rh-rate-price').value);
+			var price = Math.round(parseFloat(modal.querySelector('.rh-rate-price').value));
 			var error = modal.querySelector('.rh-rate-error');
 			if (isNaN(price) || price < 0) {
 				error.hidden = false;

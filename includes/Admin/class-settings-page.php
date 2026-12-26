@@ -155,7 +155,7 @@ class SettingsPage {
 					<tr>
 						<th><?php esc_html_e( 'Base tax (%)', 'rentbyhosting' ); ?></th>
 						<td>
-							<input type="number" step="0.0001" min="0" max="100" name="rh[tax_rate]" value="<?php echo esc_attr( $s['tax_rate'] ); ?>" />
+							<input type="number" step="1" min="0" max="100" name="rh[tax_rate]" value="<?php echo esc_attr( $s['tax_rate'] ); ?>" />
 							<p class="description"><?php esc_html_e( 'Applied to every reservation. Set to 0 to skip the base tax. State, county, and city rates from the Taxes screen are added on top when they are set.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
@@ -198,11 +198,11 @@ class SettingsPage {
 					</tr>
 					<tr>
 						<th><?php esc_html_e( 'Fixed deposit amount', 'rentbyhosting' ); ?></th>
-						<td><input type="number" step="0.01" name="rh[deposit_amount]" value="<?php echo esc_attr( $s['deposit_amount'] ); ?>" /></td>
+						<td><input type="number" step="1" min="0" name="rh[deposit_amount]" value="<?php echo esc_attr( $s['deposit_amount'] ); ?>" /></td>
 					</tr>
 					<tr>
 						<th><?php esc_html_e( 'Deposit percent', 'rentbyhosting' ); ?></th>
-						<td><input type="number" step="0.01" name="rh[deposit_percent]" value="<?php echo esc_attr( $s['deposit_percent'] ); ?>" /></td>
+						<td><input type="number" step="1" min="0" max="100" name="rh[deposit_percent]" value="<?php echo esc_attr( $s['deposit_percent'] ); ?>" /></td>
 					</tr>
 				</table>
 
@@ -212,14 +212,14 @@ class SettingsPage {
 					<tr>
 						<th><?php esc_html_e( 'Damage protection fee', 'rentbyhosting' ); ?></th>
 						<td>
-							<input type="number" step="0.01" min="0" name="rh[damage_protection_fee]" value="<?php echo esc_attr( (string) ( $s['damage_protection_fee'] ?? 49 ) ); ?>" />
+							<input type="number" step="1" min="0" name="rh[damage_protection_fee]" value="<?php echo esc_attr( (string) ( $s['damage_protection_fee'] ?? 49 ) ); ?>" />
 							<p class="description"><?php esc_html_e( 'Fixed amount charged per stay. Set to 0 to skip damage protection.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
 					<tr>
 						<th><?php esc_html_e( 'Coverage amount', 'rentbyhosting' ); ?></th>
 						<td>
-							<input type="number" step="0.01" min="0" name="rh[damage_protection_coverage]" value="<?php echo esc_attr( (string) ( $s['damage_protection_coverage'] ?? 1000 ) ); ?>" />
+							<input type="number" step="1" min="0" name="rh[damage_protection_coverage]" value="<?php echo esc_attr( (string) ( $s['damage_protection_coverage'] ?? 1000 ) ); ?>" />
 							<p class="description"><?php esc_html_e( 'Shown at checkout as the damage protection coverage.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
@@ -231,7 +231,7 @@ class SettingsPage {
 					<tr>
 						<th><?php esc_html_e( 'Default return (%)', 'rentbyhosting' ); ?></th>
 						<td>
-							<input type="number" step="0.01" min="0" max="100" name="rh[cancellation_default_percent]" value="<?php echo esc_attr( (string) ( $s['cancellation_default_percent'] ?? 0 ) ); ?>" />
+							<input type="number" step="1" min="0" max="100" name="rh[cancellation_default_percent]" value="<?php echo esc_attr( (string) ( $s['cancellation_default_percent'] ?? 0 ) ); ?>" />
 							<p class="description"><?php esc_html_e( 'Used when no cancellation rule matches.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
@@ -351,7 +351,7 @@ class SettingsPage {
 					<tr>
 						<th><?php esc_html_e( 'Stripe transaction fee (%)', 'rentbyhosting' ); ?></th>
 						<td>
-							<input type="number" step="0.01" min="0" max="100" name="rh[stripe_fee_percent]" value="<?php echo esc_attr( $s['stripe_fee_percent'] ?? 3 ); ?>" />
+							<input type="number" step="1" min="0" max="100" name="rh[stripe_fee_percent]" value="<?php echo esc_attr( $s['stripe_fee_percent'] ?? 3 ); ?>" />
 							<p class="description"><?php esc_html_e( 'Added to the reservation total after the guest chooses Stripe at checkout. Default is 3%.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
@@ -383,7 +383,7 @@ class SettingsPage {
 					<tr>
 						<th><?php esc_html_e( 'PayPal transaction fee (%)', 'rentbyhosting' ); ?></th>
 						<td>
-							<input type="number" step="0.01" min="0" max="100" name="rh[paypal_fee_percent]" value="<?php echo esc_attr( $s['paypal_fee_percent'] ?? 3 ); ?>" />
+							<input type="number" step="1" min="0" max="100" name="rh[paypal_fee_percent]" value="<?php echo esc_attr( $s['paypal_fee_percent'] ?? 3 ); ?>" />
 							<p class="description"><?php esc_html_e( 'Added to the reservation total after the guest chooses PayPal at checkout. Default is 3%.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
@@ -478,7 +478,7 @@ class SettingsPage {
 			</label>
 			<label class="rh-coupon-percent" <?php echo 'percent' === $discount_type ? '' : 'hidden'; ?>>
 				<?php esc_html_e( 'Discount (% of stay subtotal)', 'rentbyhosting' ); ?>
-				<input type="number" step="0.01" min="0.01" max="100" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][discount_percent]" value="<?php echo esc_attr( (string) ( $coupon['discount_percent'] ?? 10 ) ); ?>" <?php disabled( 'percent' !== $discount_type ); ?> />
+				<input type="number" step="1" min="1" max="100" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][discount_percent]" value="<?php echo esc_attr( (string) ( $coupon['discount_percent'] ?? 10 ) ); ?>" <?php disabled( 'percent' !== $discount_type ); ?> />
 			</label>
 			<label class="rh-coupon-fixed" <?php echo 'fixed' === $discount_type ? '' : 'hidden'; ?>>
 				<?php
@@ -490,7 +490,7 @@ class SettingsPage {
 					)
 				);
 				?>
-				<input type="number" step="0.01" min="0.01" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][discount_amount]" value="<?php echo esc_attr( (string) ( $coupon['discount_amount'] ?? '' ) ); ?>" <?php disabled( 'fixed' !== $discount_type ); ?> />
+				<input type="number" step="1" min="1" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][discount_amount]" value="<?php echo esc_attr( (string) ( $coupon['discount_amount'] ?? '' ) ); ?>" <?php disabled( 'fixed' !== $discount_type ); ?> />
 			</label>
 			<label>
 				<?php esc_html_e( 'Valid for', 'rentbyhosting' ); ?>
@@ -535,7 +535,7 @@ class SettingsPage {
 		?>
 		<div class="rh-cancel-rule">
 			<span><?php esc_html_e( 'Return', 'rentbyhosting' ); ?></span>
-			<input type="number" step="0.01" min="0" max="100" name="rh[cancellation_rules][<?php echo esc_attr( (string) $index ); ?>][percent]" value="<?php echo esc_attr( (string) ( $rule['percent'] ?? 0 ) ); ?>" />
+			<input type="number" step="1" min="0" max="100" name="rh[cancellation_rules][<?php echo esc_attr( (string) $index ); ?>][percent]" value="<?php echo esc_attr( (string) ( $rule['percent'] ?? 0 ) ); ?>" />
 			<span><?php esc_html_e( '%', 'rentbyhosting' ); ?></span>
 			<select name="rh[cancellation_rules][<?php echo esc_attr( (string) $index ); ?>][condition]">
 				<option value="within" <?php selected( $rule['condition'] ?? 'within', 'within' ); ?>><?php esc_html_e( 'if cancelled within', 'rentbyhosting' ); ?></option>

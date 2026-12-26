@@ -18,25 +18,40 @@
 		if (input.disabled || input.readOnly) {
 			return;
 		}
-		try {
-			if (direction > 0) {
-				input.stepUp();
-			} else {
-				input.stepDown();
+		var step = parseFloat(input.step);
+		if (!step || step <= 0) {
+			step = 1;
+		}
+		if (step === 1) {
+			var current = parseFloat(input.value);
+			if (isNaN(current)) {
+				current = input.min !== '' ? parseFloat(input.min) : 0;
 			}
-		} catch (err) {
-			var step = parseFloat(input.step);
-			if (!step || step <= 0) {
-				step = 1;
+			var whole = direction > 0 ? Math.floor(current) + 1 : Math.ceil(current) - 1;
+			if (input.min !== '' && whole < parseFloat(input.min)) {
+				whole = parseFloat(input.min);
 			}
-			var next = (parseFloat(input.value) || 0) + direction * step;
-			if (input.min !== '' && next < parseFloat(input.min)) {
-				next = parseFloat(input.min);
+			if (input.max !== '' && whole > parseFloat(input.max)) {
+				whole = parseFloat(input.max);
 			}
-			if (input.max !== '' && next > parseFloat(input.max)) {
-				next = parseFloat(input.max);
+			input.value = String(whole);
+		} else {
+			try {
+				if (direction > 0) {
+					input.stepUp();
+				} else {
+					input.stepDown();
+				}
+			} catch (err) {
+				var next = (parseFloat(input.value) || 0) + direction * step;
+				if (input.min !== '' && next < parseFloat(input.min)) {
+					next = parseFloat(input.min);
+				}
+				if (input.max !== '' && next > parseFloat(input.max)) {
+					next = parseFloat(input.max);
+				}
+				input.value = String(next);
 			}
-			input.value = String(next);
 		}
 		input.dispatchEvent(new Event('input', { bubbles: true }));
 		input.dispatchEvent(new Event('change', { bubbles: true }));

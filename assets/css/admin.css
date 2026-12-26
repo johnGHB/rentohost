@@ -40,6 +40,33 @@
 .post-type-rh_condo_unit .wp-list-table .row-actions {
 	white-space: nowrap;
 }
+.post-type-rh_condo_unit .wp-list-table .column-comments,
+.post-type-rh_condo_unit .wp-list-table .manage-column.column-comments {
+	display: none;
+}
+.rh-unit-comment-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.rh-unit-comment {
+	padding: 12px 0;
+	border-top: 1px solid #dcdcde;
+}
+.rh-unit-comment:first-child {
+	border-top: 0;
+	padding-top: 0;
+}
+.rh-unit-comment-meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 14px;
+	margin: 0 0 6px;
+	color: #50575e;
+}
+.rh-unit-comment-text {
+	margin: 0;
+}
 .rh-admin .rh-gallery-preview {
 	display: flex;
 	flex-wrap: wrap;

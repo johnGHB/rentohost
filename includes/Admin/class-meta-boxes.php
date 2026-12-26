@@ -9,6 +9,7 @@ namespace RentByHosting\Admin;
 
 defined( 'ABSPATH' ) || exit;
 
+use RentByHosting\Frontend\Reviews;
 use RentByHosting\PostTypes\CondoUnit;
 
 /**
@@ -22,6 +23,8 @@ class MetaBoxes {
 	public static function register(): void {
 		add_meta_box( 'rh_condo_presentation', __( 'Condo Presentation', 'rentbyhosting' ), array( __CLASS__, 'presentation' ), CondoUnit::SLUG, 'normal', 'high' );
 		add_meta_box( 'rh_condo_booking', __( 'Booking Details', 'rentbyhosting' ), array( __CLASS__, 'booking' ), CondoUnit::SLUG, 'side', 'high' );
+		add_meta_box( 'rh_condo_comments', __( 'Comments', 'rentbyhosting' ), array( __CLASS__, 'comments' ), CondoUnit::SLUG, 'normal', 'default' );
+		remove_meta_box( 'commentsdiv', CondoUnit::SLUG, 'normal' );
 		self::reorder_core_boxes();
 	}
 
@@ -137,6 +140,105 @@ class MetaBoxes {
 			</p>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Guest comments for this condo unit.
+	 *
+	 * @param \WP_Post $post Post.
+	 */
+	public static function comments( \WP_Post $post ): void {
+		$comments = self::unit_comments( (int) $post->ID );
+		?>
+		<div class="rh-metabox rh-unit-comments">
+			<?php if ( ! $comments ) : ?>
+				<p class="description"><?php esc_html_e( 'No comments for this condo unit.', 'rentbyhosting' ); ?></p>
+			<?php else : ?>
+				<ul class="rh-unit-comment-list">
+					<?php foreach ( $comments as $comment ) : ?>
+						<li class="rh-unit-comment">
+							<p class="rh-unit-comment-meta">
+								<strong><?php echo esc_html( (string) $comment['author'] ); ?></strong>
+								<span><?php echo esc_html( (string) $comment['date'] ); ?></span>
+								<span><?php echo esc_html( (string) $comment['status'] ); ?></span>
+								<?php if ( (float) $comment['rating'] > 0 ) : ?>
+									<span><?php echo esc_html( sprintf( /* translators: %s: star rating */ __( 'Rated %s out of 5', 'rentbyhosting' ), (string) $comment['rating'] ) ); ?></span>
+								<?php endif; ?>
+								<?php if ( ! empty( $comment['edit_url'] ) ) : ?>
+									<a href="<?php echo esc_url( (string) $comment['edit_url'] ); ?>"><?php esc_html_e( 'Edit', 'rentbyhosting' ); ?></a>
+								<?php endif; ?>
+							</p>
+							<p class="rh-unit-comment-text"><?php echo esc_html( (string) $comment['content'] ); ?></p>
+						</li>
+					<?php endforeach; ?>
+				</ul>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Comments attached to a condo unit, including mapped guest reviews.
+	 *
+	 * @param int $unit_id Condo unit ID.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public static function unit_comments( int $unit_id ): array {
+		if ( $unit_id <= 0 ) {
+			return array();
+		}
+
+		$rows     = array();
+		$comments = get_comments(
+			array(
+				'status'  => 'all',
+				'parent'  => 0,
+				'orderby' => 'comment_date_gmt',
+				'order'   => 'DESC',
+				'number'  => '',
+			)
+		);
+
+		foreach ( (array) $comments as $comment ) {
+			if ( ! $comment instanceof \WP_Comment ) {
+				continue;
+			}
+			if ( in_array( (string) $comment->comment_approved, array( 'trash', 'spam' ), true ) ) {
+				continue;
+			}
+			if ( ! Reviews::is_guest_comment( $comment ) ) {
+				continue;
+			}
+
+			$unit         = Reviews::unit_for_comment( $comment );
+			$matches_unit = ( (int) $comment->comment_post_ID === $unit_id ) || ( $unit && (int) $unit['id'] === $unit_id );
+			if ( ! $matches_unit ) {
+				continue;
+			}
+
+			$item = Reviews::normalize( $comment );
+			if ( ! $item ) {
+				continue;
+			}
+
+			$approved = (string) $comment->comment_approved;
+			$status   = '1' === $approved ? __( 'Approved', 'rentbyhosting' ) : __( 'Pending', 'rentbyhosting' );
+			$edit_url = current_user_can( 'edit_comment', (int) $comment->comment_ID )
+				? (string) get_edit_comment_link( (int) $comment->comment_ID )
+				: '';
+
+			$rows[] = array(
+				'id'       => (int) $item['id'],
+				'author'   => (string) $item['author'],
+				'date'     => Reviews::format_date( (string) $item['date'] ),
+				'content'  => (string) $item['content'],
+				'rating'   => (float) $item['rating'],
+				'status'   => $status,
+				'edit_url' => $edit_url,
+			);
+		}
+
+		return $rows;
 	}
 
 	/**

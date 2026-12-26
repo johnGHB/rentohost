@@ -164,6 +164,7 @@ class Admin {
 		if ( ! is_array( $columns ) ) {
 			return $columns;
 		}
+		unset( $columns['comments'] );
 		$columns['rh_thumb']      = __( 'Image', 'rentbyhosting' );
 		$columns['rh_title_line'] = __( 'Title line', 'rentbyhosting' );
 		$columns['rh_price']      = __( 'Base Rate', 'rentbyhosting' );

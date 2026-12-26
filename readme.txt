@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.74
+Stable tag: 1.3.76
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -62,6 +62,12 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.76 =
+* Make the check-in and check-out fields the same length as the adults and children fields on small phone screens
+
+= 1.3.75 =
+* Align the [rbh_text_image] and [rbh_image_text] grid size with [rbh_2units]
 
 = 1.3.74 =
 * Fit the Check Availability form and availability calendar on small phone screens

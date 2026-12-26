@@ -20,7 +20,7 @@ class Cancellation {
 	/**
 	 * Default cancellation rules from the plugin examples.
 	 *
-	 * @return array<int, array{percent:float,period:int,unit:string,relative_to:string}>
+	 * @return array<int, array{percent:float,period:int,unit:string,relative_to:string,condition:string}>
 	 */
 	public static function default_rules(): array {
 		return array(
@@ -29,18 +29,21 @@ class Cancellation {
 				'period'      => 3,
 				'unit'        => 'days',
 				'relative_to' => 'reservation',
+				'condition'   => 'within',
 			),
 			array(
 				'percent'     => 80.0,
 				'period'      => 1,
 				'unit'        => 'months',
 				'relative_to' => 'reservation',
+				'condition'   => 'within',
 			),
 			array(
 				'percent'     => 50.0,
 				'period'      => 1,
 				'unit'        => 'weeks',
 				'relative_to' => 'check_in',
+				'condition'   => 'within',
 			),
 		);
 	}
@@ -48,7 +51,7 @@ class Cancellation {
 	/**
 	 * Saved cancellation rules, or the defaults when none are stored.
 	 *
-	 * @return array<int, array{percent:float,period:int,unit:string,relative_to:string}>
+	 * @return array<int, array{percent:float,period:int,unit:string,relative_to:string,condition:string}>
 	 */
 	public static function rules(): array {
 		$stored = Settings::get( 'cancellation_rules', null );
@@ -71,7 +74,7 @@ class Cancellation {
 	 * Sanitize posted or stored rules.
 	 *
 	 * @param mixed $raw Raw rules.
-	 * @return array<int, array{percent:float,period:int,unit:string,relative_to:string}>
+	 * @return array<int, array{percent:float,period:int,unit:string,relative_to:string,condition:string}>
 	 */
 	public static function sanitize_rules( $raw ): array {
 		if ( ! is_array( $raw ) ) {
@@ -85,20 +88,25 @@ class Cancellation {
 			if ( ! is_array( $row ) ) {
 				continue;
 			}
-			$period = max( 0, (int) ( $row['period'] ?? 0 ) );
-			$unit   = sanitize_key( (string) ( $row['unit'] ?? 'days' ) );
-			$rel    = sanitize_key( (string) ( $row['relative_to'] ?? 'reservation' ) );
+			$period    = max( 0, (int) ( $row['period'] ?? 0 ) );
+			$unit      = sanitize_key( (string) ( $row['unit'] ?? 'days' ) );
+			$rel       = sanitize_key( (string) ( $row['relative_to'] ?? 'reservation' ) );
+			$condition = sanitize_key( (string) ( $row['condition'] ?? 'within' ) );
 			if ( $period <= 0 || ! in_array( $unit, $units, true ) ) {
 				continue;
 			}
 			if ( ! in_array( $rel, array( 'reservation', 'check_in' ), true ) ) {
 				$rel = 'reservation';
 			}
+			if ( ! in_array( $condition, array( 'within', 'prior' ), true ) ) {
+				$condition = 'within';
+			}
 			$rules[] = array(
 				'percent'     => self::clamp_percent( $row['percent'] ?? 0 ),
 				'period'      => $period,
 				'unit'        => $unit,
 				'relative_to' => $rel,
+				'condition'   => $condition,
 			);
 		}
 
@@ -196,7 +204,7 @@ class Cancellation {
 	 *
 	 * @param array              $reservation Reservation.
 	 * @param \DateTimeImmutable $now         Clock.
-	 * @return array{percent:float,period:int,unit:string,relative_to:string}|null
+	 * @return array{percent:float,period:int,unit:string,relative_to:string,condition:string}|null
 	 */
 	public static function matching_rule( array $reservation, \DateTimeImmutable $now ): ?array {
 		$best      = null;
@@ -228,10 +236,13 @@ class Cancellation {
 		$when = 'check_in' === ( $rule['relative_to'] ?? '' )
 			? __( 'check-in', 'rentbyhosting' )
 			: __( 'reservation', 'rentbyhosting' );
+		$text = 'prior' === ( $rule['condition'] ?? 'within' )
+			? __( 'Return %1$s%% if cancelled prior to %2$d %3$s of %4$s', 'rentbyhosting' )
+			: __( 'Return %1$s%% if cancelled within %2$d %3$s of %4$s', 'rentbyhosting' );
 
 		return sprintf(
 			/* translators: 1: percent, 2: period count, 3: period unit, 4: reservation or check-in */
-			__( 'Return %1$s%% if cancelled within %2$d %3$s of %4$s', 'rentbyhosting' ),
+			$text,
 			rtrim( rtrim( number_format_i18n( (float) ( $rule['percent'] ?? 0 ), 2 ), '0' ), '.' ),
 			$n,
 			$unit,
@@ -266,13 +277,15 @@ class Cancellation {
 			return false;
 		}
 
+		$prior = 'prior' === ( $rule['condition'] ?? 'within' );
+
 		if ( 'check_in' === ( $rule['relative_to'] ?? '' ) ) {
 			$check_in = self::check_in_datetime( $reservation );
 			if ( ! $check_in ) {
 				return false;
 			}
 			$window_start = self::subtract_period( $check_in, $period, $unit );
-			return $now >= $window_start;
+			return $prior ? $now < $window_start : $now >= $window_start;
 		}
 
 		$created = self::created_datetime( $reservation );
@@ -280,7 +293,7 @@ class Cancellation {
 			return false;
 		}
 		$window_end = self::add_period( $created, $period, $unit );
-		return $now <= $window_end;
+		return $prior ? $now < $window_end : $now <= $window_end;
 	}
 
 	/**

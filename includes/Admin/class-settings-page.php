@@ -225,7 +225,7 @@ class SettingsPage {
 				</table>
 
 				<h2><?php esc_html_e( 'Cancellation', 'rentbyhosting' ); ?></h2>
-				<p class="description"><?php esc_html_e( 'Guests can cancel their reservations from My Account before check-in. After check-in, only an administrator can cancel. If more than one rule matches, the rule with the shortest period is used. Fees, including damage protection, and taxes are included in the cancellation amount before check-in. After check-in, fees and taxes are left out of the refund. Administrators can override the return percent on the reservation.', 'rentbyhosting' ); ?></p>
+				<p class="description"><?php esc_html_e( 'Guests can cancel their reservations from My Account before check-in. After check-in, only an administrator can cancel. A rule can return a percent if cancelled within a period, or if cancelled prior to that period. If more than one rule matches, the rule with the shortest period is used. Fees, including damage protection, and taxes are included in the cancellation amount before check-in. After check-in, fees and taxes are left out of the refund. Administrators can override the return percent on the reservation.', 'rentbyhosting' ); ?></p>
 				<table class="form-table">
 					<tr>
 						<th><?php esc_html_e( 'Default return (%)', 'rentbyhosting' ); ?></th>
@@ -244,6 +244,7 @@ class SettingsPage {
 							'period'      => 1,
 							'unit'        => 'days',
 							'relative_to' => 'reservation',
+							'condition'   => 'within',
 						),
 					);
 				}
@@ -265,6 +266,7 @@ class SettingsPage {
 							'period'      => 1,
 							'unit'        => 'days',
 							'relative_to' => 'reservation',
+							'condition'   => 'within',
 						)
 					);
 					?>
@@ -522,7 +524,11 @@ class SettingsPage {
 		<div class="rh-cancel-rule">
 			<span><?php esc_html_e( 'Return', 'rentbyhosting' ); ?></span>
 			<input type="number" step="0.01" min="0" max="100" name="rh[cancellation_rules][<?php echo esc_attr( (string) $index ); ?>][percent]" value="<?php echo esc_attr( (string) ( $rule['percent'] ?? 0 ) ); ?>" />
-			<span><?php esc_html_e( '% if cancelled within', 'rentbyhosting' ); ?></span>
+			<span><?php esc_html_e( '%', 'rentbyhosting' ); ?></span>
+			<select name="rh[cancellation_rules][<?php echo esc_attr( (string) $index ); ?>][condition]">
+				<option value="within" <?php selected( $rule['condition'] ?? 'within', 'within' ); ?>><?php esc_html_e( 'if cancelled within', 'rentbyhosting' ); ?></option>
+				<option value="prior" <?php selected( $rule['condition'] ?? 'within', 'prior' ); ?>><?php esc_html_e( 'if cancelled prior to', 'rentbyhosting' ); ?></option>
+			</select>
 			<input type="number" min="1" step="1" name="rh[cancellation_rules][<?php echo esc_attr( (string) $index ); ?>][period]" value="<?php echo esc_attr( (string) ( $rule['period'] ?? 1 ) ); ?>" />
 			<select name="rh[cancellation_rules][<?php echo esc_attr( (string) $index ); ?>][unit]">
 				<?php foreach ( $units as $value => $label ) : ?>

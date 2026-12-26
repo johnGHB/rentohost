@@ -511,10 +511,31 @@
 	align-items: center;
 	border-bottom: 1px solid #ececec;
 }
+.rh-airbnb-head-dates {
+	min-width: 0;
+}
+.rh-airbnb-months,
 .rh-airbnb-dates,
 .rh-airbnb-gridlines {
 	display: grid;
 	grid-template-columns: repeat(var(--rh-cal-days), var(--rh-cal-day));
+}
+.rh-airbnb-month {
+	display: flex;
+	align-items: center;
+	height: 28px;
+	padding: 0 8px;
+	border-right: 1px solid #dcdcde;
+	border-bottom: 1px solid #dcdcde;
+	box-sizing: border-box;
+	background: #f6f7f7;
+	font-size: 12px;
+	font-weight: 600;
+	color: #1d2327;
+}
+.rh-airbnb-month span {
+	position: sticky;
+	left: calc(var(--rh-cal-unit) + 8px);
 }
 .rh-airbnb-date {
 	display: flex;
@@ -527,6 +548,10 @@
 	box-sizing: border-box;
 	font-size: 11px;
 	color: #646970;
+}
+.rh-airbnb-date.is-month-start,
+.rh-airbnb-cell.is-month-start {
+	border-left: 2px solid #c3c4c7;
 }
 .rh-airbnb-date.is-weekend { background: #fafafa; }
 .rh-airbnb-date.is-today .rh-airbnb-dom {

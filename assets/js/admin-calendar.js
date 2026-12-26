@@ -268,10 +268,12 @@
 
 		var cfg = window.rhCalendar || {};
 		var scroller = cal.querySelector('.rh-airbnb-scroll');
+		var monthLabel = document.querySelector('.rh-calendar-page .rh-cal-month');
 		var drag = null;
 		var pending = null;
 		var scrollRaf = 0;
 		var lastX = 0;
+		var focusMonth = cal.getAttribute('data-month') || '';
 
 		function money(amount) {
 			var value = Number(amount || 0).toFixed(2);
@@ -322,8 +324,7 @@
 			if (!cell || !scroller) {
 				return;
 			}
-			var sticky = cal.querySelector('.rh-airbnb-unit');
-			var pad = sticky ? sticky.getBoundingClientRect().width : 200;
+			var pad = stickyPad();
 			var box = cell.getBoundingClientRect();
 			var view = scroller.getBoundingClientRect();
 			if (box.left < view.left + pad) {
@@ -333,22 +334,94 @@
 			}
 		}
 
+		function stickyPad() {
+			var sticky = cal.querySelector('.rh-airbnb-unit') || cal.querySelector('.rh-airbnb-corner');
+			return sticky ? sticky.getBoundingClientRect().width : 200;
+		}
+
+		function monthStartCell(month) {
+			return cal.querySelector('.rh-airbnb-date[data-month="' + month + '"]');
+		}
+
+		function shiftMonth(month, delta) {
+			var parts = String(month || '').split('-');
+			var year = parseInt(parts[0], 10);
+			var mon = parseInt(parts[1], 10);
+			if (!year || !mon) {
+				return '';
+			}
+			var date = new Date(year, mon - 1 + delta, 1);
+			var nextMonth = String(date.getMonth() + 1);
+			if (nextMonth.length < 2) {
+				nextMonth = '0' + nextMonth;
+			}
+			return date.getFullYear() + '-' + nextMonth;
+		}
+
+		function visibleMonth() {
+			if (!scroller) {
+				return focusMonth;
+			}
+			var view = scroller.getBoundingClientRect();
+			var x = view.left + stickyPad() + 12;
+			var months = cal.querySelectorAll('.rh-airbnb-month[data-month]');
+			var chosen = focusMonth;
+			for (var i = 0; i < months.length; i++) {
+				var rect = months[i].getBoundingClientRect();
+				if (rect.left <= x && rect.right > x) {
+					return months[i].getAttribute('data-month') || chosen;
+				}
+				if (rect.left > x) {
+					break;
+				}
+				chosen = months[i].getAttribute('data-month') || chosen;
+			}
+			return chosen;
+		}
+
+		function syncMonthLabel() {
+			if (!monthLabel) {
+				return;
+			}
+			var month = visibleMonth();
+			var band = month ? cal.querySelector('.rh-airbnb-month[data-month="' + month + '"]') : null;
+			if (band && band.getAttribute('data-label')) {
+				monthLabel.textContent = band.getAttribute('data-label');
+			}
+		}
+
+		function scrollToMonth(month) {
+			var cell = monthStartCell(month);
+			if (!cell || !scroller) {
+				return false;
+			}
+			var view = scroller.getBoundingClientRect();
+			var box = cell.getBoundingClientRect();
+			scroller.scrollLeft += box.left - (view.left + stickyPad());
+			focusMonth = month;
+			syncMonthLabel();
+			return true;
+		}
+
 		function edgeScroll() {
 			if (!drag || !scroller) {
 				scrollRaf = 0;
 				return;
 			}
-			var view = scroller.getBoundingClientRect();
-			var margin = 48;
+			var margin = 64;
 			var delta = 0;
-			if (lastX < view.left + margin || lastX < margin) {
-				delta = -28;
-			} else if (lastX > view.right - margin || lastX > window.innerWidth - margin) {
-				delta = 28;
+			if (lastX <= margin) {
+				delta = -36;
+			} else if (lastX >= window.innerWidth - margin) {
+				delta = 36;
 			}
 			if (delta) {
+				var before = scroller.scrollLeft;
 				scroller.scrollLeft += delta;
-				updateDrag(lastX);
+				if (scroller.scrollLeft !== before) {
+					updateDrag(lastX);
+					syncMonthLabel();
+				}
 			}
 			scrollRaf = window.requestAnimationFrame(edgeScroll);
 		}
@@ -486,6 +559,27 @@
 			}
 			openModal(current.unitId, current.unitName, current.start, current.end);
 			ev.preventDefault();
+		});
+
+		if (scroller) {
+			scroller.addEventListener('scroll', syncMonthLabel);
+			scrollToMonth(focusMonth);
+		}
+
+		document.querySelectorAll('.rh-calendar-page .rh-cal-prev, .rh-calendar-page .rh-cal-next, .rh-calendar-page .rh-cal-today').forEach(function (link) {
+			link.addEventListener('click', function (ev) {
+				var target = focusMonth;
+				if (link.classList.contains('rh-cal-prev')) {
+					target = shiftMonth(visibleMonth(), -1);
+				} else if (link.classList.contains('rh-cal-next')) {
+					target = shiftMonth(visibleMonth(), 1);
+				} else {
+					target = link.getAttribute('data-month') || '';
+				}
+				if (target && scrollToMonth(target)) {
+					ev.preventDefault();
+				}
+			});
 		});
 
 		modal.querySelector('.rh-rate-cancel').addEventListener('click', closeModal);

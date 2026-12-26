@@ -117,12 +117,31 @@ class CalendarPage {
 			$month_dt = new \DateTimeImmutable( 'first day of this month', $tz );
 			$month    = $month_dt->format( 'Y-m' );
 		}
-		$from  = $month_dt->format( 'Y-m-d' );
-		$to    = $month_dt->modify( 'last day of this month' )->format( 'Y-m-d' );
-		$days  = (int) $month_dt->format( 't' );
-		$prev  = $month_dt->modify( '-1 month' )->format( 'Y-m' );
-		$next  = $month_dt->modify( '+1 month' )->format( 'Y-m' );
-		$today = wp_date( 'Y-m-d' );
+		$range_start = $month_dt->modify( '-1 month' );
+		$range_end   = $month_dt->modify( '+11 months' )->modify( 'last day of this month' );
+		$from        = $range_start->format( 'Y-m-d' );
+		$to          = $range_end->format( 'Y-m-d' );
+		$dates       = array();
+		$months      = array();
+		$cursor      = $range_start;
+		while ( $cursor <= $range_end ) {
+			$date = $cursor->format( 'Y-m-d' );
+			$ym   = $cursor->format( 'Y-m' );
+			$dates[] = $date;
+			if ( ! isset( $months[ $ym ] ) ) {
+				$months[ $ym ] = array(
+					'label' => wp_date( 'F Y', $cursor->getTimestamp() ),
+					'days'  => 0,
+				);
+			}
+			++$months[ $ym ]['days'];
+			$cursor = $cursor->modify( '+1 day' );
+		}
+		$days      = count( $dates );
+		$rules_to  = $range_end->modify( '+1 day' )->format( 'Y-m-d' );
+		$prev      = $month_dt->modify( '-1 month' )->format( 'Y-m' );
+		$next      = $month_dt->modify( '+1 month' )->format( 'Y-m' );
+		$today     = wp_date( 'Y-m-d' );
 
 		$unit_ids = array_map(
 			static function ( $unit ) {
@@ -137,13 +156,13 @@ class CalendarPage {
 		?>
 		<div class="wrap rh-admin rh-calendar-page">
 			<h1><?php esc_html_e( 'Calendar', 'rentbyhosting' ); ?></h1>
-			<p class="description"><?php esc_html_e( 'Direct reservations and synced channel stays for each condo unit. Click a date or drag a range on one unit to set a nightly rate.', 'rentbyhosting' ); ?></p>
+			<p class="description"><?php esc_html_e( 'Direct reservations and synced channel stays for each condo unit. Click a date or drag a range on one unit to set a nightly rate. Drag to the left or right edge of the screen to scroll between months.', 'rentbyhosting' ); ?></p>
 
 			<div class="rh-cal-toolbar">
-				<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=rentbyhosting-calendar&month=' . $prev ) ); ?>">&larr;</a>
+				<a class="button rh-cal-prev" href="<?php echo esc_url( admin_url( 'admin.php?page=rentbyhosting-calendar&month=' . $prev ) ); ?>">&larr;</a>
 				<strong class="rh-cal-month"><?php echo esc_html( wp_date( 'F Y', $month_dt->getTimestamp() ) ); ?></strong>
-				<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=rentbyhosting-calendar&month=' . $next ) ); ?>">&rarr;</a>
-				<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=rentbyhosting-calendar&month=' . wp_date( 'Y-m' ) ) ); ?>"><?php esc_html_e( 'Today', 'rentbyhosting' ); ?></a>
+				<a class="button rh-cal-next" href="<?php echo esc_url( admin_url( 'admin.php?page=rentbyhosting-calendar&month=' . $next ) ); ?>">&rarr;</a>
+				<a class="button rh-cal-today" href="<?php echo esc_url( admin_url( 'admin.php?page=rentbyhosting-calendar&month=' . wp_date( 'Y-m' ) ) ); ?>" data-month="<?php echo esc_attr( wp_date( 'Y-m' ) ); ?>"><?php esc_html_e( 'Today', 'rentbyhosting' ); ?></a>
 			</div>
 
 			<?php if ( empty( $units ) ) : ?>
@@ -153,24 +172,35 @@ class CalendarPage {
 					<div class="rh-airbnb-scroll">
 						<div class="rh-airbnb-head">
 							<div class="rh-airbnb-corner"><?php esc_html_e( 'Condo unit', 'rentbyhosting' ); ?></div>
-							<div class="rh-airbnb-dates">
-								<?php for ( $d = 1; $d <= $days; $d++ ) : ?>
-									<?php
-									$date = sprintf( '%s-%02d', $month, $d );
-									$dow  = wp_date( 'D', strtotime( $date . ' 12:00:00' ) );
-									$cls  = array( 'rh-airbnb-date' );
-									if ( $date === $today ) {
-										$cls[] = 'is-today';
-									}
-									if ( in_array( wp_date( 'w', strtotime( $date . ' 12:00:00' ) ), array( '0', '6' ), true ) ) {
-										$cls[] = 'is-weekend';
-									}
-									?>
-									<div class="<?php echo esc_attr( implode( ' ', $cls ) ); ?>">
-										<span class="rh-airbnb-dow"><?php echo esc_html( $dow ); ?></span>
-										<span class="rh-airbnb-dom"><?php echo (int) $d; ?></span>
-									</div>
-								<?php endfor; ?>
+							<div class="rh-airbnb-head-dates">
+								<div class="rh-airbnb-months">
+									<?php foreach ( $months as $ym => $info ) : ?>
+										<div class="rh-airbnb-month" data-month="<?php echo esc_attr( $ym ); ?>" data-label="<?php echo esc_attr( $info['label'] ); ?>" style="grid-column: span <?php echo (int) $info['days']; ?>;">
+											<span><?php echo esc_html( $info['label'] ); ?></span>
+										</div>
+									<?php endforeach; ?>
+								</div>
+								<div class="rh-airbnb-dates">
+									<?php foreach ( $dates as $date ) : ?>
+										<?php
+										$dow = wp_date( 'D', strtotime( $date . ' 12:00:00' ) );
+										$cls = array( 'rh-airbnb-date' );
+										if ( $date === $today ) {
+											$cls[] = 'is-today';
+										}
+										if ( in_array( wp_date( 'w', strtotime( $date . ' 12:00:00' ) ), array( '0', '6' ), true ) ) {
+											$cls[] = 'is-weekend';
+										}
+										if ( '01' === substr( $date, 8, 2 ) ) {
+											$cls[] = 'is-month-start';
+										}
+										?>
+										<div class="<?php echo esc_attr( implode( ' ', $cls ) ); ?>" data-date="<?php echo esc_attr( $date ); ?>" data-month="<?php echo esc_attr( substr( $date, 0, 7 ) ); ?>">
+											<span class="rh-airbnb-dow"><?php echo esc_html( $dow ); ?></span>
+											<span class="rh-airbnb-dom"><?php echo (int) substr( $date, 8, 2 ); ?></span>
+										</div>
+									<?php endforeach; ?>
+								</div>
 							</div>
 						</div>
 
@@ -187,12 +217,11 @@ class CalendarPage {
 									<div class="rh-airbnb-gridlines">
 										<?php
 										$base     = (float) get_post_meta( $uid, '_rh_base_price', true );
-										$rules    = PricingEngine::rules_for( $uid, $from, $month_dt->modify( '+1 month' )->format( 'Y-m-d' ) );
+										$rules    = PricingEngine::rules_for( $uid, $from, $rules_to );
 										$reserved = Ledger::range_map( $uid, $from, $to );
 										?>
-										<?php for ( $d = 1; $d <= $days; $d++ ) : ?>
+										<?php foreach ( $dates as $date ) : ?>
 											<?php
-											$date  = sprintf( '%s-%02d', $month, $d );
 											$price = PricingEngine::price_for_night( $date, $base, $rules );
 											$cls   = array( 'rh-airbnb-cell' );
 											if ( $date === $today ) {
@@ -200,6 +229,9 @@ class CalendarPage {
 											}
 											if ( isset( $reserved[ $date ] ) ) {
 												$cls[] = 'is-reserved';
+											}
+											if ( '01' === substr( $date, 8, 2 ) ) {
+												$cls[] = 'is-month-start';
 											}
 											?>
 											<div
@@ -211,7 +243,7 @@ class CalendarPage {
 											>
 												<span class="rh-airbnb-price"><?php echo esc_html( Settings::format_money( $price ) ); ?></span>
 											</div>
-										<?php endfor; ?>
+										<?php endforeach; ?>
 									</div>
 									<?php foreach ( $spans as $span ) : ?>
 										<?php
@@ -380,12 +412,12 @@ class CalendarPage {
 	}
 
 	/**
-	 * Pixel-free bar placement inside the month grid.
+	 * Pixel-free bar placement inside the date grid.
 	 *
 	 * @param string $check_in  Exclusive checkout stay start.
 	 * @param string $check_out Exclusive checkout stay end.
-	 * @param string $month_start Month first day.
-	 * @param int    $days        Days in month.
+	 * @param string $month_start Range first day.
+	 * @param int    $days        Days in the visible range.
 	 * @return array{left:float,width:float}|null
 	 */
 	private static function bar_layout( string $check_in, string $check_out, string $month_start, int $days ): ?array {

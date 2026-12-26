@@ -581,6 +581,17 @@
 	margin-left: auto;
 }
 .rh-account-checkout { margin-top: 16px; }
+@media (min-width: 801px) {
+	.rh-account-checkout .rh-actions {
+		flex-wrap: nowrap;
+		gap: 6px;
+	}
+	.rh-account-checkout .rh-actions .rh-btn {
+		padding: 8px 11px;
+		font-size: 0.82rem;
+		white-space: nowrap;
+	}
+}
 .rh-alert-ok {
 	background: #f0fff4;
 	color: #276749;

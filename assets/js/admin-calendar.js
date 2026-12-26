@@ -262,6 +262,7 @@
 		var cal = document.getElementById('rh-occupancy-calendar');
 		var modal = document.getElementById('rh-rate-modal');
 		var errorModal = document.getElementById('rh-rate-error-modal');
+		var channelModal = document.getElementById('rh-channel-modal');
 		if (!cal || !modal) {
 			return;
 		}
@@ -455,6 +456,47 @@
 			}
 		}
 
+		function channelStayFrom(node) {
+			if (!node || node.getAttribute('data-channel') !== '1') {
+				return null;
+			}
+			return {
+				source: node.getAttribute('data-channel-source') || '',
+				label: node.getAttribute('data-channel-label') || '',
+				checkIn: node.getAttribute('data-check-in') || '',
+				checkOut: node.getAttribute('data-check-out') || '',
+				nights: node.getAttribute('data-nights') || '',
+				uid: node.getAttribute('data-uid') || ''
+			};
+		}
+
+		function hideChannelDetails() {
+			if (channelModal) {
+				channelModal.hidden = true;
+			}
+		}
+
+		function showChannelDetails(unitName, stay) {
+			if (!channelModal || !stay) {
+				return;
+			}
+			clearSelection();
+			channelModal.querySelector('.rh-channel-unit').textContent = unitName || '';
+			channelModal.querySelector('.rh-channel-source').textContent = stay.source || '';
+			channelModal.querySelector('.rh-channel-label').textContent = stay.label || '';
+			channelModal.querySelector('.rh-channel-stay').textContent = stay.checkIn && stay.checkOut
+				? stay.checkIn + ' → ' + stay.checkOut
+				: (stay.checkIn || stay.checkOut || '');
+			channelModal.querySelector('.rh-channel-nights').textContent = stay.nights || '';
+			var uidRow = channelModal.querySelector('.rh-channel-uid-row');
+			var uidValue = channelModal.querySelector('.rh-channel-uid');
+			if (uidRow && uidValue) {
+				uidValue.textContent = stay.uid || '';
+				uidRow.hidden = !stay.uid;
+			}
+			channelModal.hidden = false;
+		}
+
 		function rangeHasReserved(unitId, start, end) {
 			var from = start < end ? start : end;
 			var to = start < end ? end : start;
@@ -557,6 +599,15 @@
 				window.location.href = current.bar.href;
 				return;
 			}
+			if (!current.moved) {
+				var startCell = cal.querySelector('.rh-airbnb-cell[data-unit="' + current.unitId + '"][data-date="' + current.start + '"]');
+				var channelStay = channelStayFrom(current.bar) || channelStayFrom(startCell);
+				if (channelStay) {
+					showChannelDetails(current.unitName, channelStay);
+					ev.preventDefault();
+					return;
+				}
+			}
 			openModal(current.unitId, current.unitName, current.start, current.end);
 			ev.preventDefault();
 		});
@@ -593,6 +644,14 @@
 			errorModal.addEventListener('click', function (ev) {
 				if (ev.target === errorModal) {
 					hideRateError();
+				}
+			});
+		}
+		if (channelModal) {
+			channelModal.querySelector('.rh-channel-close').addEventListener('click', hideChannelDetails);
+			channelModal.addEventListener('click', function (ev) {
+				if (ev.target === channelModal) {
+					hideChannelDetails();
 				}
 			});
 		}

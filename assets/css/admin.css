@@ -655,6 +655,28 @@
 .rh-error-text {
 	margin: 0 0 16px;
 }
+#rh-channel-modal .rh-rate-dialog {
+	width: min(420px, 100%);
+}
+.rh-channel-details {
+	margin: 0 0 16px;
+}
+.rh-channel-details > div {
+	display: grid;
+	grid-template-columns: 110px 1fr;
+	gap: 8px;
+	padding: 6px 0;
+	border-bottom: 1px solid #f0f0f1;
+}
+.rh-channel-details dt {
+	margin: 0;
+	font-weight: 600;
+	color: #1d2327;
+}
+.rh-channel-details dd {
+	margin: 0;
+	word-break: break-word;
+}
 .rh-airbnb-bar {
 	position: absolute;
 	top: 24px;

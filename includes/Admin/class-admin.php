@@ -129,6 +129,7 @@ class Admin {
 						'saveError' => __( 'Could not save the rate.', 'rentbyhosting' ),
 						'price'     => __( 'Enter a rate of 0 or more.', 'rentbyhosting' ),
 						'reserved'  => __( 'These dates are already reserved. Rates cannot be changed for reserved dates.', 'rentbyhosting' ),
+						'details'   => __( 'Reservation details', 'rentbyhosting' ),
 					),
 				)
 			);

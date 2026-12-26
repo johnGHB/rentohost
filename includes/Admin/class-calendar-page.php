@@ -206,8 +206,9 @@ class CalendarPage {
 
 						<?php foreach ( $units as $unit ) : ?>
 							<?php
-							$uid   = (int) $unit->ID;
-							$spans = $bookings[ $uid ] ?? array();
+							$uid           = (int) $unit->ID;
+							$spans         = $bookings[ $uid ] ?? array();
+							$channel_stays = self::channel_stays_by_date( $spans );
 							?>
 							<div class="rh-airbnb-row" data-unit="<?php echo (int) $uid; ?>" data-unit-name="<?php echo esc_attr( get_the_title( $unit ) ); ?>">
 								<div class="rh-airbnb-unit">
@@ -222,13 +223,17 @@ class CalendarPage {
 										?>
 										<?php foreach ( $dates as $date ) : ?>
 											<?php
-											$price = PricingEngine::price_for_night( $date, $base, $rules );
-											$cls   = array( 'rh-airbnb-cell' );
+											$price        = PricingEngine::price_for_night( $date, $base, $rules );
+											$channel_stay = $channel_stays[ $date ] ?? null;
+											$cls          = array( 'rh-airbnb-cell' );
 											if ( $date === $today ) {
 												$cls[] = 'is-today';
 											}
 											if ( isset( $reserved[ $date ] ) ) {
 												$cls[] = 'is-reserved';
+											}
+											if ( $channel_stay ) {
+												$cls[] = 'is-channel';
 											}
 											if ( '01' === substr( $date, 8, 2 ) ) {
 												$cls[] = 'is-month-start';
@@ -240,6 +245,7 @@ class CalendarPage {
 												data-date="<?php echo esc_attr( $date ); ?>"
 												data-price="<?php echo esc_attr( (string) $price ); ?>"
 												data-reserved="<?php echo isset( $reserved[ $date ] ) ? '1' : '0'; ?>"
+												<?php echo $channel_stay ? self::channel_data_attrs( $channel_stay ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 											>
 												<span class="rh-airbnb-price"><?php echo esc_html( Settings::format_money( $price ) ); ?></span>
 											</div>
@@ -279,6 +285,7 @@ class CalendarPage {
 												class="<?php echo esc_attr( implode( ' ', $classes ) ); ?>"
 												style="<?php echo esc_attr( $style ); ?>"
 												title="<?php echo esc_attr( $span['title'] ); ?>"
+												<?php echo ! empty( $span['channel'] ) ? self::channel_data_attrs( $span ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 											>
 												<span class="rh-airbnb-bar-label"><?php echo esc_html( $span['label'] ); ?></span>
 											</div>
@@ -332,6 +339,41 @@ class CalendarPage {
 						<p class="rh-error-text"><?php esc_html_e( 'These dates are already reserved. Rates cannot be changed for reserved dates.', 'rentbyhosting' ); ?></p>
 						<div class="rh-rate-actions">
 							<button type="button" class="button button-primary rh-error-close"><?php esc_html_e( 'OK', 'rentbyhosting' ); ?></button>
+						</div>
+					</div>
+				</div>
+
+				<div class="rh-rate-modal" id="rh-channel-modal" hidden>
+					<div class="rh-rate-dialog" role="dialog" aria-modal="true" aria-labelledby="rh-channel-title">
+						<h2 id="rh-channel-title"><?php esc_html_e( 'Reservation details', 'rentbyhosting' ); ?></h2>
+						<dl class="rh-channel-details">
+							<div>
+								<dt><?php esc_html_e( 'Condo unit', 'rentbyhosting' ); ?></dt>
+								<dd class="rh-channel-unit"></dd>
+							</div>
+							<div>
+								<dt><?php esc_html_e( 'Channel', 'rentbyhosting' ); ?></dt>
+								<dd class="rh-channel-source"></dd>
+							</div>
+							<div>
+								<dt><?php esc_html_e( 'Reservation', 'rentbyhosting' ); ?></dt>
+								<dd class="rh-channel-label"></dd>
+							</div>
+							<div>
+								<dt><?php esc_html_e( 'Stay', 'rentbyhosting' ); ?></dt>
+								<dd class="rh-channel-stay"></dd>
+							</div>
+							<div>
+								<dt><?php esc_html_e( 'Nights', 'rentbyhosting' ); ?></dt>
+								<dd class="rh-channel-nights"></dd>
+							</div>
+							<div class="rh-channel-uid-row">
+								<dt><?php esc_html_e( 'External ID', 'rentbyhosting' ); ?></dt>
+								<dd class="rh-channel-uid"></dd>
+							</div>
+						</dl>
+						<div class="rh-rate-actions">
+							<button type="button" class="button button-primary rh-channel-close"><?php esc_html_e( 'OK', 'rentbyhosting' ); ?></button>
 						</div>
 					</div>
 				</div>
@@ -395,20 +437,67 @@ class CalendarPage {
 			$is_channel = 0 === strpos( (string) $span['source'], 'ical:' );
 			$source_id  = $is_channel ? Importer::id_from_source( (string) $span['source'] ) : 0;
 			$color      = $is_channel ? ( $channel_map[ $source_id ]['color'] ?? Importer::DEFAULT_COLOR ) : '';
-			$label      = $span['label'] !== '' ? $span['label'] : ( $is_channel ? __( 'Channel booking', 'rentbyhosting' ) : __( 'Blocked', 'rentbyhosting' ) );
+			$label        = $span['label'] !== '' ? $span['label'] : ( $is_channel ? __( 'Channel booking', 'rentbyhosting' ) : __( 'Blocked', 'rentbyhosting' ) );
+			$source_label = $is_channel ? (string) ( $channel_map[ $source_id ]['label'] ?? '' ) : '';
 			$by_unit[ $unit_id ][] = array(
-				'check_in'  => $span['check_in'],
-				'check_out' => $span['check_out'],
-				'status'    => $is_channel ? 'channel' : $span['status'],
-				'label'     => $label,
-				'title'     => sprintf( '%s · %s → %s', $label, $span['check_in'], $span['check_out'] ),
-				'channel'   => $is_channel,
-				'color'     => $color,
-				'url'       => '',
+				'check_in'      => $span['check_in'],
+				'check_out'     => $span['check_out'],
+				'status'        => $is_channel ? 'channel' : $span['status'],
+				'label'         => $label,
+				'title'         => sprintf( '%s · %s → %s', $label, $span['check_in'], $span['check_out'] ),
+				'channel'       => $is_channel,
+				'channel_label' => $source_label !== '' ? $source_label : ( $is_channel ? __( 'Synced channel', 'rentbyhosting' ) : '' ),
+				'external_uid'  => (string) ( $span['external_uid'] ?? '' ),
+				'nights'        => count( $span['nights'] ?? array() ),
+				'color'         => $color,
+				'url'           => '',
 			);
 		}
 
 		return $by_unit;
+	}
+
+	/**
+	 * Channel stays keyed by occupied night.
+	 *
+	 * @param array<int, array<string, mixed>> $spans Unit booking spans.
+	 * @return array<string, array<string, mixed>>
+	 */
+	private static function channel_stays_by_date( array $spans ): array {
+		$map = array();
+		foreach ( $spans as $span ) {
+			if ( empty( $span['channel'] ) ) {
+				continue;
+			}
+			$cursor = strtotime( (string) $span['check_in'] . ' 12:00:00' );
+			$end    = strtotime( (string) $span['check_out'] . ' 12:00:00' );
+			if ( ! $cursor || ! $end ) {
+				continue;
+			}
+			while ( $cursor < $end ) {
+				$map[ date( 'Y-m-d', $cursor ) ] = $span;
+				$cursor = strtotime( '+1 day', $cursor );
+			}
+		}
+		return $map;
+	}
+
+	/**
+	 * Data attributes for a synced channel stay.
+	 *
+	 * @param array<string, mixed> $span Channel stay.
+	 * @return string
+	 */
+	private static function channel_data_attrs( array $span ): string {
+		return sprintf(
+			'data-channel="1" data-channel-source="%s" data-channel-label="%s" data-check-in="%s" data-check-out="%s" data-nights="%s" data-uid="%s"',
+			esc_attr( (string) ( $span['channel_label'] ?? '' ) ),
+			esc_attr( (string) ( $span['label'] ?? '' ) ),
+			esc_attr( (string) ( $span['check_in'] ?? '' ) ),
+			esc_attr( (string) ( $span['check_out'] ?? '' ) ),
+			esc_attr( (string) ( $span['nights'] ?? '' ) ),
+			esc_attr( (string) ( $span['external_uid'] ?? '' ) )
+		);
 	}
 
 	/**

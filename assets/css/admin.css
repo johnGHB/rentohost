@@ -362,6 +362,9 @@
 	gap: 10px;
 	margin: 16px 0 20px;
 }
+.rh-cal-sync {
+	margin: 0;
+}
 .rh-cal-month {
 	min-width: 140px;
 	text-align: center;

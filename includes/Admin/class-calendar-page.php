@@ -52,15 +52,6 @@ class CalendarPage {
 		if ( $price < 0 ) {
 			wp_send_json_error( array( 'message' => __( 'Enter a rate of 0 or more.', 'rentbyhosting' ) ), 400 );
 		}
-		if ( Ledger::has_reserved_dates( $unit_id, $start, $end ) ) {
-			wp_send_json_error(
-				array(
-					'message' => __( 'These dates are already reserved. Rates cannot be changed for reserved dates.', 'rentbyhosting' ),
-					'code'    => 'reserved',
-				),
-				409
-			);
-		}
 
 		$rule_id = Repository::insert_rule(
 			array(
@@ -95,6 +86,32 @@ class CalendarPage {
 				'formatted'  => Settings::format_money( $price ),
 			)
 		);
+	}
+
+	/**
+	 * Sync every inbound channel feed from the Calendar screen.
+	 */
+	public static function handle(): void {
+		if ( empty( $_POST['rh_calendar_action'] ) || ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		check_admin_referer( 'rh_calendar' );
+		$action = sanitize_key( wp_unslash( $_POST['rh_calendar_action'] ) );
+		if ( 'sync_all' !== $action ) {
+			return;
+		}
+
+		Importer::sync_all();
+
+		$month = sanitize_text_field( wp_unslash( $_POST['month'] ?? wp_date( 'Y-m' ) ) );
+		if ( ! preg_match( '/^\d{4}-\d{2}$/', $month ) ) {
+			$month = wp_date( 'Y-m' );
+		}
+
+		wp_safe_redirect(
+			admin_url( 'admin.php?page=rentbyhosting-calendar&month=' . rawurlencode( $month ) . '&rh_updated=feeds_synced' )
+		);
+		exit;
 	}
 
 	/**
@@ -153,16 +170,26 @@ class CalendarPage {
 		$bookings          = self::bookings_for_month( $unit_ids, $from, $to );
 		$channel_map       = Importer::color_map();
 		$reservation_color = Settings::reservation_color();
+		$updated           = sanitize_key( wp_unslash( $_GET['rh_updated'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		?>
 		<div class="wrap rh-admin rh-calendar-page">
 			<h1><?php esc_html_e( 'Calendar', 'rentbyhosting' ); ?></h1>
-			<p class="description"><?php esc_html_e( 'Direct reservations and synced channel stays for each condo unit. Click a date or drag a range on one unit to set a nightly rate. Drag to the left or right edge of the screen to scroll between months.', 'rentbyhosting' ); ?></p>
+			<?php if ( 'feeds_synced' === $updated ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'All inbound feeds synced.', 'rentbyhosting' ); ?></p></div>
+			<?php endif; ?>
+			<p class="description"><?php esc_html_e( 'Direct reservations and synced channel stays for each condo unit. Click a date or drag a range on one unit to set a nightly rate, including reserved future dates. Drag to the left or right edge of the screen to scroll between months.', 'rentbyhosting' ); ?></p>
 
 			<div class="rh-cal-toolbar">
 				<a class="button rh-cal-prev" href="<?php echo esc_url( admin_url( 'admin.php?page=rentbyhosting-calendar&month=' . $prev ) ); ?>">&larr;</a>
 				<strong class="rh-cal-month"><?php echo esc_html( wp_date( 'F Y', $month_dt->getTimestamp() ) ); ?></strong>
 				<a class="button rh-cal-next" href="<?php echo esc_url( admin_url( 'admin.php?page=rentbyhosting-calendar&month=' . $next ) ); ?>">&rarr;</a>
 				<a class="button rh-cal-today" href="<?php echo esc_url( admin_url( 'admin.php?page=rentbyhosting-calendar&month=' . wp_date( 'Y-m' ) ) ); ?>" data-month="<?php echo esc_attr( wp_date( 'Y-m' ) ); ?>"><?php esc_html_e( 'Today', 'rentbyhosting' ); ?></a>
+				<form method="post" class="rh-cal-sync">
+					<?php wp_nonce_field( 'rh_calendar' ); ?>
+					<input type="hidden" name="rh_calendar_action" value="sync_all" />
+					<input type="hidden" name="month" value="<?php echo esc_attr( $month ); ?>" />
+					<button type="submit" class="button"><?php esc_html_e( 'Sync All Feeds', 'rentbyhosting' ); ?></button>
+				</form>
 			</div>
 
 			<?php if ( empty( $units ) ) : ?>

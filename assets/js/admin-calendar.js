@@ -497,23 +497,9 @@
 			channelModal.hidden = false;
 		}
 
-		function rangeHasReserved(unitId, start, end) {
-			var from = start < end ? start : end;
-			var to = start < end ? end : start;
-			return cellsFor(unitId).some(function (cell) {
-				var date = cell.getAttribute('data-date');
-				return date >= from && date <= to && cell.getAttribute('data-reserved') === '1';
-			});
-		}
-
 		function openModal(unitId, unitName, start, end) {
 			var from = start < end ? start : end;
 			var to = start < end ? end : start;
-			if (rangeHasReserved(unitId, from, to)) {
-				clearSelection();
-				showRateError((cfg.i18n && cfg.i18n.reserved) || 'These dates are already reserved. Rates cannot be changed for reserved dates.');
-				return;
-			}
 			var startCell = cal.querySelector('.rh-airbnb-cell[data-unit="' + unitId + '"][data-date="' + from + '"]');
 			pending = { unitId: unitId, start: from, end: to };
 			modal.hidden = false;
@@ -599,9 +585,8 @@
 				window.location.href = current.bar.href;
 				return;
 			}
-			if (!current.moved) {
-				var startCell = cal.querySelector('.rh-airbnb-cell[data-unit="' + current.unitId + '"][data-date="' + current.start + '"]');
-				var channelStay = channelStayFrom(current.bar) || channelStayFrom(startCell);
+			if (!current.moved && current.bar) {
+				var channelStay = channelStayFrom(current.bar);
 				if (channelStay) {
 					showChannelDetails(current.unitName, channelStay);
 					ev.preventDefault();
@@ -661,10 +646,6 @@
 			}
 			var price = parseFloat(modal.querySelector('.rh-rate-price').value);
 			var error = modal.querySelector('.rh-rate-error');
-			if (rangeHasReserved(pending.unitId, pending.start, pending.end)) {
-				showRateError((cfg.i18n && cfg.i18n.reserved) || 'These dates are already reserved. Rates cannot be changed for reserved dates.');
-				return;
-			}
 			if (isNaN(price) || price < 0) {
 				error.hidden = false;
 				error.textContent = (cfg.i18n && cfg.i18n.price) || 'Enter a rate of 0 or more.';
@@ -688,10 +669,6 @@
 			}).then(function (payload) {
 				if (!payload || !payload.success) {
 					var message = (payload && payload.data && payload.data.message) || ((cfg.i18n && cfg.i18n.saveError) || 'Could not save the rate.');
-					if (payload && payload.data && payload.data.code === 'reserved') {
-						showRateError(message);
-						return;
-					}
 					throw new Error(message);
 				}
 				applySaved(payload.data);

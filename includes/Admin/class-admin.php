@@ -29,6 +29,7 @@ class Admin {
 		add_action( 'admin_init', array( TaxPage::class, 'handle' ) );
 		add_action( 'admin_init', array( FeesPage::class, 'handle' ) );
 		add_action( 'admin_init', array( ChannelsPage::class, 'handle' ) );
+		add_action( 'admin_init', array( CalendarPage::class, 'handle' ) );
 		add_action( 'wp_ajax_rh_set_calendar_rate', array( CalendarPage::class, 'ajax_set_rate' ) );
 		add_action( 'add_meta_boxes', array( MetaBoxes::class, 'register' ), 20 );
 		add_action( 'save_post_' . CondoUnit::SLUG, array( MetaBoxes::class, 'save_condo' ) );

@@ -429,8 +429,7 @@
 		root.removeAttribute('data-reservation-code');
 	}
 
-	function discardCurrentReservation(root) {
-		var code = reservationCode(root);
+	function discardReservation(code) {
 		if (!code) {
 			return Promise.resolve();
 		}
@@ -442,8 +441,119 @@
 					code: code
 				}
 			});
-		}).then(function () {
+		});
+	}
+
+	function discardCurrentReservation(root) {
+		var code = reservationCode(root);
+		if (!code) {
+			return Promise.resolve();
+		}
+		return discardReservation(code).then(function () {
 			setReservationCode(root, '');
+		});
+	}
+
+	var payAwayKey = 'rhPayAway';
+	var abandonedBusy = false;
+
+	function rememberPayAway(code) {
+		try {
+			sessionStorage.setItem(payAwayKey, JSON.stringify({
+				code: code,
+				url: window.location.href
+			}));
+		} catch (err) {
+			return;
+		}
+	}
+
+	function readPayAway() {
+		try {
+			var raw = sessionStorage.getItem(payAwayKey);
+			return raw ? JSON.parse(raw) : null;
+		} catch (err) {
+			return null;
+		}
+	}
+
+	function clearPayAway() {
+		try {
+			sessionStorage.removeItem(payAwayKey);
+		} catch (err) {
+			return;
+		}
+	}
+
+	function isGatewayBackNavigation(persisted) {
+		if (persisted) {
+			return true;
+		}
+		try {
+			var entries = performance.getEntriesByType && performance.getEntriesByType('navigation');
+			if (entries && entries[0] && 'back_forward' === entries[0].type) {
+				return true;
+			}
+		} catch (err) {
+			// Ignore browsers that do not expose navigation timing.
+		}
+		if (window.performance && performance.navigation && 2 === performance.navigation.type) {
+			return true;
+		}
+		return /(?:paypal\.com|stripe\.com|venmo\.com)/i.test(document.referrer || '');
+	}
+
+	function lookupReservation(code) {
+		return request('reservation/' + encodeURIComponent(code)).catch(function () {
+			return null;
+		});
+	}
+
+	function showAvailabilityScreens() {
+		document.querySelectorAll('[data-rh-wizard="search"]').forEach(function (root) {
+			setReservationCode(root, '');
+			returnToAvailability(root);
+		});
+	}
+
+	function handleAbandonedGateway(persisted) {
+		var pending = readPayAway();
+		if (!window.rhApp || abandonedBusy || !pending || !pending.code) {
+			return;
+		}
+		if (document.querySelector('[data-rh-wizard="confirm"]')) {
+			lookupReservation(pending.code).then(function (row) {
+				if (!row || 'pending' !== row.status) {
+					clearPayAway();
+				}
+			});
+			return;
+		}
+		if (!isGatewayBackNavigation(persisted)) {
+			return;
+		}
+		abandonedBusy = true;
+		lookupReservation(pending.code).then(function (row) {
+			if (!row || 'pending' !== row.status) {
+				clearPayAway();
+				abandonedBusy = false;
+				return null;
+			}
+			return discardReservation(pending.code).then(function () {
+				clearPayAway();
+				if (document.querySelector('[data-rh-wizard="search"]')) {
+					showAvailabilityScreens();
+					abandonedBusy = false;
+					return;
+				}
+				if (pending.url) {
+					window.location.replace(pending.url);
+					return;
+				}
+				abandonedBusy = false;
+			});
+		}).catch(function () {
+			abandonedBusy = false;
 		});
 	}
 
@@ -567,6 +677,7 @@
 					reservation = pay.reservation;
 				}
 				if (pay.redirect) {
+					rememberPayAway(reservation.code);
 					window.location.href = pay.redirect;
 					return;
 				}
@@ -1082,5 +1193,9 @@
 		}
 		document.querySelectorAll('[data-rh-wizard="search"]').forEach(bindSearch);
 		document.querySelectorAll('[data-rh-wizard="confirm"]').forEach(bindConfirm);
+		handleAbandonedGateway(false);
+	});
+	window.addEventListener('pageshow', function (ev) {
+		handleAbandonedGateway(!!ev.persisted);
 	});
 })();

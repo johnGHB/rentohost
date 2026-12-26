@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.79
+Stable tag: 1.3.81
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -62,6 +62,12 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.81 =
+* Delete an unpaid PayPal, Stripe, or Venmo reservation and return to Check Availability when the guest uses the browser Back button
+
+= 1.3.80 =
+* Make the checkout availability calendar previous and next arrows larger and higher contrast
 
 = 1.3.79 =
 * Open Venmo checkout with the payment-link page and treat a Venmo ID ending in .com as the username

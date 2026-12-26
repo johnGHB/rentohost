@@ -182,6 +182,29 @@
 	font: inherit;
 	cursor: pointer;
 }
+.rh-availability-cal .rh-pricing-prev,
+.rh-availability-cal .rh-pricing-next {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 44px;
+	min-height: 44px;
+	padding: 0;
+	border: 2px solid var(--rh-navy);
+	background: var(--rh-navy);
+	color: #fff;
+	font-size: 1.65rem;
+	font-weight: 700;
+	line-height: 1;
+}
+.rh-availability-cal .rh-pricing-prev:hover,
+.rh-availability-cal .rh-pricing-next:hover,
+.rh-availability-cal .rh-pricing-prev:focus,
+.rh-availability-cal .rh-pricing-next:focus {
+	background: #142844;
+	border-color: #142844;
+	color: #fff;
+}
 .rh-pricing-months {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));

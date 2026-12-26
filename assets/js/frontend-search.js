@@ -756,8 +756,9 @@
 		var amount = money(pay.amount_due || reservation.amount_due);
 		var identity = pay.identity || rhApp.zelle || '';
 		var template = rhApp.i18n.zellePay || 'Pay %1$s with Zelle to %2$s. Include reservation code %3$s in the memo. This reservation stays pending until the payment is confirmed.';
+		var bank = (rhApp.i18n && rhApp.i18n.zelleBank) || 'Zelle is offered from your bank or financial institution.';
 		note.hidden = false;
-		note.textContent = template.replace('%1$s', amount).replace('%2$s', identity).replace('%3$s', reservation.code);
+		note.textContent = template.replace('%1$s', amount).replace('%2$s', identity).replace('%3$s', reservation.code) + ' ' + bank;
 	}
 
 	function occupancyLimits(root, item) {

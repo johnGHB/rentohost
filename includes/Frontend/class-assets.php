@@ -105,6 +105,7 @@ class Assets {
 					'cancelPaypal' => __( 'Cancel', 'rentbyhosting' ),
 					'zelleMissing'=> __( 'Zelle identity has not been set.', 'rentbyhosting' ),
 					'zellePay'    => __( 'Pay %1$s with Zelle to %2$s. Include reservation code %3$s in the memo. This reservation stays pending until the payment is confirmed.', 'rentbyhosting' ),
+					'zelleBank'   => __( 'Zelle is offered from your bank or financial institution.', 'rentbyhosting' ),
 					'confirm'     => __( 'Confirm reservation', 'rentbyhosting' ),
 					'reservationId' => __( 'Reservation ID', 'rentbyhosting' ),
 					'arrival'     => __( 'Pay on arrival', 'rentbyhosting' ),

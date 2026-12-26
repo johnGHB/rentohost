@@ -19,7 +19,7 @@ ob_start();
 	<?php echo esc_html( $reservation['accommodation_title'] ); ?><br />
 	<?php echo esc_html( $reservation['check_in'] . ' → ' . $reservation['check_out'] ); ?>
 </p>
-<p><?php esc_html_e( 'Total:', 'rentbyhosting' ); ?> <?php echo esc_html( \RentByHosting\Settings::format_money( (float) $reservation['grand_total'] ) ); ?></p>
+<?php include __DIR__ . '/cost-breakdown.php'; ?>
 <p><a href="<?php echo esc_url( $link ); ?>"><?php esc_html_e( 'Open in wp-admin', 'rentbyhosting' ); ?></a></p>
 <?php
 $body_html = ob_get_clean();

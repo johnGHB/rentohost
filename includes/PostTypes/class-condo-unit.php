@@ -9,6 +9,8 @@ namespace RentByHosting\PostTypes;
 
 defined( 'ABSPATH' ) || exit;
 
+use RentByHosting\Settings;
+
 /**
  * Class CondoUnit
  */
@@ -22,6 +24,21 @@ class CondoUnit {
 	public static function register(): void {
 		add_action( 'init', array( __CLASS__, 'register_post_type' ) );
 		add_action( 'save_post_' . self::SLUG, array( __CLASS__, 'ensure_ical_token' ), 20, 2 );
+		add_filter( 'use_block_editor_for_post_type', array( __CLASS__, 'use_classic_editor' ), 10, 2 );
+	}
+
+	/**
+	 * Use the classic Add Condo Unit screen so Featured image and Publish stay movable blocks.
+	 *
+	 * @param bool   $use       Whether the block editor is enabled.
+	 * @param string $post_type Post type.
+	 * @return bool
+	 */
+	public static function use_classic_editor( $use, $post_type ): bool {
+		if ( self::SLUG === $post_type ) {
+			return false;
+		}
+		return (bool) $use;
 	}
 
 	/**
@@ -57,7 +74,7 @@ class CondoUnit {
 					'slug'       => 'condo-units',
 					'with_front' => false,
 				),
-				'supports'            => array( 'title', 'thumbnail', 'page-attributes' ),
+				'supports'            => array( 'title', 'thumbnail', 'page-attributes', 'comments' ),
 				'menu_icon'           => 'dashicons-building',
 				'capability_type'     => 'post',
 				'exclude_from_search' => false,
@@ -76,9 +93,14 @@ class CondoUnit {
 			return;
 		}
 		$token = get_post_meta( $post_id, '_rh_ical_token', true );
-		if ( ! $token ) {
+		if ( ! $token && ! get_post_meta( $post_id, '_rh_ical_export_disabled', true ) ) {
 			update_post_meta( $post_id, '_rh_ical_token', wp_generate_password( 24, false, false ) );
 		}
+
+		\RentByHosting\Installer::copy_unit_taxes(
+			$post_id,
+			\RentByHosting\Settings::default_location_taxes()
+		);
 	}
 
 	/**
@@ -113,6 +135,81 @@ class CondoUnit {
 				'order'          => 'ASC',
 			)
 		);
+	}
+
+	/**
+	 * Minimum nights required for a condo, using the unit and Settings values.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return int
+	 */
+	public static function min_nights( int $post_id ): int {
+		return max(
+			1,
+			(int) get_post_meta( $post_id, '_rh_min_nights', true ),
+			(int) Settings::get( 'min_nights', 1 )
+		);
+	}
+
+	/**
+	 * Max adults, children, and guests allowed for a condo.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return array{adults:int,children:int,guests:int}
+	 */
+	public static function occupancy_limits( int $post_id ): array {
+		$max_adults = (int) get_post_meta( $post_id, '_rh_max_adults', true );
+		if ( $max_adults < 1 ) {
+			$max_adults = 2;
+		}
+		$max_children = max( 0, (int) get_post_meta( $post_id, '_rh_max_children', true ) );
+		if ( metadata_exists( 'post', $post_id, '_rh_max_guests' ) ) {
+			$max_guests = max( 1, (int) get_post_meta( $post_id, '_rh_max_guests', true ) );
+		} else {
+			$max_guests = $max_adults + $max_children;
+		}
+
+		return array(
+			'adults'   => $max_adults,
+			'children' => $max_children,
+			'guests'   => $max_guests,
+		);
+	}
+
+	/**
+	 * Occupancy error when adults, children, or total guests exceed the condo limits.
+	 *
+	 * @param int $post_id  Post ID.
+	 * @param int $adults   Adults.
+	 * @param int $children Children.
+	 * @return string Empty when the guest counts are allowed.
+	 */
+	public static function occupancy_error( int $post_id, int $adults, int $children ): string {
+		$limits   = self::occupancy_limits( $post_id );
+		$messages = array();
+		if ( $adults > $limits['adults'] ) {
+			$messages[] = sprintf(
+				/* translators: %d: max adults */
+				__( 'This condo allows up to %d adults.', 'rentbyhosting' ),
+				$limits['adults']
+			);
+		}
+		if ( $children > $limits['children'] ) {
+			$messages[] = sprintf(
+				/* translators: %d: max children */
+				__( 'This condo allows up to %d children.', 'rentbyhosting' ),
+				$limits['children']
+			);
+		}
+		if ( ( $adults + $children ) > $limits['guests'] ) {
+			$messages[] = sprintf(
+				/* translators: %d: max guests */
+				__( 'This condo allows up to %d guests.', 'rentbyhosting' ),
+				$limits['guests']
+			);
+		}
+
+		return implode( ' ', $messages );
 	}
 
 	/**

@@ -73,9 +73,10 @@ class Dates {
 	 * @param string $check_in  Y-m-d.
 	 * @param string $check_out Y-m-d.
 	 * @param int    $min_nights Minimum nights.
+	 * @param int    $max_nights Maximum nights. Zero means no maximum.
 	 * @return true|\WP_Error
 	 */
-	public static function validate_stay( string $check_in, string $check_out, int $min_nights = 1 ) {
+	public static function validate_stay( string $check_in, string $check_out, int $min_nights = 1, int $max_nights = 0 ) {
 		$nights = self::nights( $check_in, $check_out );
 		if ( empty( $nights ) ) {
 			return new \WP_Error( 'rh_invalid_dates', __( 'Check-out must be after check-in.', 'rentbyhosting' ) );
@@ -91,6 +92,16 @@ class Dates {
 					/* translators: %d: minimum nights */
 					__( 'This stay requires at least %d night(s).', 'rentbyhosting' ),
 					$min_nights
+				)
+			);
+		}
+		if ( $max_nights > 0 && count( $nights ) > $max_nights ) {
+			return new \WP_Error(
+				'rh_max_nights',
+				sprintf(
+					/* translators: %d: maximum nights */
+					__( 'This stay cannot exceed %d night(s).', 'rentbyhosting' ),
+					$max_nights
 				)
 			);
 		}

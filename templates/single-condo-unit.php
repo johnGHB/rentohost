@@ -50,13 +50,7 @@ $details    = CondoUnit::details( (int) $condo_id );
 					</ul>
 				<?php endif; ?>
 
-				<p class="rh-condo-book">
-					<a class="rh-btn rh-btn-primary" href="#rh-book"><?php esc_html_e( 'Book this condo unit', 'rentbyhosting' ); ?></a>
-				</p>
-
-				<div id="rh-book" class="rh-condo-booking">
-					<?php echo Blocks::render_search(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-				</div>
+				<?php echo Blocks::render_search(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 			</article>
 		<?php endwhile; ?>
 	</div>

@@ -17,6 +17,7 @@ ob_start();
 <p><strong><?php echo esc_html( $reservation['code'] ); ?></strong><br />
 <?php echo esc_html( $reservation['accommodation_title'] ); ?><br />
 <?php echo esc_html( $reservation['check_in'] . ' → ' . $reservation['check_out'] ); ?></p>
+<?php include __DIR__ . '/cost-breakdown.php'; ?>
 <p><?php esc_html_e( 'Amount due now:', 'rentbyhosting' ); ?> <strong><?php echo esc_html( \RentByHosting\Settings::format_money( (float) $reservation['amount_due'] ) ); ?></strong></p>
 <?php
 $body_html = ob_get_clean();

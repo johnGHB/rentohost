@@ -37,5 +37,230 @@
 			});
 			frame.open();
 		});
+
+		$(document).on('click', '.rh-insert-text-image, .rh-insert-image-text', function (e) {
+			e.preventDefault();
+			if (typeof wp === 'undefined' || !wp.media) {
+				return;
+			}
+			var tag = $(this).hasClass('rh-insert-text-image') ? 'rbh_text_image' : 'rbh_image_text';
+			var frame = wp.media({
+				title: 'Select image',
+				button: { text: 'Use this image' },
+				multiple: false,
+				library: { type: 'image' }
+			});
+			frame.on('select', function () {
+				var att = frame.state().get('selection').first().toJSON();
+				var alt = String(att.alt || '').replace(/"/g, '');
+				var shortcode = '[' + tag + ' id="' + att.id + '"' + (alt ? ' alt="' + alt + '"' : '') + ']Enter text here[/' + tag + ']';
+				if (wp.media.editor && typeof wp.media.editor.insert === 'function') {
+					wp.media.editor.insert(shortcode);
+				} else if (typeof window.send_to_editor === 'function') {
+					window.send_to_editor(shortcode);
+				}
+			});
+			frame.open();
+		});
+
+		var rules = document.getElementById('rh-cancel-rules');
+		var addRule = document.getElementById('rh-add-cancel-rule');
+		var template = document.getElementById('rh-cancel-rule-template');
+		if (rules && addRule && template) {
+			var nextIndex = rules.querySelectorAll('.rh-cancel-rule').length;
+			addRule.addEventListener('click', function () {
+				var html = template.innerHTML.replace(/__i__/g, String(nextIndex));
+				nextIndex += 1;
+				rules.insertAdjacentHTML('beforeend', html);
+			});
+			rules.addEventListener('click', function (event) {
+				var button = event.target.closest('.rh-remove-cancel-rule');
+				if (!button) {
+					return;
+				}
+				var row = button.closest('.rh-cancel-rule');
+				if (row) {
+					row.remove();
+				}
+			});
+		}
+
+		var coupons = document.getElementById('rh-coupons');
+		var addCoupon = document.getElementById('rh-add-coupon');
+		var couponTemplate = document.getElementById('rh-coupon-template');
+		function setCouponGroupEnabled(group, enabled) {
+			if (!group) {
+				return;
+			}
+			group.querySelectorAll('input, select').forEach(function (field) {
+				field.disabled = !enabled;
+			});
+		}
+		function syncCouponExpiry(row) {
+			if (!row) {
+				return;
+			}
+			var type = row.querySelector('.rh-coupon-expiry-type');
+			var period = row.querySelector('.rh-coupon-period');
+			var date = row.querySelector('.rh-coupon-date');
+			var start = row.querySelector('.rh-coupon-start');
+			var isDate = type && type.value === 'date';
+			if (period) {
+				period.hidden = isDate;
+			}
+			if (date) {
+				date.hidden = !isDate;
+			}
+			if (start) {
+				start.hidden = isDate;
+			}
+			setCouponGroupEnabled(period, !isDate);
+			setCouponGroupEnabled(date, isDate);
+		}
+		function syncCouponDiscount(row) {
+			if (!row) {
+				return;
+			}
+			var type = row.querySelector('.rh-coupon-discount-type');
+			var percent = row.querySelector('.rh-coupon-percent');
+			var fixed = row.querySelector('.rh-coupon-fixed');
+			var isFixed = type && type.value === 'fixed';
+			if (percent) {
+				percent.hidden = isFixed;
+			}
+			if (fixed) {
+				fixed.hidden = !isFixed;
+			}
+			setCouponGroupEnabled(percent, !isFixed);
+			setCouponGroupEnabled(fixed, isFixed);
+		}
+		function syncCouponRow(row) {
+			syncCouponExpiry(row);
+			syncCouponDiscount(row);
+		}
+		if (coupons && addCoupon && couponTemplate) {
+			var nextCoupon = coupons.querySelectorAll('.rh-coupon').length;
+			coupons.querySelectorAll('.rh-coupon').forEach(syncCouponRow);
+			addCoupon.addEventListener('click', function () {
+				var html = couponTemplate.innerHTML.replace(/__i__/g, String(nextCoupon));
+				nextCoupon += 1;
+				coupons.insertAdjacentHTML('beforeend', html);
+				syncCouponRow(coupons.lastElementChild);
+			});
+			coupons.addEventListener('change', function (event) {
+				if (event.target.classList.contains('rh-coupon-expiry-type')) {
+					syncCouponExpiry(event.target.closest('.rh-coupon'));
+				}
+				if (event.target.classList.contains('rh-coupon-discount-type')) {
+					syncCouponDiscount(event.target.closest('.rh-coupon'));
+				}
+			});
+			coupons.addEventListener('click', function (event) {
+				var button = event.target.closest('.rh-remove-coupon');
+				if (!button) {
+					return;
+				}
+				var row = button.closest('.rh-coupon');
+				if (row) {
+					row.remove();
+				}
+			});
+		}
+
+		function currentScroll() {
+			return window.pageYOffset || document.documentElement.scrollTop || 0;
+		}
+		function saveFeesScroll() {
+			try {
+				sessionStorage.setItem('rhFeesScroll', String(currentScroll()));
+			} catch (e) {}
+		}
+		function restoreFeesScroll() {
+			var raw = null;
+			try {
+				raw = sessionStorage.getItem('rhFeesScroll');
+			} catch (e) {
+				return;
+			}
+			if (null === raw) {
+				return;
+			}
+			var y = parseInt(raw, 10);
+			if (isNaN(y)) {
+				return;
+			}
+			window.scrollTo(0, y);
+		}
+		function clearFeesScroll() {
+			try {
+				sessionStorage.removeItem('rhFeesScroll');
+			} catch (e) {}
+		}
+		document.querySelectorAll('.rh-fees-edit').forEach(function (link) {
+			link.addEventListener('click', saveFeesScroll);
+		});
+		restoreFeesScroll();
+		window.requestAnimationFrame(function () {
+			restoreFeesScroll();
+			clearFeesScroll();
+		});
+
+		var bulkForm = document.getElementById('rh-reservations-bulk');
+		var selectAll = document.getElementById('rh-reservations-all');
+		var i18n = (window.rhAdmin && window.rhAdmin.i18n) || {};
+		function reservationChecks() {
+			return document.querySelectorAll('input[name="reservation_ids[]"]');
+		}
+		if (selectAll) {
+			selectAll.addEventListener('change', function () {
+				reservationChecks().forEach(function (input) {
+					input.checked = selectAll.checked;
+				});
+			});
+		}
+		if (bulkForm) {
+			bulkForm.addEventListener('submit', function (ev) {
+				var action = bulkForm.querySelector('[name="rh_bulk_action"]');
+				var checked = document.querySelectorAll('input[name="reservation_ids[]"]:checked');
+				if (!action || !action.value) {
+					ev.preventDefault();
+					window.alert(i18n.bulkAction || 'Select an action.');
+					return;
+				}
+				if ('create' === action.value) {
+					return;
+				}
+				if (!checked.length) {
+					ev.preventDefault();
+					window.alert(i18n.bulkNone || 'Select at least one reservation.');
+					return;
+				}
+				if ('delete' === action.value && !window.confirm(i18n.bulkDelete || 'Delete the selected reservations? This cannot be undone.')) {
+					ev.preventDefault();
+				}
+			});
+		}
+		var createForm = document.getElementById('rh-create-reservation');
+		if (createForm) {
+			var unitSelect = createForm.querySelector('[name="unit_id"]');
+			var createHint = document.getElementById('rh-create-hint');
+			function syncCreateHint() {
+				if (!createHint) {
+					return;
+				}
+				createHint.hidden = !(unitSelect && unitSelect.value);
+			}
+			if (unitSelect) {
+				unitSelect.addEventListener('change', syncCreateHint);
+			}
+			syncCreateHint();
+			createForm.addEventListener('submit', function (ev) {
+				var unit = createForm.querySelector('[name="unit_id"]');
+				if (!unit || !unit.value) {
+					ev.preventDefault();
+					window.alert(i18n.createUnit || 'Select a condo unit.');
+				}
+			});
+		}
 	});
 })(jQuery);

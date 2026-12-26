@@ -51,6 +51,7 @@ class Settings {
 	 */
 	public static function update( array $settings ): void {
 		update_option( self::OPTION, wp_parse_args( $settings, self::all() ) );
+		wp_cache_delete( self::OPTION, 'options' );
 	}
 
 	/**
@@ -64,5 +65,135 @@ class Settings {
 		$position = (string) self::get( 'currency_position', 'before' );
 		$formatted = number_format_i18n( $amount, 2 );
 		return 'after' === $position ? $formatted . $symbol : $symbol . $formatted;
+	}
+
+	/**
+	 * Default state, county, and city tax percentages for a condo unit.
+	 *
+	 * @return array{state:float,county:float,city:float}
+	 */
+	public static function default_location_taxes(): array {
+		return array(
+			'state'  => 6.0,
+			'county' => 6.0,
+			'city'   => 1.0,
+		);
+	}
+
+	/**
+	 * Base tax from Settings, plus state, county, and city rates for a condo unit.
+	 *
+	 * @param int $unit_id Condo unit ID. Zero returns the default location rates.
+	 * @return array{base:float,state:float,county:float,city:float}
+	 */
+	public static function tax_rates( int $unit_id = 0 ): array {
+		$defaults = self::default_location_taxes();
+		$rates    = array(
+			'base'   => max( 0, (float) self::get( 'tax_rate', 0 ) ),
+			'state'  => $defaults['state'],
+			'county' => $defaults['county'],
+			'city'   => $defaults['city'],
+		);
+
+		if ( $unit_id <= 0 ) {
+			return $rates;
+		}
+
+		foreach ( array( 'state', 'county', 'city' ) as $key ) {
+			$meta_key = '_rh_tax_' . $key;
+			if ( metadata_exists( 'post', $unit_id, $meta_key ) ) {
+				$rates[ $key ] = max( 0, (float) get_post_meta( $unit_id, $meta_key, true ) );
+			}
+		}
+
+		return $rates;
+	}
+
+	/**
+	 * Default calendar color for reservations made in this application.
+	 */
+	public const DEFAULT_RESERVATION_COLOR = '#e07912';
+
+	/**
+	 * Calendar color for direct reservations made in this application.
+	 *
+	 * @return string
+	 */
+	public static function reservation_color(): string {
+		return self::sanitize_hex_color_setting(
+			(string) self::get( 'reservation_color', self::DEFAULT_RESERVATION_COLOR ),
+			self::DEFAULT_RESERVATION_COLOR
+		);
+	}
+
+	/**
+	 * Normalize a hex color, falling back when the value is empty or invalid.
+	 *
+	 * @param mixed  $color    Raw color.
+	 * @param string $fallback Fallback hex color.
+	 * @return string
+	 */
+	public static function sanitize_hex_color_setting( $color, string $fallback ): string {
+		$color = sanitize_hex_color( (string) $color );
+		return $color ? $color : $fallback;
+	}
+
+	/**
+	 * Admin notification addresses, falling back to the WordPress admin email.
+	 *
+	 * @return string[]
+	 */
+	public static function admin_recipients(): array {
+		$emails = self::email_list( (string) self::get( 'admin_email', '' ) );
+		if ( $emails ) {
+			return $emails;
+		}
+		$fallback = sanitize_email( (string) get_option( 'admin_email' ) );
+		return is_email( $fallback ) ? array( $fallback ) : array();
+	}
+
+	/**
+	 * Keep valid email addresses from a comma-separated line.
+	 *
+	 * @param mixed $value Raw addresses.
+	 * @return string
+	 */
+	public static function sanitize_email_list( $value ): string {
+		return implode( ', ', self::email_list( (string) $value ) );
+	}
+
+	/**
+	 * Split a comma-separated address line into unique valid emails.
+	 *
+	 * @param string $value Raw addresses.
+	 * @return string[]
+	 */
+	public static function email_list( string $value ): array {
+		$parts  = preg_split( '/\s*,\s*/', $value ) ?: array();
+		$emails = array();
+		foreach ( $parts as $part ) {
+			$email = sanitize_email( trim( $part ) );
+			if ( is_email( $email ) ) {
+				$emails[] = $email;
+			}
+		}
+		return array_values( array_unique( $emails ) );
+	}
+
+	/**
+	 * Clamp a tax percentage.
+	 *
+	 * @param mixed $value Raw value.
+	 * @return float
+	 */
+	public static function clamp_tax_rate( $value ): float {
+		$rate = (float) $value;
+		if ( $rate < 0 ) {
+			return 0.0;
+		}
+		if ( $rate > 100 ) {
+			return 100.0;
+		}
+		return round( $rate, 4 );
 	}
 }

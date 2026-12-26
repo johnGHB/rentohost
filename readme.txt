@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.3.76
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -15,13 +15,26 @@ Property management system and booking engine for condo units and vacation renta
 RentByHosting manages each condo unit as a bookable listing.
 
 * Condo units with featured images, photo galleries, a title line, and a details list
-* Book button on each condo page
+* Check availability on each condo page, continuing into quote and checkout
 * Published condo units appear on the homepage navigation
+* Airbnb-style multi-unit calendar for direct and synced channel stays, with a Settings color for reservations made in this application
+* Set a flat nightly rate from the Calendar screen by clicking a date or dragging a range
 * Date-range and weekday dynamic pricing
+* Base tax from Settings plus per-unit state, county, and city rates on each reservation, starting at 6%, 6%, and 1%
 * Mandatory fees and optional add-ons
+* Damage protection fee and coverage amount in Settings, starting at $49 for $1000 of coverage, added at checkout when the fee is nonzero
 * Ledger-backed availability search
-* Two-way iCal channel manager
-* Stripe Checkout and PayPal Standard
+* Two-way iCal channel manager with a calendar color for each inbound feed, defaulting to pink
+* Stripe Checkout, PayPal Standard, and Zelle
+* Guest account shortcode `[rbh_account]` with login, registration, WordPress users, and reservation cancellation
+* Guest comments shortcode `[rbh_reviews]` for listing approved guest comments and reviews on a page
+* Guest comments shortcode `[rbh_comments]` for posting comments and reviews that are saved in the WordPress Comments list
+* Post shortcodes `[rbh_posts]` and `[rbh_postshow]` for creating posts and showing published posts from the WordPress Posts list
+* Condo unit shortcode `[rbh_2units]` for a two-column homepage-style grid of picture links and captions
+* Text and image shortcodes `[rbh_text_image]` and `[rbh_image_text]` for homepage-style two-column text and image blocks, with media library image selection
+* Contact shortcode `[rbh_contact]` for a first name, last name, email, and message form that emails the admin
+* Cancellation rules in Settings for return percentages by time since reservation or before check-in
+* Coupon codes in Settings with a percent or fixed stay-subtotal discount and a period of time or future expiry date
 * Gutenberg blocks and Elementor widgets
 * REST API under `/wp-json/rentbyhosting/v1/`
 
@@ -30,7 +43,7 @@ RentByHosting manages each condo unit as a bookable listing.
 1. Upload the `rentbyhosting` folder to `/wp-content/plugins/`
 2. Activate RentByHosting PMS
 3. Add condo units (featured image, gallery, title line, details, and rates)
-4. Configure pricing, fees, and payment settings
+4. Configure pricing, taxes, fees, and payment settings
 5. Visit a condo unit page or add the Search Wizard block to start taking bookings
 
 == REST API ==
@@ -39,6 +52,9 @@ RentByHosting manages each condo unit as a bookable listing.
 * `POST /wp-json/rentbyhosting/v1/quote`
 * `POST /wp-json/rentbyhosting/v1/checkout`
 * `POST /wp-json/rentbyhosting/v1/checkout/pay`
+* `POST /wp-json/rentbyhosting/v1/checkout/paypal-fee`
+* `POST /wp-json/rentbyhosting/v1/checkout/stripe-fee`
+* `POST /wp-json/rentbyhosting/v1/checkout/discard`
 * `GET /wp-json/rentbyhosting/v1/reservation/{code}`
 * `POST /wp-json/rentbyhosting/v1/webhooks/stripe`
 * `POST /wp-json/rentbyhosting/v1/webhooks/paypal`
@@ -46,6 +62,250 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.76 =
+* Make the check-in and check-out fields the same length as the adults and children fields on small phone screens
+
+= 1.3.75 =
+* Align the [rbh_text_image] and [rbh_image_text] grid size with [rbh_2units]
+
+= 1.3.74 =
+* Fit the Check Availability form and availability calendar on small phone screens
+
+= 1.3.73 =
+* Show the availability calendar on a condo unit checkout screen even when the unit inventory status is not Active
+
+= 1.3.72 =
+* Scroll the Calendar screen between months when a rate selection is dragged to the left or right edge of the screen
+
+= 1.3.71 =
+* Show the coupon start date in a box before Remove when Period of time is selected
+
+= 1.3.70 =
+* Show a checkout availability calendar for each condo unit, with reserved or blocked dates in pink and available future dates in green
+
+= 1.3.69 =
+* Add a Max Reservation Nights setting, defaulting to 180, and block stays that exceed it during availability and checkout
+* Enforce each condo unit minimum nights during availability, booking, and payment
+
+= 1.3.68 =
+* Show a Continue hint next to Cancel after a condo unit is selected for Create
+
+= 1.3.67 =
+* Delete the unpaid reservation when the guest cancels PayPal or Stripe Checkout
+
+= 1.3.66 =
+* Add a Max guests limit on condo units and check adults, children, and guests on Check Availability and Confirm reservation
+
+= 1.3.65 =
+* Send the reservation name, email, and phone with PayPal Checkout
+
+= 1.3.64 =
+* Create or update the Stripe Customer from the reservation name, email, and phone before Checkout
+
+= 1.3.63 =
+* Align Amount and Calculation with Name and Applies to on the Fees & Add-ons form
+
+= 1.3.62 =
+* Send reservation admin emails from the Settings admin email and allow Resend admin email
+
+= 1.3.61 =
+* Add a Create action on the Reservations list that opens a condo unit Check Availability screen
+
+= 1.3.60 =
+* Keep Settings admin email and From name/email editable and save the changed values
+* Allow Settings to save when a hidden coupon amount field is unused
+
+= 1.3.59 =
+* Allow multiple comma-separated admin emails in Settings
+
+= 1.3.58 =
+* Add reservation list checkboxes and bulk Confirm, Cancel, and Delete actions
+
+= 1.3.57 =
+* Enable editing of existing fees on the Fees & Add-ons list
+
+= 1.3.56 =
+* Keep the Pricing submenu at the same scroll position after clicking Edit
+
+= 1.3.55 =
+* Highlight reserved dates in pink on the Pricing calendar and leave all other dates white
+
+= 1.3.54 =
+* Allow adding, editing, and deleting pricing rules from the Pricing submenu even when the dates are reserved
+
+= 1.3.53 =
+* Align the Pricing submenu Flat Rate checkbox with the nightly price box
+
+= 1.3.52 =
+* Keep every weekday checked and locked for Date range pricing rules
+
+= 1.3.51 =
+* Enable editing of pricing rules in the Pricing submenu, while reserved dates still cannot be changed
+
+= 1.3.50 =
+* Block calendar and pricing rate changes on reserved dates and show a popup error when saving
+
+= 1.3.49 =
+* Make Channel Manager Edit open the iCal URL for outbound export links and inbound feeds
+
+= 1.3.48 =
+* Enable editing and deletion of Channel Manager outbound export links, and show each inbound feed color after the iCal URL
+
+= 1.3.47 =
+* Default Channel Manager calendar color pickers to pink
+
+= 1.3.46 =
+* Add a Property defaults color picker in Settings, defaulting to orange, and use that color for reservations made in this application on the calendar
+
+= 1.3.45 =
+* Add a Channel Manager color picker for each inbound feed and use that color on the calendar
+
+= 1.3.44 =
+* Add a Coupons section in Settings with a percent or fixed stay-subtotal discount, defaulting new coupons to 10%
+
+= 1.3.43 =
+* Add a Flat Rate checkbox for calendar and pricing rules, and skip taxes and fees when every stay night is a flat rate
+
+= 1.3.42 =
+* Delete the unpaid reservation when Back or Cancel is selected during checkout and payment
+
+= 1.3.41 =
+* Add a Stripe transaction fee setting, defaulting to 3%, and apply it at checkout after Stripe is chosen
+
+= 1.3.40 =
+* Add a PayPal transaction fee setting, defaulting to 3%, and apply it at checkout after PayPal is chosen
+* Add a Cancel button next to Continue that returns to the Check availability screen
+
+= 1.3.39 =
+* Set the default check-in to 4 PM and the default check-out to 10 AM CST
+
+= 1.3.38 =
+* Move the Featured image block to the top and the Publish block to the bottom on the Add Condo Unit screen
+
+= 1.3.37 =
+* Add [rbh_contact] to send a first name, last name, email, and message to the admin
+
+= 1.3.36 =
+* Allow [rbh_text_image] and [rbh_image_text] to select an image from the media library
+
+= 1.3.35 =
+* Add [rbh_text_image] and [rbh_image_text] for homepage-style text and image columns, with the image above the text on small screens
+
+= 1.3.34 =
+* Add [rbh_2units] to display condo units as two-column picture links with captions like the homepage
+
+= 1.3.33 =
+* Rename all shortcodes from the [rentbyhosting_] prefix to [rbh_]
+
+= 1.3.32 =
+* Add [rbh_posts] and [rbh_postshow] so posts can be created and shown in alignment with the WordPress Posts list
+
+= 1.3.31 =
+* Rename the guest reviews shortcode to [rbh_reviews]
+
+= 1.3.30 =
+* Align [rbh_comments], [rbh_reviews], and the WordPress Comments list on the same approved guest comments, condo units, and ratings
+
+= 1.3.29 =
+* Add the [rbh_comments] shortcode so guests can post comments and reviews that are recorded in the WordPress Comments list
+
+= 1.3.28 =
+* Add the [rbh_reviews] shortcode to display guest comments and reviews on a page
+
+= 1.3.27 =
+* Add a Settings damage protection fee and coverage amount, defaulting to $49 for $1000 of coverage, charged at checkout when the fee is nonzero and cancelled like other fees
+
+= 1.3.26 =
+* After check-in, only administrators can cancel a reservation, and fees and taxes are left out of the refund
+
+= 1.3.25 =
+* Let guests cancel reservations from My Account using Settings cancellation rules, and let administrators override the return percent
+
+= 1.3.24 =
+* Collect first name and last name at checkout and account registration
+
+= 1.3.23 =
+* Allow administrators to change a user role from the WordPress Users screen
+
+= 1.3.22 =
+* Leave PayPal sandbox unchecked by default and use live PayPal checkout
+
+= 1.3.21 =
+* Remove an unpaid reservation when checkout payment fails so it does not stay in Reservations
+
+= 1.3.20 =
+* Change the availability result button from Select to Book Now
+
+= 1.3.19 =
+* Label the reservation ID on the checkout payment and confirmation screens
+
+= 1.3.18 =
+* Always show Pay now (Zelle) at checkout and report an error when the Zelle identity has not been set
+
+= 1.3.17 =
+* Set pricing rule start and end dates by clicking the calendar on the Pricing screen
+
+= 1.3.16 =
+* Explain next to the pricing rule Priority field that 20, 30, 40, and similar values are higher than 10
+
+= 1.3.15 =
+* Start each condo unit at 6% state tax, 6% county tax, and 1% city tax, with those rates still editable on the Taxes screen
+
+= 1.3.14 =
+* Set state, county, and city taxes separately for each condo unit
+
+= 1.3.13 =
+* Add a Delete reservation button on the reservation detail screen
+
+= 1.3.12 =
+* Set the checkout date to the selected check-in date so guests can choose checkout more easily
+
+= 1.3.11 =
+* Show payment errors below the Pay now buttons instead of under Check availability
+
+= 1.3.10 =
+* Use the guest email as the WordPress username when checkout creates a new account
+
+= 1.3.9 =
+* Require guest name and email on checkout for visitors who are not logged in
+
+= 1.3.8 =
+* Hide checkout name, email, and phone when the guest is already logged in as a WordPress user
+
+= 1.3.7 =
+* Add the [rbh_account] shortcode with a login form, account page, and WordPress user linking
+
+= 1.3.6 =
+* Add Pay now (Zelle) with payment instructions from the Zelle identity in Settings
+* Keep Zelle reservations pending until they are confirmed manually
+
+= 1.3.5 =
+* Enable Stripe Checkout and PayPal Standard by default
+
+= 1.3.4 =
+* Expand checkout fees to show each fee name, type, and calculation
+
+= 1.3.3 =
+* Remove the Book this condo unit button. Check availability continues into quote and checkout
+
+= 1.3.2 =
+* Show nightly rates on the Calendar screen
+* Set a flat rate for one date or a dragged date range, with a popup to save the price
+* Scroll the calendar when a rate selection reaches the left or right edge
+
+= 1.3.1 =
+* Keep the Settings tax as the base rate for every reservation, including 0
+* Add a nonzero base tax to quotes, booking totals, and checkout with the location taxes
+
+= 1.3.0 =
+* Add a Taxes submenu below Pricing for state, county, and city rates
+* Apply those rates to each reservation and show the amounts with the other booking costs
+
+= 1.2.0 =
+* Add Airbnb-style Calendar menu item under Dashboard
+* Show spanning guest bookings per condo unit for direct and synced channel stays
+* Store iCal SUMMARY labels on imported channel blocks
 
 = 1.1.0 =
 * Replace accommodation types and physical rooms with condo units

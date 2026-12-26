@@ -27,6 +27,7 @@ class Engine {
 	 * @param int    $adults           Adults.
 	 * @param int    $children         Children.
 	 * @param int[]  $extra_fee_ids    Optional add-on IDs.
+	 * @param string $coupon_code      Optional coupon code.
 	 * @return array|\WP_Error
 	 */
 	public static function quote(
@@ -35,7 +36,8 @@ class Engine {
 		string $check_out,
 		int $adults = 1,
 		int $children = 0,
-		array $extra_fee_ids = array()
+		array $extra_fee_ids = array(),
+		string $coupon_code = ''
 	) {
 		$nights = Dates::nights( $check_in, $check_out );
 		if ( empty( $nights ) ) {
@@ -50,42 +52,100 @@ class Engine {
 		$rules   = self::rules_for( $accommodation_id, $check_in, $check_out );
 		$nightly = array();
 		$subtotal = 0.0;
+		$flat_nights = 0;
+		$taxable_stay = 0.0;
 
 		foreach ( $nights as $night ) {
-			$price = self::price_for_night( $night, $base, $rules );
+			$rule     = self::rule_for_night( $night, $rules );
+			$price    = $rule ? (float) $rule['price'] : $base;
+			$is_flat  = $rule && ! empty( $rule['flat_rate'] );
 			$nightly[] = array(
-				'date'  => $night,
-				'price' => round( $price, 2 ),
+				'date'      => $night,
+				'price'     => round( $price, 2 ),
+				'flat_rate' => $is_flat,
 			);
 			$subtotal += $price;
+			if ( $is_flat ) {
+				++$flat_nights;
+			} else {
+				$taxable_stay += $price;
+			}
 		}
 
+		$all_flat   = $flat_nights > 0 && $flat_nights === count( $nights );
 		$guests     = $adults + $children;
-		$fee_lines  = self::fee_lines( $accommodation_id, $nights, $guests, $extra_fee_ids );
+		$fee_lines  = $all_flat ? array() : self::fee_lines( $accommodation_id, $nights, $guests, $extra_fee_ids );
 		$fees_total = 0.0;
 		foreach ( $fee_lines as $line ) {
 			$fees_total += $line['amount'];
 		}
 
-		$tax_rate   = (float) Settings::get( 'tax_rate', 0 );
-		$taxable    = $subtotal + $fees_total;
-		$tax_total  = $tax_rate > 0 ? round( $taxable * ( $tax_rate / 100 ), 2 ) : 0.0;
-		$grand      = round( $taxable + $tax_total, 2 );
-		$due        = self::amount_due( $grand );
+		$pretax  = $subtotal + $fees_total;
+		$taxable = $all_flat ? 0.0 : ( $taxable_stay + $fees_total );
+		$taxes   = self::tax_lines( $taxable, $accommodation_id );
+		$tax_total = 0.0;
+		$tax_rate  = 0.0;
+		foreach ( $taxes as $line ) {
+			$tax_total += $line['amount'];
+			$tax_rate  += $line['rate'];
+		}
+		$tax_total = round( $tax_total, 2 );
+		$coupon    = Coupons::apply( $subtotal, $coupon_code );
+		if ( is_wp_error( $coupon ) ) {
+			return $coupon;
+		}
+		$discount = $coupon ? (float) $coupon['discount'] : 0.0;
+		$grand    = round( $pretax + $tax_total - $discount, 2 );
+		$due      = self::amount_due( $grand );
 
 		return array(
-			'nights'       => count( $nights ),
-			'nightly'      => $nightly,
-			'subtotal'     => round( $subtotal, 2 ),
-			'fees'         => $fee_lines,
-			'fees_total'   => round( $fees_total, 2 ),
-			'tax_rate'     => $tax_rate,
-			'tax_total'    => $tax_total,
-			'grand_total'  => $grand,
-			'amount_due'   => $due,
-			'currency'     => Settings::get( 'currency', 'USD' ),
-			'policy'       => Settings::get( 'payment_policy', 'full' ),
+			'nights'          => count( $nights ),
+			'nightly'         => $nightly,
+			'subtotal'        => round( $subtotal, 2 ),
+			'coupon_code'     => $coupon ? (string) $coupon['code'] : '',
+			'coupon_discount' => $discount,
+			'coupon_percent'  => $coupon ? (float) $coupon['percent'] : 0.0,
+			'fees'            => $fee_lines,
+			'fees_total'      => round( $fees_total, 2 ),
+			'taxes'           => $taxes,
+			'tax_rate'        => round( $tax_rate, 4 ),
+			'tax_total'       => $tax_total,
+			'grand_total'     => $grand,
+			'amount_due'      => $due,
+			'currency'        => Settings::get( 'currency', 'USD' ),
+			'policy'          => Settings::get( 'payment_policy', 'full' ),
 		);
+	}
+
+	/**
+	 * Base, state, county, and city tax lines for a taxable amount.
+	 *
+	 * @param float $taxable Stay subtotal plus fees.
+	 * @param int   $unit_id Condo unit ID.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public static function tax_lines( float $taxable, int $unit_id = 0 ): array {
+		$rates  = Settings::tax_rates( $unit_id );
+		$labels = array(
+			'base'   => __( 'Base tax', 'rentbyhosting' ),
+			'state'  => __( 'State tax', 'rentbyhosting' ),
+			'county' => __( 'County tax', 'rentbyhosting' ),
+			'city'   => __( 'City tax', 'rentbyhosting' ),
+		);
+		$lines  = array();
+
+		foreach ( $labels as $key => $label ) {
+			$rate   = (float) $rates[ $key ];
+			$amount = $rate > 0 ? round( $taxable * ( $rate / 100 ), 2 ) : 0.0;
+			$lines[] = array(
+				'key'    => $key,
+				'label'  => $label,
+				'rate'   => $rate,
+				'amount' => $amount,
+			);
+		}
+
+		return $lines;
 	}
 
 	/**
@@ -148,6 +208,18 @@ class Engine {
 	 * @return float
 	 */
 	public static function price_for_night( string $night, float $base, array $rules ): float {
+		$rule = self::rule_for_night( $night, $rules );
+		return $rule ? (float) $rule['price'] : $base;
+	}
+
+	/**
+	 * Winning pricing rule for a night, if any.
+	 *
+	 * @param string $night Date.
+	 * @param array  $rules Rules.
+	 * @return array<string, mixed>|null
+	 */
+	public static function rule_for_night( string $night, array $rules ): ?array {
 		$bit = Dates::weekday_bit( $night );
 		foreach ( $rules as $rule ) {
 			if ( $night < $rule['start_date'] || $night > $rule['end_date'] ) {
@@ -157,9 +229,9 @@ class Engine {
 			if ( $days > 0 && 0 === ( $days & $bit ) ) {
 				continue;
 			}
-			return (float) $rule['price'];
+			return $rule;
 		}
-		return $base;
+		return null;
 	}
 
 	/**
@@ -193,7 +265,43 @@ class Engine {
 			);
 		}
 
+		$protection = self::damage_protection_line();
+		if ( $protection ) {
+			$lines[] = $protection;
+		}
+
 		return $lines;
+	}
+
+	/**
+	 * Settings-based damage protection fee line, or null when the fee is 0.
+	 *
+	 * @return array<string, mixed>|null
+	 */
+	public static function damage_protection_line(): ?array {
+		$fee      = max( 0, round( (float) Settings::get( 'damage_protection_fee', 49 ), 2 ) );
+		$coverage = max( 0, round( (float) Settings::get( 'damage_protection_coverage', 1000 ), 2 ) );
+		if ( $fee <= 0 ) {
+			return null;
+		}
+
+		$name = __( 'Damage protection', 'rentbyhosting' );
+		if ( $coverage > 0 ) {
+			$name .= ' · ' . sprintf(
+				/* translators: %s: coverage amount */
+				__( 'Coverage %s', 'rentbyhosting' ),
+				Settings::format_money( $coverage )
+			);
+		}
+
+		return array(
+			'fee_id'      => 0,
+			'name'        => $name,
+			'amount'      => $fee,
+			'required'    => true,
+			'calculation' => 'fixed',
+			'coverage'    => $coverage,
+		);
 	}
 
 	/**

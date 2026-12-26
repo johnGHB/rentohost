@@ -22,6 +22,42 @@ class MetaBoxes {
 	public static function register(): void {
 		add_meta_box( 'rh_condo_presentation', __( 'Condo Presentation', 'rentbyhosting' ), array( __CLASS__, 'presentation' ), CondoUnit::SLUG, 'normal', 'high' );
 		add_meta_box( 'rh_condo_booking', __( 'Booking Details', 'rentbyhosting' ), array( __CLASS__, 'booking' ), CondoUnit::SLUG, 'side', 'high' );
+		self::reorder_core_boxes();
+	}
+
+	/**
+	 * Put Featured image at the top of the sidebar and Publish at the bottom.
+	 */
+	public static function reorder_core_boxes(): void {
+		$screen = CondoUnit::SLUG;
+		remove_meta_box( 'postimagediv', $screen, 'side' );
+		remove_meta_box( 'submitdiv', $screen, 'side' );
+		add_meta_box( 'postimagediv', __( 'Featured image' ), 'post_thumbnail_meta_box', $screen, 'side', 'high' );
+		add_meta_box( 'submitdiv', __( 'Publish' ), 'post_submit_meta_box', $screen, 'side', 'low' );
+		add_filter( 'get_user_option_meta-box-order_' . $screen, array( __CLASS__, 'box_order' ) );
+	}
+
+	/**
+	 * Keep Featured image first and Publish last in the sidebar.
+	 *
+	 * @param mixed $order Saved meta box order.
+	 * @return array<string, string>
+	 */
+	public static function box_order( $order ): array {
+		if ( ! is_array( $order ) ) {
+			$order = array();
+		}
+
+		$side = array();
+		if ( ! empty( $order['side'] ) ) {
+			$side = array_values( array_filter( array_map( 'trim', explode( ',', (string) $order['side'] ) ) ) );
+		}
+		$side = array_values( array_diff( $side, array( 'postimagediv', 'submitdiv' ) ) );
+		array_unshift( $side, 'postimagediv' );
+		$side[]        = 'submitdiv';
+		$order['side'] = implode( ',', $side );
+
+		return $order;
 	}
 
 	/**
@@ -67,6 +103,7 @@ class MetaBoxes {
 		$base   = get_post_meta( $post->ID, '_rh_base_price', true );
 		$max_a  = get_post_meta( $post->ID, '_rh_max_adults', true );
 		$max_c  = get_post_meta( $post->ID, '_rh_max_children', true );
+		$limits = CondoUnit::occupancy_limits( $post->ID );
 		$min    = get_post_meta( $post->ID, '_rh_min_nights', true );
 		$status = get_post_meta( $post->ID, '_rh_unit_status', true ) ?: 'active';
 		?>
@@ -82,6 +119,10 @@ class MetaBoxes {
 			<p>
 				<label><?php esc_html_e( 'Max children', 'rentbyhosting' ); ?></label>
 				<input type="number" min="0" name="rh_max_children" value="<?php echo esc_attr( $max_c ?: 0 ); ?>" />
+			</p>
+			<p>
+				<label><?php esc_html_e( 'Max guests', 'rentbyhosting' ); ?></label>
+				<input type="number" min="1" name="rh_max_guests" value="<?php echo esc_attr( (string) $limits['guests'] ); ?>" />
 			</p>
 			<p>
 				<label><?php esc_html_e( 'Minimum nights', 'rentbyhosting' ); ?></label>
@@ -115,8 +156,11 @@ class MetaBoxes {
 		}
 
 		update_post_meta( $post_id, '_rh_base_price', (float) ( $_POST['rh_base_price'] ?? 0 ) );
-		update_post_meta( $post_id, '_rh_max_adults', max( 1, (int) ( $_POST['rh_max_adults'] ?? 2 ) ) );
-		update_post_meta( $post_id, '_rh_max_children', max( 0, (int) ( $_POST['rh_max_children'] ?? 0 ) ) );
+		$max_adults   = max( 1, (int) ( $_POST['rh_max_adults'] ?? 2 ) );
+		$max_children = max( 0, (int) ( $_POST['rh_max_children'] ?? 0 ) );
+		update_post_meta( $post_id, '_rh_max_adults', $max_adults );
+		update_post_meta( $post_id, '_rh_max_children', $max_children );
+		update_post_meta( $post_id, '_rh_max_guests', max( 1, (int) ( $_POST['rh_max_guests'] ?? ( $max_adults + $max_children ) ) ) );
 		update_post_meta( $post_id, '_rh_min_nights', max( 1, (int) ( $_POST['rh_min_nights'] ?? 1 ) ) );
 		update_post_meta( $post_id, '_rh_unit_status', sanitize_key( wp_unslash( $_POST['rh_unit_status'] ?? 'active' ) ) );
 		update_post_meta( $post_id, '_rh_title_line', sanitize_text_field( wp_unslash( $_POST['rh_title_line'] ?? '' ) ) );

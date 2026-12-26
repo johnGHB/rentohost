@@ -41,13 +41,24 @@ class Store {
 				'nights'           => (int) $data['nights'],
 				'adults'           => (int) $data['adults'],
 				'children'         => (int) $data['children'],
+				'user_id'          => (int) ( $data['user_id'] ?? 0 ),
 				'guest_name'       => $data['guest_name'],
 				'guest_email'      => $data['guest_email'],
 				'guest_phone'      => $data['guest_phone'] ?? '',
 				'guest_notes'      => $data['guest_notes'] ?? '',
 				'subtotal'         => (float) $data['subtotal'],
+				'coupon_code'      => sanitize_text_field( (string) ( $data['coupon_code'] ?? '' ) ),
+				'coupon_discount'  => (float) ( $data['coupon_discount'] ?? 0 ),
 				'fees_total'       => (float) $data['fees_total'],
 				'tax_total'        => (float) $data['tax_total'],
+				'tax_base'         => (float) ( $data['tax_base'] ?? 0 ),
+				'tax_state'        => (float) ( $data['tax_state'] ?? 0 ),
+				'tax_county'       => (float) ( $data['tax_county'] ?? 0 ),
+				'tax_city'         => (float) ( $data['tax_city'] ?? 0 ),
+				'tax_base_rate'    => (float) ( $data['tax_base_rate'] ?? 0 ),
+				'tax_state_rate'   => (float) ( $data['tax_state_rate'] ?? 0 ),
+				'tax_county_rate'  => (float) ( $data['tax_county_rate'] ?? 0 ),
+				'tax_city_rate'    => (float) ( $data['tax_city_rate'] ?? 0 ),
 				'grand_total'      => (float) $data['grand_total'],
 				'amount_due'       => (float) $data['amount_due'],
 				'amount_paid'      => (float) ( $data['amount_paid'] ?? 0 ),
@@ -194,6 +205,65 @@ class Store {
 	}
 
 	/**
+	 * Reservations that overlap a date window for the given units.
+	 *
+	 * @param int[]  $unit_ids Unit IDs.
+	 * @param string $from     Inclusive start.
+	 * @param string $to       Inclusive end (calendar month end).
+	 * @return array<int, array>
+	 */
+	public static function overlapping_stays( array $unit_ids, string $from, string $to ): array {
+		global $wpdb;
+
+		$unit_ids = array_values( array_filter( array_map( 'intval', $unit_ids ) ) );
+		if ( empty( $unit_ids ) ) {
+			return array();
+		}
+
+		$table   = Schema::table( 'reservations' );
+		$unit_in = implode( ',', $unit_ids );
+		$to_next = gmdate( 'Y-m-d', strtotime( $to . ' +1 day' ) );
+
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT * FROM {$table}
+				WHERE unit_id IN ({$unit_in})
+				AND status IN ('pending','confirmed')
+				AND check_in < %s
+				AND check_out > %s
+				ORDER BY check_in ASC",
+				$to_next,
+				$from
+			),
+			ARRAY_A
+		) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		$items = array();
+		foreach ( $rows as $row ) {
+			$items[] = self::hydrate( $row );
+		}
+		return $items;
+	}
+
+	/**
+	 * Delete a reservation and its fee lines.
+	 *
+	 * @param int $id Reservation ID.
+	 * @return bool
+	 */
+	public static function delete( int $id ): bool {
+		global $wpdb;
+
+		if ( $id <= 0 ) {
+			return false;
+		}
+
+		$wpdb->delete( Schema::table( 'reservation_items' ), array( 'reservation_id' => $id ), array( '%d' ) );
+		$deleted = $wpdb->delete( Schema::table( 'reservations' ), array( 'id' => $id ), array( '%d' ) );
+		return false !== $deleted && $deleted > 0;
+	}
+
+	/**
 	 * Update status.
 	 *
 	 * @param int    $id     ID.
@@ -211,6 +281,126 @@ class Store {
 			array( '%s', '%s' ),
 			array( '%d' )
 		);
+	}
+
+	/**
+	 * Mark a reservation cancelled and store the return quote.
+	 *
+	 * @param int   $id   Reservation ID.
+	 * @param array $data Cancellation fields.
+	 */
+	public static function mark_cancelled( int $id, array $data ): void {
+		global $wpdb;
+		$wpdb->update(
+			Schema::table( 'reservations' ),
+			array(
+				'status'          => 'cancelled',
+				'cancelled_at'    => $data['cancelled_at'] ?? current_time( 'mysql' ),
+				'cancelled_by'    => sanitize_key( (string) ( $data['cancelled_by'] ?? '' ) ),
+				'cancel_percent'  => (float) ( $data['cancel_percent'] ?? 0 ),
+				'cancel_base'     => (float) ( $data['cancel_base'] ?? 0 ),
+				'cancel_refund'   => (float) ( $data['cancel_refund'] ?? 0 ),
+				'cancel_override' => empty( $data['cancel_override'] ) ? 0 : 1,
+				'updated_at'      => current_time( 'mysql' ),
+			),
+			array( 'id' => $id ),
+			array( '%s', '%s', '%s', '%f', '%f', '%f', '%d', '%s' ),
+			array( '%d' )
+		);
+	}
+
+	/**
+	 * Update the stored cancellation return after an admin override.
+	 *
+	 * @param int   $id   Reservation ID.
+	 * @param array $data Cancellation fields.
+	 */
+	public static function update_cancellation( int $id, array $data ): void {
+		global $wpdb;
+		$wpdb->update(
+			Schema::table( 'reservations' ),
+			array(
+				'cancel_percent'  => (float) ( $data['cancel_percent'] ?? 0 ),
+				'cancel_base'     => (float) ( $data['cancel_base'] ?? 0 ),
+				'cancel_refund'   => (float) ( $data['cancel_refund'] ?? 0 ),
+				'cancel_override' => empty( $data['cancel_override'] ) ? 0 : 1,
+				'updated_at'      => current_time( 'mysql' ),
+			),
+			array( 'id' => $id ),
+			array( '%f', '%f', '%f', '%d', '%s' ),
+			array( '%d' )
+		);
+	}
+
+	/**
+	 * Update reservation money totals.
+	 *
+	 * @param int   $id   Reservation ID.
+	 * @param array $data Totals.
+	 */
+	public static function update_totals( int $id, array $data ): void {
+		global $wpdb;
+		$wpdb->update(
+			Schema::table( 'reservations' ),
+			array(
+				'fees_total'  => (float) ( $data['fees_total'] ?? 0 ),
+				'grand_total' => (float) ( $data['grand_total'] ?? 0 ),
+				'amount_due'  => (float) ( $data['amount_due'] ?? 0 ),
+				'updated_at'  => current_time( 'mysql' ),
+			),
+			array( 'id' => $id ),
+			array( '%f', '%f', '%f', '%s' ),
+			array( '%d' )
+		);
+	}
+
+	/**
+	 * Append a reservation line item.
+	 *
+	 * @param int                  $reservation_id Reservation ID.
+	 * @param array<string, mixed> $item           Line item.
+	 */
+	public static function add_item( int $reservation_id, array $item ): void {
+		global $wpdb;
+		$wpdb->insert(
+			Schema::table( 'reservation_items' ),
+			array(
+				'reservation_id' => $reservation_id,
+				'fee_id'         => isset( $item['fee_id'] ) ? (int) $item['fee_id'] : null,
+				'name'           => sanitize_text_field( $item['name'] ?? '' ),
+				'amount'         => (float) ( $item['amount'] ?? 0 ),
+				'qty'            => (int) ( $item['qty'] ?? 1 ),
+			),
+			array( '%d', '%d', '%s', '%f', '%d' )
+		);
+	}
+
+	/**
+	 * Remove reservation line items with a given name.
+	 *
+	 * @param int    $reservation_id Reservation ID.
+	 * @param string $name           Item name.
+	 * @return float Removed amount.
+	 */
+	public static function remove_item_named( int $reservation_id, string $name ): float {
+		global $wpdb;
+		$table  = Schema::table( 'reservation_items' );
+		$amount = (float) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COALESCE(SUM(amount), 0) FROM {$table} WHERE reservation_id = %d AND name = %s",
+				$reservation_id,
+				$name
+			)
+		);
+		$wpdb->delete(
+			$table,
+			array(
+				'reservation_id' => $reservation_id,
+				'name'           => $name,
+			),
+			array( '%d', '%s' )
+		);
+		return $amount;
 	}
 
 	/**
@@ -233,6 +423,89 @@ class Store {
 			array( '%s', '%s', '%s' ),
 			array( '%d' )
 		);
+	}
+
+	/**
+	 * Reservations for a WordPress user or matching guest email.
+	 *
+	 * @param int    $user_id User ID.
+	 * @param string $email   Guest email.
+	 * @return array<int, array>
+	 */
+	public static function for_guest( int $user_id, string $email ): array {
+		global $wpdb;
+
+		$email = sanitize_email( $email );
+		$table = Schema::table( 'reservations' );
+		if ( $user_id > 0 && is_email( $email ) ) {
+			$sql = $wpdb->prepare(
+				"SELECT * FROM {$table} WHERE user_id = %d OR guest_email = %s ORDER BY check_in DESC, id DESC",
+				$user_id,
+				$email
+			);
+		} elseif ( $user_id > 0 ) {
+			$sql = $wpdb->prepare(
+				"SELECT * FROM {$table} WHERE user_id = %d ORDER BY check_in DESC, id DESC",
+				$user_id
+			);
+		} elseif ( is_email( $email ) ) {
+			$sql = $wpdb->prepare(
+				"SELECT * FROM {$table} WHERE guest_email = %s ORDER BY check_in DESC, id DESC",
+				$email
+			);
+		} else {
+			return array();
+		}
+
+		$rows = $wpdb->get_results( $sql, ARRAY_A ) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+
+		$items = array();
+		foreach ( $rows as $row ) {
+			$items[] = self::hydrate( $row );
+		}
+		return $items;
+	}
+
+	/**
+	 * Attach unlinked reservations to a WordPress user.
+	 *
+	 * @param int    $user_id User ID.
+	 * @param string $email   Guest email.
+	 */
+	public static function claim_for_user( int $user_id, string $email ): void {
+		global $wpdb;
+
+		$user_id = (int) $user_id;
+		$email   = sanitize_email( $email );
+		if ( $user_id <= 0 || ! is_email( $email ) ) {
+			return;
+		}
+
+		$wpdb->query(
+			$wpdb->prepare(
+				'UPDATE ' . Schema::table( 'reservations' ) . ' SET user_id = %d, updated_at = %s WHERE guest_email = %s AND (user_id = 0 OR user_id IS NULL)',
+				$user_id,
+				current_time( 'mysql' ),
+				$email
+			)
+		);
+	}
+
+	/**
+	 * Link existing reservation emails to matching WordPress users.
+	 */
+	public static function backfill_user_ids(): void {
+		global $wpdb;
+
+		$reservations = Schema::table( 'reservations' );
+		$users        = $wpdb->users;
+		$wpdb->query(
+			"UPDATE {$reservations} r
+			INNER JOIN {$users} u ON u.user_email = r.guest_email
+			SET r.user_id = u.ID
+			WHERE (r.user_id = 0 OR r.user_id IS NULL)
+			AND r.guest_email <> ''"
+		); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
 	/**
@@ -272,9 +545,60 @@ class Store {
 		$row['id']                  = (int) $row['id'];
 		$row['accommodation_id']    = (int) $row['accommodation_id'];
 		$row['unit_id']             = $row['unit_id'] ? (int) $row['unit_id'] : null;
-		foreach ( array( 'subtotal', 'fees_total', 'tax_total', 'grand_total', 'amount_due', 'amount_paid' ) as $money ) {
-			$row[ $money ] = (float) $row[ $money ];
+		$row['user_id']             = isset( $row['user_id'] ) ? (int) $row['user_id'] : 0;
+		foreach ( array( 'subtotal', 'coupon_discount', 'fees_total', 'tax_total', 'tax_base', 'tax_state', 'tax_county', 'tax_city', 'tax_base_rate', 'tax_state_rate', 'tax_county_rate', 'tax_city_rate', 'grand_total', 'amount_due', 'amount_paid', 'cancel_percent', 'cancel_base', 'cancel_refund' ) as $money ) {
+			$row[ $money ] = isset( $row[ $money ] ) ? (float) $row[ $money ] : 0.0;
 		}
+		$row['coupon_code'] = (string) ( $row['coupon_code'] ?? '' );
+		$row['cancel_override'] = ! empty( $row['cancel_override'] );
+		$row['cancelled_by']    = (string) ( $row['cancelled_by'] ?? '' );
+		$row['cancelled_at']    = (string) ( $row['cancelled_at'] ?? '' );
+		$row['taxes'] = self::tax_lines_from_row( $row );
 		return $row;
+	}
+
+	/**
+	 * Stored tax lines for a reservation.
+	 *
+	 * @param array $row Reservation row.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public static function tax_lines_from_row( array $row ): array {
+		$labels = array(
+			'base'   => __( 'Base tax', 'rentbyhosting' ),
+			'state'  => __( 'State tax', 'rentbyhosting' ),
+			'county' => __( 'County tax', 'rentbyhosting' ),
+			'city'   => __( 'City tax', 'rentbyhosting' ),
+		);
+		$lines         = array();
+		$has_breakdown = false;
+
+		foreach ( $labels as $key => $label ) {
+			$amount = (float) ( $row[ 'tax_' . $key ] ?? 0 );
+			$rate   = (float) ( $row[ 'tax_' . $key . '_rate' ] ?? 0 );
+			if ( $rate <= 0 && $amount <= 0 ) {
+				continue;
+			}
+			$has_breakdown = true;
+			$lines[]       = array(
+				'key'    => $key,
+				'label'  => $label,
+				'rate'   => $rate,
+				'amount' => $amount,
+			);
+		}
+
+		if ( ! $has_breakdown ) {
+			return array(
+				array(
+					'key'    => 'tax',
+					'label'  => __( 'Tax', 'rentbyhosting' ),
+					'rate'   => 0.0,
+					'amount' => (float) ( $row['tax_total'] ?? 0 ),
+				),
+			);
+		}
+
+		return $lines;
 	}
 }

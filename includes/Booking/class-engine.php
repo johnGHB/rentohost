@@ -11,6 +11,7 @@ defined( 'ABSPATH' ) || exit;
 
 use RentByHosting\Availability\Ledger;
 use RentByHosting\Database\Schema;
+use RentByHosting\Frontend\Accounts;
 use RentByHosting\PostTypes\CondoUnit;
 use RentByHosting\Pricing\Engine as PricingEngine;
 use RentByHosting\Settings;
@@ -20,6 +21,69 @@ use RentByHosting\Support\Dates;
  * Class Engine
  */
 class Engine {
+
+	/**
+	 * Handle PayPal and Stripe cancel returns.
+	 */
+	public static function register(): void {
+		add_action( 'init', array( __CLASS__, 'handle_payment_cancel' ) );
+	}
+
+	/**
+	 * Cancel URL used when the guest leaves PayPal or Stripe Checkout.
+	 *
+	 * @param array $reservation Reservation.
+	 * @return string
+	 */
+	public static function payment_cancel_url( array $reservation ): string {
+		return add_query_arg(
+			array(
+				'rh_cancel' => (string) ( $reservation['code'] ?? '' ),
+				'rh_token'  => (string) ( $reservation['hold_token'] ?? '' ),
+			),
+			home_url( '/' )
+		);
+	}
+
+	/**
+	 * Delete the unpaid reservation after a PayPal or Stripe cancel return.
+	 */
+	public static function handle_payment_cancel(): void {
+		if ( empty( $_GET['rh_cancel'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return;
+		}
+
+		$code  = sanitize_text_field( wp_unslash( $_GET['rh_cancel'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$token = sanitize_text_field( wp_unslash( $_GET['rh_token'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		self::discard_cancelled_payment( $code, $token );
+
+		wp_safe_redirect( remove_query_arg( array( 'rh_cancel', 'rh_token' ) ) );
+		exit;
+	}
+
+	/**
+	 * Delete a pending reservation after a cancelled gateway payment.
+	 *
+	 * @param string $code  Reservation code.
+	 * @param string $token Hold token from the cancel URL.
+	 * @return true|\WP_Error
+	 */
+	public static function discard_cancelled_payment( string $code, string $token ) {
+		$row = $code ? Store::get_by_code( $code ) : null;
+		if ( ! $row ) {
+			return true;
+		}
+		if ( 'pending' !== ( $row['status'] ?? '' ) ) {
+			return new \WP_Error( 'rh_keep', __( 'This reservation cannot be discarded.', 'rentbyhosting' ) );
+		}
+
+		$expected = (string) ( $row['hold_token'] ?? '' );
+		if ( '' === $expected || ! hash_equals( $expected, $token ) ) {
+			return new \WP_Error( 'rh_keep', __( 'This reservation cannot be discarded.', 'rentbyhosting' ) );
+		}
+
+		return self::discard_unpaid( (int) $row['id'] );
+	}
 
 	/**
 	 * Create a pending reservation and lock the condo unit.
@@ -42,26 +106,50 @@ class Engine {
 			return new \WP_Error( 'rh_invalid_type', __( 'Unknown condo unit.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
 
-		$max_adults   = (int) get_post_meta( $accommodation_id, '_rh_max_adults', true ) ?: 2;
-		$max_children = (int) get_post_meta( $accommodation_id, '_rh_max_children', true );
-		if ( $adults > $max_adults || $children > $max_children ) {
-			return new \WP_Error( 'rh_occupancy', __( 'Guest count exceeds occupancy limits.', 'rentbyhosting' ), array( 'status' => 400 ) );
+		$occupancy_error = CondoUnit::occupancy_error( $accommodation_id, $adults, $children );
+		if ( $occupancy_error ) {
+			return new \WP_Error( 'rh_occupancy', $occupancy_error, array( 'status' => 400 ) );
 		}
 
-		$min   = max( 1, (int) get_post_meta( $accommodation_id, '_rh_min_nights', true ), (int) Settings::get( 'min_nights', 1 ) );
-		$valid = Dates::validate_stay( $check_in, $check_out, $min );
+		$min   = CondoUnit::min_nights( $accommodation_id );
+		$max   = max( 0, (int) Settings::get( 'max_nights', 180 ) );
+		$valid = Dates::validate_stay( $check_in, $check_out, $min, $max );
 		if ( is_wp_error( $valid ) ) {
 			$valid->add_data( array( 'status' => 400 ) );
 			return $valid;
 		}
 
-		$name  = sanitize_text_field( $guest['name'] ?? '' );
-		$email = sanitize_email( $guest['email'] ?? '' );
-		if ( '' === $name || ! is_email( $email ) ) {
-			return new \WP_Error( 'rh_guest', __( 'A valid guest name and email are required.', 'rentbyhosting' ), array( 'status' => 400 ) );
+		$profile = Accounts::current_profile();
+		if ( $profile ) {
+			$first = sanitize_text_field( $profile['first_name'] );
+			$last  = sanitize_text_field( $profile['last_name'] );
+			$name  = sanitize_text_field( $profile['name'] );
+			$email = sanitize_email( $profile['email'] );
+			$phone = sanitize_text_field( $profile['phone'] );
+		} else {
+			$first = sanitize_text_field( $guest['first_name'] ?? '' );
+			$last  = sanitize_text_field( $guest['last_name'] ?? '' );
+			$name  = Accounts::full_name( $first, $last );
+			$email = sanitize_email( $guest['email'] ?? '' );
+			$phone = sanitize_text_field( $guest['phone'] ?? '' );
+		}
+		if ( $profile ) {
+			if ( '' === $name || ! is_email( $email ) ) {
+				return new \WP_Error( 'rh_guest', __( 'A valid guest name and email are required.', 'rentbyhosting' ), array( 'status' => 400 ) );
+			}
+		} elseif ( '' === $first || '' === $last || ! is_email( $email ) ) {
+			return new \WP_Error( 'rh_guest', __( 'A valid first name, last name, and email are required.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
 
-		$quote = PricingEngine::quote( $accommodation_id, $check_in, $check_out, $adults, $children, $fee_ids );
+		$quote = PricingEngine::quote(
+			$accommodation_id,
+			$check_in,
+			$check_out,
+			$adults,
+			$children,
+			$fee_ids,
+			sanitize_text_field( $payload['coupon_code'] ?? '' )
+		);
 		if ( is_wp_error( $quote ) ) {
 			return $quote;
 		}
@@ -78,6 +166,12 @@ class Engine {
 			return $assigned;
 		}
 
+		$user_id = $profile ? (int) $profile['id'] : Accounts::create_or_link( $first, $last, $email );
+		if ( $user_id ) {
+			Accounts::claim_reservations( $user_id, $email );
+			Accounts::save_phone( $user_id, $phone );
+		}
+
 		$reservation_id = Store::insert(
 			array(
 				'status'           => 'pending',
@@ -88,13 +182,24 @@ class Engine {
 				'nights'           => count( $nights ),
 				'adults'           => $adults,
 				'children'         => $children,
+				'user_id'          => $user_id,
 				'guest_name'       => $name,
 				'guest_email'      => $email,
-				'guest_phone'      => sanitize_text_field( $guest['phone'] ?? '' ),
+				'guest_phone'      => $phone,
 				'guest_notes'      => sanitize_textarea_field( $guest['notes'] ?? '' ),
 				'subtotal'         => $quote['subtotal'],
+				'coupon_code'      => $quote['coupon_code'] ?? '',
+				'coupon_discount'  => $quote['coupon_discount'] ?? 0,
 				'fees_total'       => $quote['fees_total'],
 				'tax_total'        => $quote['tax_total'],
+				'tax_base'         => self::tax_amount( $quote, 'base' ),
+				'tax_state'        => self::tax_amount( $quote, 'state' ),
+				'tax_county'       => self::tax_amount( $quote, 'county' ),
+				'tax_city'         => self::tax_amount( $quote, 'city' ),
+				'tax_base_rate'    => self::tax_rate( $quote, 'base' ),
+				'tax_state_rate'   => self::tax_rate( $quote, 'state' ),
+				'tax_county_rate'  => self::tax_rate( $quote, 'county' ),
+				'tax_city_rate'    => self::tax_rate( $quote, 'city' ),
 				'grand_total'      => $quote['grand_total'],
 				'amount_due'       => $quote['amount_due'],
 				'amount_paid'      => 0,
@@ -115,9 +220,17 @@ class Engine {
 		self::attach_hold_to_reservation( $assigned['unit_id'], $nights, $reservation_id, $hold );
 
 		$reservation = Store::get( $reservation_id );
+		if ( ! $reservation ) {
+			self::delete( $reservation_id );
+			return new \WP_Error( 'rh_save_failed', __( 'Could not save the reservation.', 'rentbyhosting' ), array( 'status' => 500 ) );
+		}
 
 		if ( 'arrival' === $policy || $quote['amount_due'] <= 0 ) {
-			self::confirm( $reservation_id, 'arrival', 'pay-on-arrival' );
+			$confirmed = self::confirm( $reservation_id, 'arrival', 'pay-on-arrival' );
+			if ( is_wp_error( $confirmed ) ) {
+				self::delete( $reservation_id );
+				return $confirmed;
+			}
 			$reservation = Store::get( $reservation_id );
 		}
 
@@ -203,11 +316,13 @@ class Engine {
 	/**
 	 * Cancel a reservation and free inventory.
 	 *
-	 * @param int    $reservation_id Reservation ID.
-	 * @param string $reason         Optional reason.
+	 * @param int        $reservation_id Reservation ID.
+	 * @param string     $reason         Optional reason.
+	 * @param float|null $percent        Optional admin override percent.
+	 * @param string     $actor          guest|admin.
 	 * @return array|\WP_Error
 	 */
-	public static function cancel( int $reservation_id, string $reason = '' ) {
+	public static function cancel( int $reservation_id, string $reason = '', $percent = null, string $actor = 'admin' ) {
 		$row = Store::get( $reservation_id );
 		if ( ! $row ) {
 			return new \WP_Error( 'rh_missing', __( 'Reservation not found.', 'rentbyhosting' ) );
@@ -215,13 +330,96 @@ class Engine {
 		if ( 'cancelled' === $row['status'] ) {
 			return $row;
 		}
+		if ( 'guest' === $actor && ! Cancellation::is_cancellable( $row ) ) {
+			return new \WP_Error( 'rh_cancel', __( 'This reservation can no longer be cancelled.', 'rentbyhosting' ) );
+		}
 
-		Store::update_status( $reservation_id, 'cancelled' );
+		$quote = Cancellation::quote( $row, null, $percent );
+		Store::mark_cancelled(
+			$reservation_id,
+			array(
+				'cancelled_at'    => current_time( 'mysql' ),
+				'cancelled_by'    => sanitize_key( $actor ),
+				'cancel_percent'  => $quote['percent'],
+				'cancel_base'     => $quote['base'],
+				'cancel_refund'   => $quote['refund'],
+				'cancel_override' => ! empty( $quote['override'] ),
+			)
+		);
 		Ledger::release_reservation( $reservation_id );
 
 		$updated = Store::get( $reservation_id );
 		do_action( 'rh_reservation_cancelled', $updated, $reason );
 		return $updated;
+	}
+
+	/**
+	 * Override the stored cancellation return percent.
+	 *
+	 * @param int   $reservation_id Reservation ID.
+	 * @param float $percent        Return percent.
+	 * @return array|\WP_Error
+	 */
+	public static function override_cancellation( int $reservation_id, float $percent ) {
+		$row = Store::get( $reservation_id );
+		if ( ! $row ) {
+			return new \WP_Error( 'rh_missing', __( 'Reservation not found.', 'rentbyhosting' ) );
+		}
+		if ( 'cancelled' !== $row['status'] ) {
+			return new \WP_Error( 'rh_cancel', __( 'Only cancelled reservations can have the return percent overridden.', 'rentbyhosting' ) );
+		}
+
+		$when  = ! empty( $row['cancelled_at'] ) ? \DateTimeImmutable::createFromFormat( 'Y-m-d H:i:s', (string) $row['cancelled_at'], wp_timezone() ) : null;
+		$quote = Cancellation::quote( $row, $when ?: null, $percent );
+		Store::update_cancellation(
+			$reservation_id,
+			array(
+				'cancel_percent'  => $quote['percent'],
+				'cancel_base'     => $quote['base'],
+				'cancel_refund'   => $quote['refund'],
+				'cancel_override' => 1,
+			)
+		);
+
+		return Store::get( $reservation_id );
+	}
+
+	/**
+	 * Drop an unpaid pending reservation after a checkout payment error.
+	 *
+	 * @param int $reservation_id Reservation ID.
+	 * @return true|\WP_Error
+	 */
+	public static function discard_unpaid( int $reservation_id ) {
+		$row = Store::get( $reservation_id );
+		if ( ! $row ) {
+			return true;
+		}
+		if ( 'pending' !== $row['status'] ) {
+			return new \WP_Error( 'rh_keep', __( 'This reservation cannot be discarded.', 'rentbyhosting' ) );
+		}
+
+		return self::delete( $reservation_id );
+	}
+
+	/**
+	 * Permanently delete a reservation and free its inventory.
+	 *
+	 * @param int $reservation_id Reservation ID.
+	 * @return true|\WP_Error
+	 */
+	public static function delete( int $reservation_id ) {
+		$row = Store::get( $reservation_id );
+		if ( ! $row ) {
+			return new \WP_Error( 'rh_missing', __( 'Reservation not found.', 'rentbyhosting' ) );
+		}
+
+		Ledger::release_reservation( $reservation_id );
+		if ( ! Store::delete( $reservation_id ) ) {
+			return new \WP_Error( 'rh_delete_failed', __( 'Could not delete the reservation.', 'rentbyhosting' ) );
+		}
+
+		return true;
 	}
 
 	/**
@@ -319,5 +517,37 @@ class Engine {
 	private static function release_hold_by_token( string $token ): void {
 		global $wpdb;
 		$wpdb->delete( Schema::table( 'ledger' ), array( 'external_uid' => $token ), array( '%s' ) );
+	}
+
+	/**
+	 * Tax amount for a quote line.
+	 *
+	 * @param array  $quote Quote.
+	 * @param string $key   base|state|county|city.
+	 * @return float
+	 */
+	private static function tax_amount( array $quote, string $key ): float {
+		foreach ( (array) ( $quote['taxes'] ?? array() ) as $line ) {
+			if ( ( $line['key'] ?? '' ) === $key ) {
+				return (float) ( $line['amount'] ?? 0 );
+			}
+		}
+		return 0.0;
+	}
+
+	/**
+	 * Tax rate for a quote line.
+	 *
+	 * @param array  $quote Quote.
+	 * @param string $key   base|state|county|city.
+	 * @return float
+	 */
+	private static function tax_rate( array $quote, string $key ): float {
+		foreach ( (array) ( $quote['taxes'] ?? array() ) as $line ) {
+			if ( ( $line['key'] ?? '' ) === $key ) {
+				return (float) ( $line['rate'] ?? 0 );
+			}
+		}
+		return 0.0;
 	}
 }

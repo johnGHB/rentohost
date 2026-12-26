@@ -25,12 +25,25 @@ class Exporter {
 	}
 
 	/**
+	 * Whether the outbound export link is enabled for a unit.
+	 *
+	 * @param int $unit_id Unit ID.
+	 * @return bool
+	 */
+	public static function is_enabled( int $unit_id ): bool {
+		return ! get_post_meta( $unit_id, '_rh_ical_export_disabled', true );
+	}
+
+	/**
 	 * Public feed URL for a unit (REST — no custom rewrite / .htaccess flush).
 	 *
 	 * @param int $unit_id Unit ID.
 	 * @return string
 	 */
 	public static function url( int $unit_id ): string {
+		if ( ! self::is_enabled( $unit_id ) ) {
+			return '';
+		}
 		$token = get_post_meta( $unit_id, '_rh_ical_token', true );
 		if ( ! $token ) {
 			$token = wp_generate_password( 24, false, false );
@@ -43,6 +56,36 @@ class Exporter {
 			),
 			home_url( '/' )
 		);
+	}
+
+	/**
+	 * Issue a new outbound export token so the previous URL stops working.
+	 *
+	 * @param int $unit_id Unit ID.
+	 */
+	public static function regenerate( int $unit_id ): void {
+		delete_post_meta( $unit_id, '_rh_ical_export_disabled' );
+		update_post_meta( $unit_id, '_rh_ical_token', wp_generate_password( 24, false, false ) );
+	}
+
+	/**
+	 * Disable the outbound export link and invalidate the current token.
+	 *
+	 * @param int $unit_id Unit ID.
+	 */
+	public static function disable( int $unit_id ): void {
+		delete_post_meta( $unit_id, '_rh_ical_token' );
+		update_post_meta( $unit_id, '_rh_ical_export_disabled', 1 );
+	}
+
+	/**
+	 * Restore a deleted outbound export link with a new token.
+	 *
+	 * @param int $unit_id Unit ID.
+	 */
+	public static function enable( int $unit_id ): void {
+		delete_post_meta( $unit_id, '_rh_ical_export_disabled' );
+		self::url( $unit_id );
 	}
 
 	/**

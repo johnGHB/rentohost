@@ -31,32 +31,29 @@ class Mailer {
 	 * @param array $reservation Reservation.
 	 */
 	public static function on_created( array $reservation ): void {
-		if ( empty( $reservation['guest_email'] ) ) {
-			return;
-		}
-
 		if ( 'confirmed' === $reservation['status'] ) {
 			return;
 		}
 
-		self::send(
-			$reservation['guest_email'],
-			sprintf(
-				/* translators: %s: booking code */
-				__( 'Booking pending: %s', 'rentbyhosting' ),
-				$reservation['code']
-			),
-			self::render( 'guest-pending', $reservation )
-		);
+		if ( ! empty( $reservation['guest_email'] ) ) {
+			self::send(
+				$reservation['guest_email'],
+				sprintf(
+					/* translators: %s: booking code */
+					__( 'Booking pending: %s', 'rentbyhosting' ),
+					$reservation['code']
+				),
+				self::render( 'guest-pending', $reservation )
+			);
+		}
 
-		self::send(
-			(string) Settings::get( 'admin_email', get_option( 'admin_email' ) ),
+		self::notify_admin(
+			$reservation,
 			sprintf(
 				/* translators: %s: booking code */
 				__( 'New reservation attempt: %s', 'rentbyhosting' ),
 				$reservation['code']
-			),
-			self::render( 'admin-new', $reservation )
+			)
 		);
 	}
 
@@ -78,16 +75,36 @@ class Mailer {
 		);
 
 		if ( 'pending' === ( $previous['status'] ?? 'pending' ) ) {
-			self::send(
-				(string) Settings::get( 'admin_email', get_option( 'admin_email' ) ),
+			self::notify_admin(
+				$reservation,
 				sprintf(
 					/* translators: %s: booking code */
 					__( 'Reservation paid: %s', 'rentbyhosting' ),
 					$reservation['code']
-				),
-				self::render( 'admin-new', $reservation )
+				)
 			);
 		}
+	}
+
+	/**
+	 * Resend the admin reservation email.
+	 *
+	 * @param array $reservation Reservation.
+	 * @return bool
+	 */
+	public static function resend_admin( array $reservation ): bool {
+		$subject = 'confirmed' === ( $reservation['status'] ?? '' )
+			? sprintf(
+				/* translators: %s: booking code */
+				__( 'Reservation paid: %s', 'rentbyhosting' ),
+				$reservation['code']
+			)
+			: sprintf(
+				/* translators: %s: booking code */
+				__( 'New reservation attempt: %s', 'rentbyhosting' ),
+				$reservation['code']
+			);
+		return self::notify_admin( $reservation, $subject );
 	}
 
 	/**
@@ -106,6 +123,31 @@ class Mailer {
 			),
 			self::render( 'guest-cancelled', $reservation, array( 'reason' => $reason ) )
 		);
+
+		self::notify_admin(
+			$reservation,
+			sprintf(
+				/* translators: %s: booking code */
+				__( 'Reservation cancelled: %s', 'rentbyhosting' ),
+				$reservation['code']
+			),
+			'guest-cancelled',
+			array( 'reason' => $reason )
+		);
+	}
+
+	/**
+	 * Send the admin reservation email to the Settings admin addresses.
+	 *
+	 * @param array  $reservation Reservation.
+	 * @param string $subject     Subject.
+	 * @param string $template    Template slug.
+	 * @param array  $extra       Extra template vars.
+	 * @return bool
+	 */
+	public static function notify_admin( array $reservation, string $subject, string $template = 'admin-new', array $extra = array() ): bool {
+		$emails = Settings::admin_recipients();
+		return self::send( implode( ', ', $emails ), $subject, self::render( $template, $reservation, $extra ) );
 	}
 
 	/**
@@ -114,18 +156,21 @@ class Mailer {
 	 * @param string $to      Recipient.
 	 * @param string $subject Subject.
 	 * @param string $body    HTML body.
+	 * @return bool
 	 */
-	public static function send( string $to, string $subject, string $body ): void {
-		if ( ! is_email( $to ) || '' === $body ) {
-			return;
+	public static function send( string $to, string $subject, string $body ): bool {
+		$recipients = Settings::email_list( $to );
+		if ( ! $recipients || '' === $body ) {
+			return false;
 		}
 		add_filter( 'wp_mail_from', array( __CLASS__, 'from_email' ) );
 		add_filter( 'wp_mail_from_name', array( __CLASS__, 'from_name' ) );
 		add_filter( 'wp_mail_content_type', array( __CLASS__, 'html_type' ) );
-		wp_mail( $to, $subject, $body );
+		$sent = (bool) wp_mail( $recipients, $subject, $body );
 		remove_filter( 'wp_mail_from', array( __CLASS__, 'from_email' ) );
 		remove_filter( 'wp_mail_from_name', array( __CLASS__, 'from_name' ) );
 		remove_filter( 'wp_mail_content_type', array( __CLASS__, 'html_type' ) );
+		return $sent;
 	}
 
 	/**

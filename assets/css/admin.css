@@ -22,6 +22,16 @@
 	gap: 6px;
 	max-width: 640px;
 }
+.post-type-rh_condo_unit #side-sortables {
+	display: flex;
+	flex-direction: column;
+}
+.post-type-rh_condo_unit #postimagediv {
+	order: -1;
+}
+.post-type-rh_condo_unit #submitdiv {
+	order: 99;
+}
 .rh-admin .rh-gallery-preview {
 	display: flex;
 	flex-wrap: wrap;
@@ -57,11 +67,254 @@
 	margin-bottom: 24px;
 }
 .rh-admin .rh-form-grid .rh-weekdays,
-.rh-admin .rh-form-grid .rh-span-2 {
+.rh-admin .rh-form-grid .rh-span-2,
+.rh-admin .rh-form-grid .rh-priority-field,
+.rh-admin .rh-form-grid .rh-form-actions {
 	grid-column: 1 / -1;
+}
+.rh-admin .rh-form-actions,
+.rh-admin .rh-rule-actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+.rh-admin .rh-rule-actions form {
+	margin: 0;
+}
+.rh-admin .rh-weekdays input:disabled {
+	cursor: not-allowed;
+}
+.rh-admin .rh-form-grid .rh-price-field,
+.rh-admin .rh-form-grid .rh-flat-rate-field {
+	display: flex;
+	flex-direction: column;
+	justify-content: flex-end;
+	margin: 0;
+}
+.rh-admin .rh-form-grid .rh-price-field label,
+.rh-admin .rh-form-grid .rh-flat-rate-field label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.rh-admin .rh-form-grid .rh-price-field label {
+	margin-bottom: 6px;
+}
+.rh-admin .rh-form-grid .rh-flat-rate-field label {
+	min-height: 30px;
+}
+.rh-admin .rh-fee-form {
+	grid-template-columns: repeat(2, minmax(220px, 1fr));
+}
+.rh-admin .rh-fee-form > p:not(.rh-form-actions) {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: 6px;
+	margin: 0;
+}
+.rh-admin .rh-fee-form .rh-form-actions {
+	margin: 0;
+}
+.rh-admin .rh-fee-form .rh-form-actions .button {
+	width: auto;
+}
+.rh-admin .rh-fee-form > p > label {
+	display: block;
+}
+.rh-admin .rh-fee-form input[type="number"],
+.rh-admin .rh-fee-form input[type="text"],
+.rh-admin .rh-fee-form input:not([type]),
+.rh-admin .rh-fee-form select {
+	width: 100%;
+	max-width: none;
+	box-sizing: border-box;
+}
+.rh-admin .rh-fee-form .rh-fee-required {
+	justify-content: flex-end;
+}
+.rh-admin .rh-fee-form .rh-fee-required label {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 30px;
+}
+@media (max-width: 782px) {
+	.rh-admin .rh-fee-form {
+		grid-template-columns: 1fr;
+	}
+}
+.rh-admin input[type="color"] {
+	width: 48px;
+	height: 32px;
+	padding: 2px;
+	border: 1px solid #8c8f94;
+	background: #fff;
+	cursor: pointer;
+}
+.rh-admin .rh-channel-color,
+.rh-admin .rh-channel-url-color,
+.rh-admin .rh-channel-actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+.rh-admin .rh-channel-url-color label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.rh-admin .rh-channel-url-color code {
+	word-break: break-all;
+}
+.rh-admin .rh-channel-url-edit input[type="url"] {
+	width: 100%;
+	max-width: 640px;
+	margin-bottom: 8px;
+}
+.rh-admin .rh-priority-input {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+.rh-admin .rh-priority-input input[type="number"] {
+	width: 6em;
+}
+.rh-admin .rh-admin-email-field {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+}
+.rh-admin .rh-admin-email-field .description {
+	margin: 0;
 }
 .rh-admin .rh-inline {
 	margin: 12px 0 20px;
+}
+.rh-admin .rh-reservations-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	margin: 12px 0 20px;
+}
+.rh-admin .rh-reservations-toolbar .rh-inline {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+}
+.rh-admin .rh-create-reservation {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	margin: 0 0 20px;
+	padding: 12px 16px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+}
+.rh-admin .rh-create-hint {
+	color: #1d2327;
+}
+.rh-admin .rh-create-hint[hidden] {
+	display: none;
+}
+.rh-admin .rh-reservations-toolbar .check-column,
+.rh-admin .widefat .check-column {
+	width: 2.2em;
+	padding: 8px 10px;
+	vertical-align: middle;
+}
+.rh-admin .rh-tax-table input[type="number"] {
+	width: 8em;
+}
+.rh-admin .rh-cancel-rules {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	max-width: 960px;
+	margin: 12px 0;
+}
+.rh-admin .rh-cancel-rule {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	padding: 10px 12px;
+}
+.rh-admin .rh-cancel-rule input[type="number"] {
+	width: 6em;
+}
+.rh-admin .rh-coupons {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	max-width: 1100px;
+	margin: 12px 0;
+}
+.rh-admin .rh-coupon {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 10px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	padding: 10px 12px;
+}
+.rh-admin .rh-coupon label {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	font-weight: 600;
+}
+.rh-admin .rh-coupon input[type="text"] {
+	width: 12em;
+}
+.rh-admin .rh-coupon input[type="number"] {
+	width: 7em;
+}
+.rh-admin .rh-coupon-period,
+.rh-admin .rh-coupon-date,
+.rh-admin .rh-coupon-start {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.rh-admin .rh-coupon-start {
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 4px;
+	font-weight: 600;
+}
+.rh-admin .rh-coupon-start-date {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 30px;
+	padding: 0 10px;
+	border: 1px solid #c3c4c7;
+	border-radius: 3px;
+	background: #f6f7f7;
+	color: #2c3338;
+	font-size: 13px;
+	font-weight: 400;
+	line-height: 2.15384615;
+	box-sizing: border-box;
+}
+.rh-admin .rh-coupon-period[hidden],
+.rh-admin .rh-coupon-date[hidden],
+.rh-admin .rh-coupon-start[hidden],
+.rh-admin .rh-coupon-percent[hidden],
+.rh-admin .rh-coupon-fixed[hidden] {
+	display: none;
 }
 .rh-occupancy-table-wrap {
 	overflow-x: auto;
@@ -87,7 +340,7 @@
 	left: 0;
 	background: #fff;
 }
-.rh-occupancy td.is-booked { background: #1b365d; }
+.rh-occupancy td.is-booked { background: #e07912; }
 .rh-occupancy td.is-blocked { background: #8a734a; }
 .rh-occupancy td.is-hold { background: #c9a227; }
 .rh-swatch {
@@ -96,7 +349,361 @@
 	height: 12px;
 	margin: 0 4px 0 12px;
 	vertical-align: middle;
+	border-radius: 999px;
 }
-.rh-swatch.is-booked { background: #1b365d; }
+.rh-swatch.is-booked { background: #e07912; }
 .rh-swatch.is-blocked { background: #8a734a; }
 .rh-swatch.is-hold { background: #c9a227; }
+.rh-swatch.is-channel { background: #e75480; }
+
+.rh-cal-toolbar {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 16px 0 20px;
+}
+.rh-cal-month {
+	min-width: 140px;
+	text-align: center;
+	font-size: 16px;
+}
+.rh-pricing-months {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(260px, 1fr));
+	gap: 20px;
+	margin: 0 0 12px;
+}
+.rh-pricing-month {
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 8px;
+	padding: 12px 14px 16px;
+}
+.rh-pricing-month h2 {
+	margin: 0 0 10px;
+	font-size: 15px;
+	text-align: center;
+}
+.rh-pricing-grid {
+	width: 100%;
+	border-collapse: collapse;
+	table-layout: fixed;
+}
+.rh-pricing-grid th,
+.rh-pricing-grid td {
+	width: 14.28%;
+	height: 40px;
+	padding: 0;
+	text-align: center;
+	font-size: 13px;
+	border: 1px solid #ececec;
+	background: #fff;
+}
+.rh-pricing-grid th {
+	height: 28px;
+	font-size: 11px;
+	font-weight: 600;
+	color: #646970;
+	background: #f6f7f7;
+}
+.rh-pricing-grid td.is-empty,
+.rh-pricing-grid td.is-weekend {
+	background: #fff;
+}
+.rh-pricing-grid td.is-today span {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 26px;
+	height: 26px;
+	border-radius: 999px;
+	background: #1b365d;
+	color: #fff;
+	font-weight: 600;
+}
+.rh-pricing-grid td[data-date] {
+	cursor: pointer;
+}
+.rh-airbnb-cell.is-reserved {
+	background: #f3f0ea;
+	cursor: not-allowed;
+}
+.rh-pricing-grid td[data-date]:hover {
+	background: #eef3f8;
+}
+.rh-pricing-grid td.is-selected {
+	background: rgba(27, 54, 93, 0.16);
+}
+.rh-pricing-grid td.is-reserved,
+.rh-pricing-grid td.is-reserved:hover,
+.rh-pricing-grid td.is-reserved.is-selected {
+	background: #e75480;
+	color: #fff;
+	cursor: pointer;
+}
+.rh-pricing-grid td.is-reserved.is-today span {
+	background: #fff;
+	color: #e75480;
+}
+.rh-pricing-grid td.is-range-start,
+.rh-pricing-grid td.is-range-end {
+	background: #1b365d;
+	color: #fff;
+	font-weight: 600;
+}
+.rh-pricing-grid td.is-range-start span,
+.rh-pricing-grid td.is-range-end span,
+.rh-pricing-grid td.is-today.is-range-start span,
+.rh-pricing-grid td.is-today.is-range-end span {
+	background: transparent;
+	color: #fff;
+}
+@media (max-width: 782px) {
+	.rh-pricing-months {
+		grid-template-columns: 1fr;
+	}
+}
+.rh-airbnb-cal {
+	--rh-cal-unit: 200px;
+	--rh-cal-day: 58px;
+	--rh-cal-head: 56px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 12px;
+	overflow: hidden;
+}
+.rh-airbnb-scroll {
+	overflow: auto;
+	max-height: calc(100vh - 220px);
+}
+.rh-airbnb-head,
+.rh-airbnb-row {
+	display: grid;
+	grid-template-columns: var(--rh-cal-unit) minmax(0, 1fr);
+	min-width: calc(var(--rh-cal-unit) + (var(--rh-cal-days) * var(--rh-cal-day)));
+}
+.rh-airbnb-head {
+	position: sticky;
+	top: 0;
+	z-index: 4;
+	background: #f6f7f7;
+	border-bottom: 1px solid #dcdcde;
+}
+.rh-airbnb-corner,
+.rh-airbnb-unit {
+	position: sticky;
+	left: 0;
+	z-index: 2;
+	width: var(--rh-cal-unit);
+	box-sizing: border-box;
+	padding: 12px 14px;
+	background: #fff;
+	border-right: 1px solid #dcdcde;
+}
+.rh-airbnb-corner {
+	z-index: 5;
+	background: #f6f7f7;
+	font-weight: 600;
+	color: #1d2327;
+}
+.rh-airbnb-unit {
+	display: flex;
+	align-items: center;
+	border-bottom: 1px solid #ececec;
+}
+.rh-airbnb-head-dates {
+	min-width: 0;
+}
+.rh-airbnb-months,
+.rh-airbnb-dates,
+.rh-airbnb-gridlines {
+	display: grid;
+	grid-template-columns: repeat(var(--rh-cal-days), var(--rh-cal-day));
+}
+.rh-airbnb-month {
+	display: flex;
+	align-items: center;
+	height: 28px;
+	padding: 0 8px;
+	border-right: 1px solid #dcdcde;
+	border-bottom: 1px solid #dcdcde;
+	box-sizing: border-box;
+	background: #f6f7f7;
+	font-size: 12px;
+	font-weight: 600;
+	color: #1d2327;
+}
+.rh-airbnb-month span {
+	position: sticky;
+	left: calc(var(--rh-cal-unit) + 8px);
+}
+.rh-airbnb-date {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 2px;
+	height: 56px;
+	border-right: 1px solid #ececec;
+	box-sizing: border-box;
+	font-size: 11px;
+	color: #646970;
+}
+.rh-airbnb-date.is-month-start,
+.rh-airbnb-cell.is-month-start {
+	border-left: 2px solid #c3c4c7;
+}
+.rh-airbnb-date.is-weekend { background: #fafafa; }
+.rh-airbnb-date.is-today .rh-airbnb-dom {
+	background: #1b365d;
+	color: #fff;
+	border-radius: 999px;
+	width: 24px;
+	height: 24px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+.rh-airbnb-dow {
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	font-size: 10px;
+}
+.rh-airbnb-dom {
+	font-size: 13px;
+	font-weight: 600;
+	color: #1d2327;
+}
+.rh-airbnb-row {
+	min-height: 64px;
+}
+.rh-airbnb-track {
+	position: relative;
+	border-bottom: 1px solid #ececec;
+	min-height: 64px;
+}
+.rh-airbnb-cell {
+	height: 64px;
+	border-right: 1px solid #f0f0f1;
+	box-sizing: border-box;
+	display: flex;
+	align-items: flex-start;
+	justify-content: center;
+	padding-top: 4px;
+	cursor: pointer;
+	user-select: none;
+	overflow: hidden;
+}
+.rh-airbnb-cell.is-today {
+	background: rgba(27, 54, 93, 0.04);
+}
+.rh-airbnb-cell.is-selected {
+	background: rgba(27, 54, 93, 0.16);
+}
+.rh-airbnb-price {
+	font-size: 10px;
+	font-weight: 600;
+	color: #1b365d;
+	line-height: 1.2;
+	white-space: nowrap;
+}
+.rh-rate-modal {
+	position: fixed;
+	inset: 0;
+	background: rgba(0, 0, 0, 0.35);
+	z-index: 100000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 20px;
+}
+.rh-rate-modal[hidden] {
+	display: none;
+}
+.rh-rate-dialog {
+	background: #fff;
+	border-radius: 8px;
+	padding: 20px;
+	width: min(360px, 100%);
+	box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+}
+.rh-rate-dialog h2 {
+	margin: 0 0 8px;
+}
+.rh-rate-dialog label {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin: 12px 0;
+}
+.rh-rate-dialog label.rh-rate-flat {
+	flex-direction: row;
+	align-items: center;
+	gap: 8px;
+}
+.rh-rate-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+}
+.rh-rate-error {
+	color: #9b2c2c;
+}
+.rh-error-modal {
+	z-index: 100001;
+}
+.rh-error-text {
+	margin: 0 0 16px;
+}
+.rh-airbnb-bar {
+	position: absolute;
+	top: 24px;
+	height: 32px;
+	border-radius: 999px;
+	display: flex;
+	align-items: center;
+	padding: 0 12px;
+	box-sizing: border-box;
+	color: #fff;
+	font-size: 12px;
+	font-weight: 600;
+	text-decoration: none;
+	overflow: hidden;
+	white-space: nowrap;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+	z-index: 1;
+}
+.rh-airbnb-bar:hover,
+.rh-airbnb-bar:focus {
+	filter: brightness(1.05);
+}
+.rh-airbnb-bar.is-booked { background: #e07912; }
+.rh-airbnb-bar.is-hold { background: #c9a227; color: #1d2327; }
+.rh-airbnb-bar.is-blocked { background: #8a734a; }
+.rh-airbnb-bar.is-channel { background: #e75480; }
+.rh-airbnb-bar-label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.rh-cal-legend {
+	margin-top: 14px;
+}
+.rh-media-text-editor {
+	border: 1px solid #dcdcde;
+	padding: 12px;
+	background: #fff;
+}
+.rh-media-text-editor .rh-media-text-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 0 0 12px;
+}
+.rh-media-text-editor .rh-media-text-placeholder {
+	min-height: 120px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: #f6f7f7;
+	color: #646970;
+}

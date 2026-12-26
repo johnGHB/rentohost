@@ -34,8 +34,8 @@
 }
 .post-type-rh_condo_unit .wp-list-table .column-primary,
 .post-type-rh_condo_unit .wp-list-table .column-title {
-	width: 34%;
-	min-width: 24em;
+	width: 28%;
+	min-width: 21em;
 }
 .post-type-rh_condo_unit .wp-list-table .row-actions {
 	white-space: nowrap;

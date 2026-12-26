@@ -136,7 +136,7 @@ class Search {
 			if ( $condo_id && $id !== $condo_id ) {
 				continue;
 			}
-			if ( ! CondoUnit::is_active( $id ) ) {
+			if ( ! $condo_id && ! CondoUnit::is_active( $id ) ) {
 				continue;
 			}
 			$units[] = array(

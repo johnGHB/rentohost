@@ -15,12 +15,10 @@ $max_nights = max( 0, (int) \RentByHosting\Settings::get( 'max_nights', 180 ) );
 $min_nights = $condo_id ? \RentByHosting\PostTypes\CondoUnit::min_nights( $condo_id ) : max( 1, (int) \RentByHosting\Settings::get( 'min_nights', 1 ) );
 $calendar_units = array();
 if ( $condo_id ) {
-	if ( \RentByHosting\PostTypes\CondoUnit::is_active( $condo_id ) ) {
-		$calendar_units[] = array(
-			'id'    => $condo_id,
-			'title' => \RentByHosting\PostTypes\CondoUnit::title_line( $condo_id ),
-		);
-	}
+	$calendar_units[] = array(
+		'id'    => $condo_id,
+		'title' => \RentByHosting\PostTypes\CondoUnit::title_line( $condo_id ),
+	);
 } else {
 	foreach ( \RentByHosting\PostTypes\CondoUnit::query_published() as $unit ) {
 		if ( ! \RentByHosting\PostTypes\CondoUnit::is_active( (int) $unit->ID ) ) {

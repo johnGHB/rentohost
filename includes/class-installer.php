@@ -334,6 +334,7 @@ class Installer {
 			'paypal_email'           => '',
 			'paypal_fee_percent'     => 3,
 			'zelle_identity'         => '',
+			'venmo_id'               => '',
 			'gateways_default_ready' => 1,
 			'paypal_live_default_ready' => 1,
 			'cancellation_default_percent' => 0,

@@ -15,6 +15,7 @@ use RentByHosting\Booking\Store;
 use RentByHosting\Channel\Exporter;
 use RentByHosting\Payments\PayPal;
 use RentByHosting\Payments\Stripe;
+use RentByHosting\Payments\Venmo;
 use RentByHosting\Payments\Zelle;
 use RentByHosting\Pricing\Coupons;
 use RentByHosting\PostTypes\CondoUnit;
@@ -461,6 +462,9 @@ class Controller {
 		} elseif ( 'zelle' === $method ) {
 			$row    = Stripe::remove_fee( PayPal::remove_fee( $row ) );
 			$result = Zelle::instructions( $row );
+		} elseif ( 'venmo' === $method ) {
+			$row    = Stripe::remove_fee( PayPal::remove_fee( $row ) );
+			$result = Venmo::create_order( $row );
 		} else {
 			$result = new \WP_Error( 'rh_gateway', __( 'Unsupported payment method.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}

@@ -56,6 +56,7 @@ class SettingsPage {
 			'paypal_email'      => 'sanitize_email',
 			'paypal_fee_percent' => 'floatval',
 			'zelle_identity'    => 'sanitize_text_field',
+			'venmo_id'          => array( \RentByHosting\Payments\Venmo::class, 'sanitize_identity' ),
 			'cancellation_default_percent' => 'floatval',
 			'damage_protection_fee' => 'floatval',
 			'damage_protection_coverage' => 'floatval',
@@ -395,6 +396,17 @@ class SettingsPage {
 						<td>
 							<input class="regular-text" name="rh[zelle_identity]" value="<?php echo esc_attr( $s['zelle_identity'] ?? '' ); ?>" />
 							<p class="description"><?php esc_html_e( 'Email or phone number guests should send Zelle payments to. Pay now (Zelle) is always shown at checkout. Guests see an error if this is blank. Confirm the reservation after the Zelle payment arrives.', 'rentbyhosting' ); ?></p>
+						</td>
+					</tr>
+				</table>
+
+				<h2><?php esc_html_e( 'Venmo', 'rentbyhosting' ); ?></h2>
+				<table class="form-table">
+					<tr>
+						<th><?php esc_html_e( 'Venmo ID', 'rentbyhosting' ); ?></th>
+						<td>
+							<input class="regular-text" name="rh[venmo_id]" value="<?php echo esc_attr( $s['venmo_id'] ?? '' ); ?>" />
+							<p class="description"><?php esc_html_e( 'Venmo username guests should pay. Pay Now (Venmo) is always shown at checkout. Guests see an error if this is blank. Checkout opens the Venmo payment website, then returns here to continue processing.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
 				</table>

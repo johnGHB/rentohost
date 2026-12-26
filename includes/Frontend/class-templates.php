@@ -57,6 +57,10 @@ class Templates {
 	 * @return mixed
 	 */
 	public static function template_include( $template ) {
+		if ( \RentByHosting\Payments\Venmo::is_handoff_request() ) {
+			$custom = RENTBYHOSTING_PATH . 'templates/page-venmo.php';
+			return is_readable( $custom ) ? $custom : $template;
+		}
 		if ( self::is_confirmation_request() ) {
 			$custom = RENTBYHOSTING_PATH . 'templates/page-confirmation.php';
 			return is_readable( $custom ) ? $custom : $template;

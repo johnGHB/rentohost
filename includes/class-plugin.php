@@ -29,6 +29,7 @@ use RentByHosting\Frontend\Templates;
 use RentByHosting\Notifications\Mailer;
 use RentByHosting\Payments\PayPal;
 use RentByHosting\Payments\Stripe;
+use RentByHosting\Payments\Venmo;
 use RentByHosting\PostTypes\CondoUnit;
 use RentByHosting\REST\Controller;
 
@@ -80,6 +81,7 @@ final class Plugin {
 		BookingEngine::register();
 		Stripe::register();
 		PayPal::register();
+		Venmo::register();
 		Mailer::register();
 
 		add_filter( 'cron_schedules', array( $this, 'cron_schedules' ) );

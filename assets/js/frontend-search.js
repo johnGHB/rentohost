@@ -501,6 +501,7 @@
 		if (rhApp.paypal) {
 			buttons += '<button type="button" class="rh-btn rh-btn-primary" data-pay="paypal">' + ((rhApp.i18n && rhApp.i18n.payPaypal) || 'Pay Now (PayPal)') + '</button>';
 		}
+		buttons += '<button type="button" class="rh-btn rh-btn-primary" data-pay="venmo">' + ((rhApp.i18n && rhApp.i18n.payVenmo) || 'Pay Now (Venmo)') + '</button>';
 		buttons += '<button type="button" class="rh-btn rh-btn-primary" data-pay="zelle">' + ((rhApp.i18n && rhApp.i18n.payZelle) || 'Pay Now (Zelle)') + '</button>';
 		if (!buttons) {
 			buttons = '<p>' + rhApp.i18n.arrival + '</p>';

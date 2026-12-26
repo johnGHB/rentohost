@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.77
+Stable tag: 1.3.78
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,7 +25,7 @@ RentByHosting manages each condo unit as a bookable listing.
 * Damage protection fee and coverage amount in Settings, starting at $49 for $1000 of coverage, added at checkout when the fee is nonzero
 * Ledger-backed availability search
 * Two-way iCal channel manager with a calendar color for each inbound feed, defaulting to pink
-* Stripe Checkout, PayPal Standard, and Zelle
+* Stripe Checkout, PayPal Standard, Venmo, and Zelle
 * Guest account shortcode `[rbh_account]` with login, registration, WordPress users, and reservation cancellation
 * Guest comments shortcode `[rbh_reviews]` for listing approved guest comments and reviews on a page
 * Guest comments shortcode `[rbh_comments]` for posting comments and reviews that are saved in the WordPress Comments list
@@ -62,6 +62,9 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.78 =
+* Add a Venmo ID in Settings and a checkout Pay Now button that opens Venmo, then returns to continue processing or cancels the reservation if payment is unsuccessful
 
 = 1.3.77 =
 * Add a cancellation rule option to return a percent if cancelled prior to a period, and keep the shortest matching period when rules overlap

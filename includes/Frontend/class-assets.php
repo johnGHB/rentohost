@@ -30,7 +30,7 @@ class Assets {
 		if ( is_admin() ) {
 			return;
 		}
-		$load = is_singular( 'rh_condo_unit' ) || get_query_var( 'rh_confirmation' );
+		$load = is_singular( 'rh_condo_unit' ) || get_query_var( 'rh_confirmation' ) || Templates::is_confirmation_request() || \RentByHosting\Payments\Venmo::is_handoff_request();
 		if ( ! $load && is_singular() ) {
 			$post = get_post();
 			if ( $post && (
@@ -79,6 +79,7 @@ class Assets {
 				'paypalFeePercent' => (float) Settings::get( 'paypal_fee_percent', 3 ),
 				'stripeFeePercent' => (float) Settings::get( 'stripe_fee_percent', 3 ),
 				'zelle'    => (string) Settings::get( 'zelle_identity', '' ),
+				'venmo'    => \RentByHosting\Payments\Venmo::identity(),
 				'policy'   => Settings::get( 'payment_policy', 'full' ),
 				'guest'    => self::current_guest(),
 				'i18n'     => array(
@@ -96,6 +97,7 @@ class Assets {
 					'payStripe'   => __( 'Pay Now (Stripe)', 'rentbyhosting' ),
 					'payPaypal'   => __( 'Pay Now (PayPal)', 'rentbyhosting' ),
 					'payZelle'    => __( 'Pay Now (Zelle)', 'rentbyhosting' ),
+					'payVenmo'    => __( 'Pay Now (Venmo)', 'rentbyhosting' ),
 					'paypalFee'   => __( 'A %s% PayPal transaction fee will be added to your total balance.', 'rentbyhosting' ),
 					'stripeFee'   => __( 'A %s% Stripe transaction fee will be added to your total balance.', 'rentbyhosting' ),
 					'continuePaypal' => __( 'Continue', 'rentbyhosting' ),

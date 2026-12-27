@@ -96,48 +96,54 @@ class PricingPage {
 				<div id="rh-pricing-calendar" class="rh-calendar rh-pricing-calendar" data-accommodation="<?php echo (int) $aid; ?>"></div>
 
 				<h2><?php echo $editing ? esc_html__( 'Edit rule', 'rentbyhosting' ) : esc_html__( 'Add rule', 'rentbyhosting' ); ?></h2>
-				<form method="post" class="rh-form-grid" id="rh-pricing-rule-form">
+				<form method="post" class="rh-form-grid rh-pricing-form" id="rh-pricing-rule-form">
 					<?php wp_nonce_field( 'rh_pricing' ); ?>
 					<input type="hidden" name="rh_pricing_action" value="<?php echo $editing ? 'update' : 'add'; ?>" />
 					<input type="hidden" name="accommodation_id" value="<?php echo (int) $aid; ?>" />
 					<?php if ( $editing ) : ?>
 						<input type="hidden" name="rule_id" value="<?php echo (int) $editing['id']; ?>" />
 					<?php endif; ?>
-					<p>
-						<label><?php esc_html_e( 'Label', 'rentbyhosting' ); ?></label>
-						<input name="label" placeholder="<?php esc_attr_e( 'Summer Peak', 'rentbyhosting' ); ?>" value="<?php echo esc_attr( (string) ( $editing['label'] ?? '' ) ); ?>" required />
-					</p>
-					<p>
-						<label><?php esc_html_e( 'Type', 'rentbyhosting' ); ?></label>
-						<select name="rule_type">
-							<option value="range" <?php selected( (string) ( $editing['rule_type'] ?? 'range' ), 'range' ); ?>><?php esc_html_e( 'Date range (all days)', 'rentbyhosting' ); ?></option>
-							<option value="recurring" <?php selected( (string) ( $editing['rule_type'] ?? '' ), 'recurring' ); ?>><?php esc_html_e( 'Recurring weekdays', 'rentbyhosting' ); ?></option>
-						</select>
-					</p>
-					<p>
-						<label><?php esc_html_e( 'Start', 'rentbyhosting' ); ?></label>
-						<input type="date" name="start_date" value="<?php echo esc_attr( (string) ( $editing['start_date'] ?? '' ) ); ?>" required />
-					</p>
-					<p class="rh-end-date-field">
-						<label><?php esc_html_e( 'End', 'rentbyhosting' ); ?></label>
-						<span class="rh-end-date-row">
+					<div class="rh-pricing-row rh-pricing-row-label">
+						<p>
+							<label><?php esc_html_e( 'Label', 'rentbyhosting' ); ?></label>
+							<input name="label" placeholder="<?php esc_attr_e( 'Summer Peak', 'rentbyhosting' ); ?>" value="<?php echo esc_attr( (string) ( $editing['label'] ?? '' ) ); ?>" required />
+						</p>
+						<p>
+							<label><?php esc_html_e( 'Type', 'rentbyhosting' ); ?></label>
+							<select name="rule_type">
+								<option value="range" <?php selected( (string) ( $editing['rule_type'] ?? 'range' ), 'range' ); ?>><?php esc_html_e( 'Date range (all days)', 'rentbyhosting' ); ?></option>
+								<option value="recurring" <?php selected( (string) ( $editing['rule_type'] ?? '' ), 'recurring' ); ?>><?php esc_html_e( 'Recurring weekdays', 'rentbyhosting' ); ?></option>
+							</select>
+						</p>
+					</div>
+					<div class="rh-pricing-row rh-pricing-row-dates">
+						<p>
+							<label><?php esc_html_e( 'Start', 'rentbyhosting' ); ?></label>
+							<input type="date" name="start_date" value="<?php echo esc_attr( (string) ( $editing['start_date'] ?? '' ) ); ?>" required />
+						</p>
+						<p>
+							<label><?php esc_html_e( 'End', 'rentbyhosting' ); ?></label>
 							<input type="date" name="end_date" value="<?php echo esc_attr( (string) ( $editing['end_date'] ?? '' ) ); ?>" required />
+						</p>
+						<p class="rh-repeat-yearly-field">
 							<label class="rh-repeat-yearly">
 								<input type="checkbox" name="repeat_yearly" value="1" <?php checked( $editing ? ! empty( $editing['repeat_yearly'] ) : true ); ?> />
 								<?php esc_html_e( 'Recurs every year', 'rentbyhosting' ); ?>
 							</label>
-						</span>
-					</p>
-					<p class="rh-price-field">
-						<label><?php esc_html_e( 'Nightly price', 'rentbyhosting' ); ?></label>
-						<input type="number" min="0" step="1" class="rh-rate-input" name="price" value="<?php echo esc_attr( isset( $editing['price'] ) ? (string) (int) round( max( 0, (float) $editing['price'] ) ) : '' ); ?>" required />
-					</p>
-					<p class="rh-flat-rate-field">
-						<label>
-							<input type="checkbox" name="flat_rate" value="1" <?php checked( ! empty( $editing['flat_rate'] ) ); ?> />
-							<?php esc_html_e( 'Flat Rate', 'rentbyhosting' ); ?>
-						</label>
-					</p>
+						</p>
+					</div>
+					<div class="rh-pricing-row rh-pricing-row-price">
+						<p class="rh-price-field">
+							<label><?php esc_html_e( 'Nightly price', 'rentbyhosting' ); ?></label>
+							<input type="number" min="0" step="1" class="rh-rate-input" name="price" value="<?php echo esc_attr( isset( $editing['price'] ) ? (string) (int) round( max( 0, (float) $editing['price'] ) ) : '' ); ?>" required />
+						</p>
+						<p class="rh-flat-rate-field">
+							<label>
+								<input type="checkbox" name="flat_rate" value="1" <?php checked( ! empty( $editing['flat_rate'] ) ); ?> />
+								<?php esc_html_e( 'Flat Rate', 'rentbyhosting' ); ?>
+							</label>
+						</p>
+					</div>
 					<p class="rh-priority-field">
 						<label><?php esc_html_e( 'Priority', 'rentbyhosting' ); ?></label>
 						<span class="rh-priority-input">

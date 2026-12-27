@@ -192,19 +192,41 @@
 .rh-admin .rh-weekdays input:disabled {
 	cursor: not-allowed;
 }
-.rh-admin .rh-form-grid .rh-end-date-field {
-	grid-column: span 2;
-}
-.rh-admin .rh-end-date-row {
+.rh-admin .rh-pricing-form {
 	display: flex;
-	align-items: center;
-	gap: 10px;
+	flex-direction: column;
+	gap: 12px;
+}
+.rh-admin .rh-pricing-form > p,
+.rh-admin .rh-pricing-row > p {
+	margin: 0;
+}
+.rh-admin .rh-pricing-row {
+	display: flex;
 	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 12px 20px;
+}
+.rh-admin .rh-pricing-row > p {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+.rh-admin .rh-pricing-row-label > p {
+	flex: 1 1 220px;
+	min-width: 180px;
+}
+.rh-admin .rh-pricing-row-dates > p {
+	flex: 0 1 auto;
+}
+.rh-admin .rh-repeat-yearly-field {
+	justify-content: flex-end;
 }
 .rh-admin .rh-repeat-yearly {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
+	min-height: 30px;
 	white-space: nowrap;
 }
 .rh-admin .rh-form-grid .rh-price-field,

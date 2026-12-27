@@ -248,6 +248,20 @@
 .rh-admin .rh-form-grid .rh-flat-rate-field label {
 	min-height: 30px;
 }
+.rh-admin .rh-pricing-row-price .rh-flat-rate-field {
+	flex: 1 1 280px;
+}
+.rh-admin .rh-flat-rate-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+	min-height: 30px;
+}
+.rh-admin .rh-flat-rate-help {
+	margin: 0;
+	max-width: 42em;
+}
 .rh-admin .rh-fee-form {
 	grid-template-columns: repeat(2, minmax(220px, 1fr));
 }

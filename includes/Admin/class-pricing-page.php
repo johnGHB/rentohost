@@ -138,10 +138,13 @@ class PricingPage {
 							<input type="number" min="0" step="1" class="rh-rate-input" name="price" value="<?php echo esc_attr( isset( $editing['price'] ) ? (string) (int) round( max( 0, (float) $editing['price'] ) ) : '' ); ?>" required />
 						</p>
 						<p class="rh-flat-rate-field">
-							<label>
-								<input type="checkbox" name="flat_rate" value="1" <?php checked( ! empty( $editing['flat_rate'] ) ); ?> />
-								<?php esc_html_e( 'Flat Rate', 'rentbyhosting' ); ?>
-							</label>
+							<span class="rh-flat-rate-row">
+								<label>
+									<input type="checkbox" name="flat_rate" value="1" <?php checked( ! empty( $editing['flat_rate'] ) ); ?> />
+									<?php esc_html_e( 'Flat Rate', 'rentbyhosting' ); ?>
+								</label>
+								<span class="description rh-flat-rate-help"><?php esc_html_e( 'A flat rate adds no taxes or fees to the stay subtotal, except Stripe, PayPal, and Venmo transaction fees.', 'rentbyhosting' ); ?></span>
+							</span>
 						</p>
 					</div>
 					<p class="rh-priority-field">

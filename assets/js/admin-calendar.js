@@ -16,9 +16,11 @@
 		reserved[date] = true;
 	});
 	var today = startOfDay(new Date());
-	var view = new Date(today.getFullYear(), today.getMonth(), 1);
+	var view = restorePricingView(today);
+	var accommodationId = root.getAttribute('data-accommodation') || '';
 	var rangeStart = '';
 	var rangeEnd = '';
+	var selectingEnd = false;
 	var startInput = document.querySelector('.rh-form-grid input[name="start_date"]');
 	var endInput = document.querySelector('.rh-form-grid input[name="end_date"]');
 	var ruleForm = document.getElementById('rh-pricing-rule-form');
@@ -76,21 +78,39 @@
 		}
 		if (endInput) {
 			endInput.value = rangeEnd ? range.to : '';
+			if (range.from) {
+				endInput.min = range.from;
+			} else {
+				endInput.removeAttribute('min');
+			}
 		}
 	}
 
 	function readInputs() {
 		rangeStart = startInput && startInput.value ? startInput.value : '';
 		rangeEnd = endInput && endInput.value ? endInput.value : '';
+		selectingEnd = false;
 		paintSelection();
 	}
 
+	function fillEndFromStart() {
+		if (!startInput || !endInput || !startInput.value) {
+			readInputs();
+			return;
+		}
+		endInput.value = startInput.value;
+		endInput.min = startInput.value;
+		readInputs();
+	}
+
 	function selectDate(date) {
-		if (!rangeStart || rangeEnd) {
+		if (!selectingEnd || !rangeStart) {
 			rangeStart = date;
-			rangeEnd = '';
+			rangeEnd = date;
+			selectingEnd = true;
 		} else {
 			rangeEnd = date;
+			selectingEnd = false;
 		}
 		syncInputs();
 		paintSelection();
@@ -158,14 +178,17 @@
 
 		root.querySelector('.rh-pricing-prev').addEventListener('click', function () {
 			view = new Date(view.getFullYear(), view.getMonth() - 1, 1);
+			savePricingView();
 			render();
 		});
 		root.querySelector('.rh-pricing-next').addEventListener('click', function () {
 			view = new Date(view.getFullYear(), view.getMonth() + 1, 1);
+			savePricingView();
 			render();
 		});
 		root.querySelector('.rh-pricing-today').addEventListener('click', function () {
 			view = new Date(today.getFullYear(), today.getMonth(), 1);
+			savePricingView();
 			render();
 		});
 		paintSelection();
@@ -180,8 +203,8 @@
 	});
 
 	if (startInput) {
-		startInput.addEventListener('change', readInputs);
-		startInput.addEventListener('input', readInputs);
+		startInput.addEventListener('change', fillEndFromStart);
+		startInput.addEventListener('input', fillEndFromStart);
 	}
 	if (endInput) {
 		endInput.addEventListener('change', readInputs);
@@ -216,10 +239,36 @@
 		return window.pageYOffset || document.documentElement.scrollTop || 0;
 	}
 
+	function pricingViewKey() {
+		return 'rhPricingView:' + accommodationId;
+	}
+
+	function restorePricingView(fallback) {
+		try {
+			var raw = sessionStorage.getItem('rhPricingView:' + (root.getAttribute('data-accommodation') || ''));
+			if (raw && /^\d{4}-\d{2}$/.test(raw)) {
+				var parts = raw.split('-');
+				return new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, 1);
+			}
+		} catch (e) {}
+		return new Date(fallback.getFullYear(), fallback.getMonth(), 1);
+	}
+
+	function savePricingView() {
+		try {
+			sessionStorage.setItem(pricingViewKey(), ymd(view).slice(0, 7));
+		} catch (e) {}
+	}
+
 	function savePricingScroll() {
 		try {
 			sessionStorage.setItem('rhPricingScroll', String(currentScroll()));
 		} catch (e) {}
+	}
+
+	function savePricingPlace() {
+		savePricingView();
+		savePricingScroll();
 	}
 
 	function restorePricingScroll() {
@@ -246,7 +295,13 @@
 	}
 
 	document.querySelectorAll('.rh-pricing-edit').forEach(function (link) {
-		link.addEventListener('click', savePricingScroll);
+		link.addEventListener('click', savePricingPlace);
+	});
+	if (ruleForm) {
+		ruleForm.addEventListener('submit', savePricingPlace);
+	}
+	document.querySelectorAll('.rh-rule-actions form').forEach(function (form) {
+		form.addEventListener('submit', savePricingPlace);
 	});
 
 	readInputs();

@@ -47,6 +47,14 @@ class PricingPage {
 			Repository::delete_rule( (int) ( $_POST['rule_id'] ?? 0 ) );
 		}
 
+		if ( 'delete_all' === $action && $unit_id ) {
+			Repository::delete_rules_for( $unit_id );
+		}
+
+		if ( 'import' === $action && $unit_id ) {
+			self::import_rules( $unit_id, (int) ( $_POST['source_unit_id'] ?? 0 ) );
+		}
+
 		self::redirect_unit( $unit_id );
 	}
 
@@ -77,17 +85,58 @@ class PricingPage {
 		?>
 		<div class="wrap rh-admin">
 			<h1><?php esc_html_e( 'Dynamic Pricing', 'rentbyhosting' ); ?></h1>
-			<form method="get" class="rh-inline">
-				<input type="hidden" name="page" value="rentbyhosting-pricing" />
-				<label>
-					<?php esc_html_e( 'Condo unit', 'rentbyhosting' ); ?>
-					<select name="accommodation_id" onchange="this.form.submit()">
-						<?php foreach ( $types as $type ) : ?>
-							<option value="<?php echo (int) $type->ID; ?>" <?php selected( $aid, $type->ID ); ?>><?php echo esc_html( $type->post_title ); ?></option>
-						<?php endforeach; ?>
-					</select>
-				</label>
-			</form>
+			<div class="rh-pricing-toolbar">
+				<form method="get" class="rh-inline">
+					<input type="hidden" name="page" value="rentbyhosting-pricing" />
+					<label>
+						<?php esc_html_e( 'Condo unit', 'rentbyhosting' ); ?>
+						<select name="accommodation_id" onchange="this.form.submit()">
+							<?php foreach ( $types as $type ) : ?>
+								<option value="<?php echo (int) $type->ID; ?>" <?php selected( $aid, $type->ID ); ?>><?php echo esc_html( $type->post_title ); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</label>
+				</form>
+				<?php if ( $aid ) : ?>
+					<button type="button" class="button" id="rh-import-prices"><?php esc_html_e( 'Import Prices', 'rentbyhosting' ); ?></button>
+					<form method="post" id="rh-delete-all-rules">
+						<?php wp_nonce_field( 'rh_pricing' ); ?>
+						<input type="hidden" name="rh_pricing_action" value="delete_all" />
+						<input type="hidden" name="accommodation_id" value="<?php echo (int) $aid; ?>" />
+						<button type="submit" class="button"><?php esc_html_e( 'Delete All Rules', 'rentbyhosting' ); ?></button>
+					</form>
+				<?php endif; ?>
+			</div>
+
+			<?php if ( $aid ) : ?>
+				<div class="rh-rate-modal" id="rh-import-prices-modal" hidden>
+					<div class="rh-rate-dialog" role="dialog" aria-modal="true" aria-labelledby="rh-import-prices-title">
+						<h2 id="rh-import-prices-title"><?php esc_html_e( 'Import Prices', 'rentbyhosting' ); ?></h2>
+						<p><?php esc_html_e( 'Select a condo unit to copy all of its price rules onto the current unit.', 'rentbyhosting' ); ?></p>
+						<form method="post">
+							<?php wp_nonce_field( 'rh_pricing' ); ?>
+							<input type="hidden" name="rh_pricing_action" value="import" />
+							<input type="hidden" name="accommodation_id" value="<?php echo (int) $aid; ?>" />
+							<label>
+								<?php esc_html_e( 'Copy from', 'rentbyhosting' ); ?>
+								<select name="source_unit_id" required>
+									<option value=""><?php esc_html_e( 'Select a condo unit', 'rentbyhosting' ); ?></option>
+									<?php foreach ( $types as $type ) : ?>
+										<?php if ( (int) $type->ID === $aid ) : ?>
+											<?php continue; ?>
+										<?php endif; ?>
+										<option value="<?php echo (int) $type->ID; ?>"><?php echo esc_html( $type->post_title ); ?></option>
+									<?php endforeach; ?>
+								</select>
+							</label>
+							<div class="rh-rate-actions">
+								<button type="button" class="button" id="rh-import-prices-cancel"><?php esc_html_e( 'Cancel', 'rentbyhosting' ); ?></button>
+								<button type="submit" class="button button-primary"><?php esc_html_e( 'Import Prices', 'rentbyhosting' ); ?></button>
+							</div>
+						</form>
+					</div>
+				</div>
+			<?php endif; ?>
 
 			<?php if ( $aid ) : ?>
 				<p><?php esc_html_e( 'Base nightly rate:', 'rentbyhosting' ); ?> <strong><?php echo esc_html( Settings::format_money( (float) get_post_meta( $aid, '_rh_base_price', true ) ) ); ?></strong></p>
@@ -246,6 +295,39 @@ class PricingPage {
 			'repeat_yearly'    => empty( $_POST['repeat_yearly'] ) ? 0 : 1,
 			'priority'         => (int) ( $_POST['priority'] ?? 10 ),
 		);
+	}
+
+	/**
+	 * Copy every price rule from one condo unit onto another.
+	 *
+	 * @param int $unit_id        Destination unit.
+	 * @param int $source_unit_id Source unit.
+	 */
+	private static function import_rules( int $unit_id, int $source_unit_id ): void {
+		if ( ! $source_unit_id || $source_unit_id === $unit_id ) {
+			return;
+		}
+		$source = get_post( $source_unit_id );
+		if ( ! $source || CondoUnit::SLUG !== $source->post_type ) {
+			return;
+		}
+
+		foreach ( Repository::rules( $source_unit_id ) as $rule ) {
+			Repository::insert_rule(
+				array(
+					'accommodation_id' => $unit_id,
+					'rule_type'        => (string) ( $rule['rule_type'] ?? 'range' ),
+					'label'            => (string) ( $rule['label'] ?? '' ),
+					'start_date'       => (string) ( $rule['start_date'] ?? '' ),
+					'end_date'         => (string) ( $rule['end_date'] ?? '' ),
+					'days_of_week'     => (int) ( $rule['days_of_week'] ?? 127 ),
+					'price'            => (float) ( $rule['price'] ?? 0 ),
+					'flat_rate'        => empty( $rule['flat_rate'] ) ? 0 : 1,
+					'repeat_yearly'    => empty( $rule['repeat_yearly'] ) ? 0 : 1,
+					'priority'         => (int) ( $rule['priority'] ?? 10 ),
+				)
+			);
+		}
 	}
 
 	/**

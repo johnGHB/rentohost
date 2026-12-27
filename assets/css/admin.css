@@ -353,6 +353,23 @@
 .rh-admin .rh-inline {
 	margin: 12px 0 20px;
 }
+.rh-admin .rh-pricing-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	margin: 12px 0 20px;
+}
+.rh-admin .rh-pricing-toolbar .rh-inline,
+.rh-admin .rh-pricing-toolbar form {
+	margin: 0;
+}
+.rh-admin #rh-import-prices-modal .rh-rate-dialog {
+	width: min(420px, 100%);
+}
+.rh-admin #rh-import-prices-modal select {
+	width: 100%;
+}
 .rh-admin .rh-reservations-toolbar {
 	display: flex;
 	flex-wrap: wrap;

@@ -339,5 +339,37 @@
 				}
 			});
 		}
+
+		var importButton = document.getElementById('rh-import-prices');
+		var importModal = document.getElementById('rh-import-prices-modal');
+		var importCancel = document.getElementById('rh-import-prices-cancel');
+		if (importButton && importModal) {
+			importButton.addEventListener('click', function () {
+				importModal.hidden = false;
+				var select = importModal.querySelector('select[name="source_unit_id"]');
+				if (select) {
+					select.focus();
+				}
+			});
+			if (importCancel) {
+				importCancel.addEventListener('click', function () {
+					importModal.hidden = true;
+				});
+			}
+			importModal.addEventListener('click', function (ev) {
+				if (ev.target === importModal) {
+					importModal.hidden = true;
+				}
+			});
+		}
+
+		var deleteAll = document.getElementById('rh-delete-all-rules');
+		if (deleteAll) {
+			deleteAll.addEventListener('submit', function (ev) {
+				if (!window.confirm('Delete all price rules for this condo unit?')) {
+					ev.preventDefault();
+				}
+			});
+		}
 	});
 })(jQuery);

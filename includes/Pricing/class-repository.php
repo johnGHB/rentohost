@@ -116,6 +116,16 @@ class Repository {
 	}
 
 	/**
+	 * Delete every pricing rule for a condo unit.
+	 *
+	 * @param int $accommodation_id Unit ID.
+	 */
+	public static function delete_rules_for( int $accommodation_id ): void {
+		global $wpdb;
+		$wpdb->delete( Schema::table( 'pricing_rules' ), array( 'accommodation_id' => $accommodation_id ), array( '%d' ) );
+	}
+
+	/**
 	 * Active fees for a type (including global fees).
 	 *
 	 * @param int $accommodation_id Type ID.

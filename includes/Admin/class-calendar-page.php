@@ -35,7 +35,8 @@ class CalendarPage {
 		$start   = sanitize_text_field( wp_unslash( $_POST['start_date'] ?? '' ) );
 		$end     = sanitize_text_field( wp_unslash( $_POST['end_date'] ?? '' ) );
 		$price     = round( (float) ( $_POST['price'] ?? 0 ), 0 );
-		$flat_rate = empty( $_POST['flat_rate'] ) ? 0 : 1;
+		$flat_rate     = empty( $_POST['flat_rate'] ) ? 0 : 1;
+		$repeat_yearly = array_key_exists( 'repeat_yearly', $_POST ) ? ( empty( $_POST['repeat_yearly'] ) ? 0 : 1 ) : 1;
 
 		$unit = get_post( $unit_id );
 		if ( ! $unit || CondoUnit::SLUG !== $unit->post_type ) {
@@ -68,6 +69,7 @@ class CalendarPage {
 				'days_of_week'     => 127,
 				'price'            => $price,
 				'flat_rate'        => $flat_rate,
+				'repeat_yearly'    => $repeat_yearly,
 				'priority'         => 100,
 			)
 		);
@@ -82,7 +84,8 @@ class CalendarPage {
 				'start_date' => $start,
 				'end_date'   => $end,
 				'price'      => $price,
-				'flat_rate'  => $flat_rate,
+				'flat_rate'     => $flat_rate,
+				'repeat_yearly' => $repeat_yearly,
 				'formatted'  => Settings::format_money( $price, 0 ),
 			)
 		);
@@ -351,6 +354,10 @@ class CalendarPage {
 						<label class="rh-rate-flat">
 							<input type="checkbox" class="rh-rate-flat-rate" value="1" />
 							<?php esc_html_e( 'Flat Rate', 'rentbyhosting' ); ?>
+						</label>
+						<label class="rh-rate-flat">
+							<input type="checkbox" class="rh-rate-repeat-yearly" value="1" checked />
+							<?php esc_html_e( 'Recurs every year', 'rentbyhosting' ); ?>
 						</label>
 						<p class="rh-rate-error" hidden></p>
 						<div class="rh-rate-actions">

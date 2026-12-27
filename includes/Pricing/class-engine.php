@@ -188,12 +188,15 @@ class Engine {
 			$wpdb->prepare(
 				"SELECT * FROM {$table}
 				WHERE accommodation_id = %d
-				AND start_date <= %s
-				AND end_date >= %s
+				AND (
+					( repeat_yearly = 0 AND start_date <= %s AND end_date >= %s )
+					OR ( repeat_yearly = 1 AND start_date <= %s )
+				)
 				ORDER BY priority DESC, id DESC",
 				$accommodation_id,
 				$end,
-				$check_in
+				$check_in,
+				$end
 			),
 			ARRAY_A
 		) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
@@ -222,7 +225,7 @@ class Engine {
 	public static function rule_for_night( string $night, array $rules ): ?array {
 		$bit = Dates::weekday_bit( $night );
 		foreach ( $rules as $rule ) {
-			if ( $night < $rule['start_date'] || $night > $rule['end_date'] ) {
+			if ( ! self::rule_covers_night( $night, $rule ) ) {
 				continue;
 			}
 			$days = (int) $rule['days_of_week'];
@@ -232,6 +235,36 @@ class Engine {
 			return $rule;
 		}
 		return null;
+	}
+
+	/**
+	 * Whether a pricing rule applies to a night, including yearly repeats.
+	 *
+	 * @param string               $night Night.
+	 * @param array<string, mixed> $rule  Rule.
+	 * @return bool
+	 */
+	public static function rule_covers_night( string $night, array $rule ): bool {
+		$start = (string) ( $rule['start_date'] ?? '' );
+		$end   = (string) ( $rule['end_date'] ?? '' );
+		if ( '' === $start || '' === $end ) {
+			return false;
+		}
+		if ( empty( $rule['repeat_yearly'] ) ) {
+			return $night >= $start && $night <= $end;
+		}
+		if ( $night < $start ) {
+			return false;
+		}
+
+		$night_md = substr( $night, 5, 5 );
+		$start_md = substr( $start, 5, 5 );
+		$end_md   = substr( $end, 5, 5 );
+		if ( $start_md <= $end_md ) {
+			return $night_md >= $start_md && $night_md <= $end_md;
+		}
+
+		return $night_md >= $start_md || $night_md <= $end_md;
 	}
 
 	/**

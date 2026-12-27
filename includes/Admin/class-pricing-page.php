@@ -118,9 +118,15 @@ class PricingPage {
 						<label><?php esc_html_e( 'Start', 'rentbyhosting' ); ?></label>
 						<input type="date" name="start_date" value="<?php echo esc_attr( (string) ( $editing['start_date'] ?? '' ) ); ?>" required />
 					</p>
-					<p>
+					<p class="rh-end-date-field">
 						<label><?php esc_html_e( 'End', 'rentbyhosting' ); ?></label>
-						<input type="date" name="end_date" value="<?php echo esc_attr( (string) ( $editing['end_date'] ?? '' ) ); ?>" required />
+						<span class="rh-end-date-row">
+							<input type="date" name="end_date" value="<?php echo esc_attr( (string) ( $editing['end_date'] ?? '' ) ); ?>" required />
+							<label class="rh-repeat-yearly">
+								<input type="checkbox" name="repeat_yearly" value="1" <?php checked( $editing ? ! empty( $editing['repeat_yearly'] ) : true ); ?> />
+								<?php esc_html_e( 'Recurs every year', 'rentbyhosting' ); ?>
+							</label>
+						</span>
 					</p>
 					<p class="rh-price-field">
 						<label><?php esc_html_e( 'Nightly price', 'rentbyhosting' ); ?></label>
@@ -163,6 +169,7 @@ class PricingPage {
 						<tr>
 							<th><?php esc_html_e( 'Label', 'rentbyhosting' ); ?></th>
 							<th><?php esc_html_e( 'Dates', 'rentbyhosting' ); ?></th>
+							<th><?php esc_html_e( 'Every year', 'rentbyhosting' ); ?></th>
 							<th><?php esc_html_e( 'Days', 'rentbyhosting' ); ?></th>
 							<th><?php esc_html_e( 'Price', 'rentbyhosting' ); ?></th>
 							<th><?php esc_html_e( 'Flat Rate', 'rentbyhosting' ); ?></th>
@@ -175,6 +182,7 @@ class PricingPage {
 							<tr>
 								<td><?php echo esc_html( $rule['label'] ); ?></td>
 								<td><?php echo esc_html( $rule['start_date'] . ' → ' . $rule['end_date'] ); ?></td>
+								<td><?php echo ! empty( $rule['repeat_yearly'] ) ? esc_html__( 'Yes', 'rentbyhosting' ) : esc_html__( 'No', 'rentbyhosting' ); ?></td>
 								<td><?php echo esc_html( self::days_label( (int) $rule['days_of_week'], $week ) ); ?></td>
 								<td><?php echo esc_html( Settings::format_money( (float) $rule['price'] ) ); ?></td>
 								<td><?php echo ! empty( $rule['flat_rate'] ) ? esc_html__( 'Yes', 'rentbyhosting' ) : esc_html__( 'No', 'rentbyhosting' ); ?></td>
@@ -226,6 +234,7 @@ class PricingPage {
 			'days_of_week'     => $days,
 			'price'            => max( 0, (float) round( (float) ( $_POST['price'] ?? 0 ), 0 ) ),
 			'flat_rate'        => empty( $_POST['flat_rate'] ) ? 0 : 1,
+			'repeat_yearly'    => empty( $_POST['repeat_yearly'] ) ? 0 : 1,
 			'priority'         => (int) ( $_POST['priority'] ?? 10 ),
 		);
 	}

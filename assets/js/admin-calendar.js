@@ -593,6 +593,9 @@
 			var rawPrice = startCell ? parseFloat(startCell.getAttribute('data-price')) : NaN;
 			modal.querySelector('.rh-rate-price').value = isNaN(rawPrice) ? '' : String(Math.round(rawPrice));
 			modal.querySelector('.rh-rate-flat-rate').checked = false;
+			if (modal.querySelector('.rh-rate-repeat-yearly')) {
+				modal.querySelector('.rh-rate-repeat-yearly').checked = true;
+			}
 			modal.querySelector('.rh-rate-error').hidden = true;
 			modal.querySelector('.rh-rate-price').focus();
 		}
@@ -603,10 +606,26 @@
 			clearSelection();
 		}
 
+		function dateCoveredBySaved(date, data) {
+			if (!data.repeat_yearly) {
+				return date >= data.start_date && date <= data.end_date;
+			}
+			if (date < data.start_date) {
+				return false;
+			}
+			var nightMd = date.slice(5);
+			var startMd = String(data.start_date).slice(5);
+			var endMd = String(data.end_date).slice(5);
+			if (startMd <= endMd) {
+				return nightMd >= startMd && nightMd <= endMd;
+			}
+			return nightMd >= startMd || nightMd <= endMd;
+		}
+
 		function applySaved(data) {
 			cellsFor(String(data.unit_id)).forEach(function (cell) {
 				var date = cell.getAttribute('data-date');
-				if (date >= data.start_date && date <= data.end_date) {
+				if (dateCoveredBySaved(date, data)) {
 					cell.setAttribute('data-price', String(data.price));
 					var label = cell.querySelector('.rh-airbnb-price');
 					if (label) {
@@ -751,6 +770,7 @@
 			body.set('end_date', pending.end);
 			body.set('price', String(price));
 			body.set('flat_rate', modal.querySelector('.rh-rate-flat-rate').checked ? '1' : '0');
+			body.set('repeat_yearly', modal.querySelector('.rh-rate-repeat-yearly') && modal.querySelector('.rh-rate-repeat-yearly').checked ? '1' : '0');
 			fetch(cfg.ajax || window.ajaxurl, {
 				method: 'POST',
 				credentials: 'same-origin',

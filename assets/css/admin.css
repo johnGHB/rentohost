@@ -192,6 +192,21 @@
 .rh-admin .rh-weekdays input:disabled {
 	cursor: not-allowed;
 }
+.rh-admin .rh-form-grid .rh-end-date-field {
+	grid-column: span 2;
+}
+.rh-admin .rh-end-date-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+.rh-admin .rh-repeat-yearly {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	white-space: nowrap;
+}
 .rh-admin .rh-form-grid .rh-price-field,
 .rh-admin .rh-form-grid .rh-flat-rate-field {
 	display: flex;

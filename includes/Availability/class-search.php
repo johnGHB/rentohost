@@ -32,7 +32,7 @@ class Search {
 	public static function query( string $check_in, string $check_out, int $adults = 1, int $children = 0, int $condo_id = 0 ) {
 		$min   = (int) Settings::get( 'min_nights', 1 );
 		$max   = max( 0, (int) Settings::get( 'max_nights', 180 ) );
-		$valid = Dates::validate_stay( $check_in, $check_out, $min, $max );
+		$valid = Dates::validate_stay( $check_in, $check_out, $min, $max, Settings::max_reservation_date() );
 		if ( is_wp_error( $valid ) ) {
 			return $valid;
 		}

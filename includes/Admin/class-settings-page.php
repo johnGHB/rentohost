@@ -12,6 +12,7 @@ defined( 'ABSPATH' ) || exit;
 use RentByHosting\Booking\Cancellation;
 use RentByHosting\Pricing\Coupons;
 use RentByHosting\Settings;
+use RentByHosting\Support\Dates;
 
 /**
  * Class SettingsPage
@@ -81,6 +82,7 @@ class SettingsPage {
 		$current['stripe_fee_percent']           = max( 0, min( 100, round( (float) ( $current['stripe_fee_percent'] ?? 3 ), 4 ) ) );
 		$current['min_nights'] = max( 1, (int) ( $current['min_nights'] ?? 1 ) );
 		$current['max_nights'] = max( 0, (int) ( $current['max_nights'] ?? 180 ) );
+		$current['max_reservation_time'] = Dates::sanitize_reservation_time( (string) ( $posted['max_reservation_time'] ?? ( $current['max_reservation_time'] ?? '1y' ) ) );
 		if ( $current['max_nights'] > 0 && $current['max_nights'] < $current['min_nights'] ) {
 			$current['max_nights'] = $current['min_nights'];
 		}
@@ -168,6 +170,17 @@ class SettingsPage {
 						<td>
 							<input type="number" min="0" step="1" name="rh[max_nights]" value="<?php echo esc_attr( (string) ( $s['max_nights'] ?? 180 ) ); ?>" />
 							<p class="description"><?php esc_html_e( 'Longest stay allowed at checkout. Default is 180 nights. Set to 0 for no maximum.', 'rentbyhosting' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Max Reservation Time', 'rentbyhosting' ); ?></th>
+						<td>
+							<select name="rh[max_reservation_time]">
+								<?php foreach ( Dates::reservation_time_choices() as $value => $label ) : ?>
+									<option value="<?php echo esc_attr( $value ); ?>" <?php selected( (string) ( $s['max_reservation_time'] ?? '1y' ), $value ); ?>><?php echo esc_html( $label ); ?></option>
+								<?php endforeach; ?>
+							</select>
+							<p class="description"><?php esc_html_e( 'How far ahead a reservation may reach, counted from today. Stays that extend past this date are blocked.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
 					<tr>

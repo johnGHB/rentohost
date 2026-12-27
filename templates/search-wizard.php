@@ -12,6 +12,7 @@ $tomorrow = ( new DateTimeImmutable( 'now', wp_timezone() ) )->modify( '+1 day' 
 $condo_id = is_singular( \RentByHosting\PostTypes\CondoUnit::SLUG ) ? (int) get_the_ID() : 0;
 $limits   = $condo_id ? \RentByHosting\PostTypes\CondoUnit::occupancy_limits( $condo_id ) : array();
 $max_nights = max( 0, (int) \RentByHosting\Settings::get( 'max_nights', 180 ) );
+$max_date   = \RentByHosting\Settings::max_reservation_date();
 $min_nights = $condo_id ? \RentByHosting\PostTypes\CondoUnit::min_nights( $condo_id ) : max( 1, (int) \RentByHosting\Settings::get( 'min_nights', 1 ) );
 $calendar_units = array();
 if ( $condo_id ) {
@@ -31,15 +32,15 @@ if ( $condo_id ) {
 	}
 }
 ?>
-<div class="rh-app" data-rh-wizard="search" data-condo-id="<?php echo (int) $condo_id; ?>" data-min-nights="<?php echo (int) $min_nights; ?>" data-max-nights="<?php echo (int) $max_nights; ?>"<?php echo $condo_id ? ' data-max-adults="' . (int) $limits['adults'] . '" data-max-children="' . (int) $limits['children'] . '" data-max-guests="' . (int) $limits['guests'] . '"' : ''; ?>>
+<div class="rh-app" data-rh-wizard="search" data-condo-id="<?php echo (int) $condo_id; ?>" data-min-nights="<?php echo (int) $min_nights; ?>" data-max-nights="<?php echo (int) $max_nights; ?>" data-max-date="<?php echo esc_attr( $max_date ); ?>"<?php echo $condo_id ? ' data-max-adults="' . (int) $limits['adults'] . '" data-max-children="' . (int) $limits['children'] . '" data-max-guests="' . (int) $limits['guests'] . '"' : ''; ?>>
 	<form class="rh-search-form" novalidate>
 		<div class="rh-field">
 			<label for="rh-check-in"><?php esc_html_e( 'Check-in', 'rentbyhosting' ); ?></label>
-			<input id="rh-check-in" type="date" name="check_in" required min="<?php echo esc_attr( $today ); ?>" value="<?php echo esc_attr( $today ); ?>" />
+			<input id="rh-check-in" type="date" name="check_in" required min="<?php echo esc_attr( $today ); ?>" max="<?php echo esc_attr( $max_date ); ?>" value="<?php echo esc_attr( $today ); ?>" />
 		</div>
 		<div class="rh-field">
 			<label for="rh-check-out"><?php esc_html_e( 'Check-out', 'rentbyhosting' ); ?></label>
-			<input id="rh-check-out" type="date" name="check_out" required min="<?php echo esc_attr( $today ); ?>" value="<?php echo esc_attr( $tomorrow ); ?>" />
+			<input id="rh-check-out" type="date" name="check_out" required min="<?php echo esc_attr( $today ); ?>" max="<?php echo esc_attr( $max_date ); ?>" value="<?php echo esc_attr( $tomorrow ); ?>" />
 		</div>
 		<div class="rh-field">
 			<label for="rh-adults"><?php esc_html_e( 'Adults', 'rentbyhosting' ); ?></label>

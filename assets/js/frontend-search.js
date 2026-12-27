@@ -157,15 +157,11 @@
 					return;
 				}
 				var searchForm = qs(root, '.rh-search-form');
-				var nightsError = minNightsMessage(
+				var nightsError = stayLimitMessage(
 					root,
 					(searchForm && searchForm.check_in.value) || stay.check_in,
 					(searchForm && searchForm.check_out.value) || stay.check_out,
 					item
-				) || maxNightsMessage(
-					root,
-					(searchForm && searchForm.check_in.value) || stay.check_in,
-					(searchForm && searchForm.check_out.value) || stay.check_out
 				);
 				if (nightsError) {
 					showAlert(root, nightsError);
@@ -393,15 +389,11 @@
 					return;
 				}
 				var searchForm = qs(root, '.rh-search-form');
-				var nightsError = minNightsMessage(
+				var nightsError = stayLimitMessage(
 					root,
 					(searchForm && searchForm.check_in.value) || stay.check_in,
 					(searchForm && searchForm.check_out.value) || stay.check_out,
 					item
-				) || maxNightsMessage(
-					root,
-					(searchForm && searchForm.check_in.value) || stay.check_in,
-					(searchForm && searchForm.check_out.value) || stay.check_out
 				);
 				if (nightsError) {
 					showAlert(root, nightsError, box);
@@ -857,6 +849,26 @@
 		return '';
 	}
 
+	function maxReservationDate(root) {
+		return (root && root.getAttribute('data-max-date')) || '';
+	}
+
+	function maxDateMessage(root, checkIn, checkOut) {
+		var maxDate = maxReservationDate(root);
+		if (!maxDate || (!checkIn && !checkOut)) {
+			return '';
+		}
+		if ((checkIn && checkIn > maxDate) || (checkOut && checkOut > maxDate)) {
+			var i18n = (window.rhApp && rhApp.i18n) || {};
+			return (i18n.maxDate || 'Reservations cannot extend beyond %s.').replace('%s', maxDate);
+		}
+		return '';
+	}
+
+	function stayLimitMessage(root, checkIn, checkOut, item) {
+		return minNightsMessage(root, checkIn, checkOut, item) || maxNightsMessage(root, checkIn, checkOut) || maxDateMessage(root, checkIn, checkOut);
+	}
+
 	function minNightsMessage(root, checkIn, checkOut, item) {
 		var minNights = Number((item && item.min_nights) || root.getAttribute('data-min-nights') || 0);
 		if (minNights <= 0) {
@@ -1042,12 +1054,13 @@
 				if (date.getDay() === 0 || date.getDay() === 6) {
 					classes.push('is-weekend');
 				}
-				if (date < today) {
+				var maxDate = maxReservationDate(root);
+				if (date < today || (maxDate && key > maxDate)) {
 					classes.push('is-past');
 				}
 				if (reserved[key]) {
 					classes.push('is-reserved');
-				} else if (date >= today) {
+				} else if (date >= today && (!maxDate || key <= maxDate)) {
 					classes.push('is-available');
 				}
 				html += '<td data-date="' + key + '"' + (classes.length ? ' class="' + classes.join(' ') + '"' : '') + '><span>' + day + '</span></td>';
@@ -1104,9 +1117,19 @@
 			if (!clicked || clicked < today) {
 				return;
 			}
+			var horizonError = maxDateMessage(root, date, date);
+			if (horizonError) {
+				showAlert(root, horizonError);
+				return;
+			}
 			if (!selectingEnd || !rangeStart) {
 				if (reserved[date]) {
 					showAlert(root, i18n.calReserved || 'Those dates include a reserved or blocked night.');
+					return;
+				}
+				horizonError = maxDateMessage(root, date, addDays(date, 1));
+				if (horizonError) {
+					showAlert(root, horizonError);
 					return;
 				}
 				rangeStart = date;
@@ -1124,10 +1147,20 @@
 					showAlert(root, i18n.calReserved || 'Those dates include a reserved or blocked night.');
 					return;
 				}
+				horizonError = maxDateMessage(root, date, addDays(date, 1));
+				if (horizonError) {
+					showAlert(root, horizonError);
+					return;
+				}
 				rangeStart = date;
 				rangeEnd = addDays(date, 1);
 				syncForm();
 				paintSelection();
+				return;
+			}
+			horizonError = maxDateMessage(root, checkIn, checkOut);
+			if (horizonError) {
+				showAlert(root, horizonError);
 				return;
 			}
 			if (stayHasReservedNight(reserved, checkIn, checkOut)) {
@@ -1195,8 +1228,17 @@
 				return;
 			}
 			form.check_out.min = form.check_in.value;
+			var maxDate = maxReservationDate(root);
+			if (maxDate) {
+				form.check_in.max = maxDate;
+				form.check_out.max = maxDate;
+			}
 			if (!form.check_out.value || form.check_out.value <= form.check_in.value) {
 				form.check_out.value = addDays(form.check_in.value, 1);
+			}
+			var limitError = maxDateMessage(root, form.check_in.value, form.check_out.value);
+			if (limitError) {
+				showAlert(root, limitError);
 			}
 		});
 		form.addEventListener('submit', function (ev) {
@@ -1215,7 +1257,7 @@
 				showAlert(root, occupancyError);
 				return;
 			}
-			var nightsError = minNightsMessage(root, stay.check_in, stay.check_out) || maxNightsMessage(root, stay.check_in, stay.check_out);
+			var nightsError = stayLimitMessage(root, stay.check_in, stay.check_out);
 			if (nightsError) {
 				showAlert(root, nightsError);
 				return;

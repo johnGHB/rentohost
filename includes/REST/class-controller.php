@@ -299,7 +299,8 @@ class Controller {
 			sanitize_text_field( $params['check_in'] ?? '' ),
 			sanitize_text_field( $params['check_out'] ?? '' ),
 			$min,
-			$max
+			$max,
+			\RentByHosting\Settings::max_reservation_date()
 		);
 		if ( is_wp_error( $valid ) ) {
 			$valid->add_data( array( 'status' => 400 ) );

@@ -320,6 +320,7 @@ class Installer {
 			'min_nights'             => 1,
 			'max_nights'             => 180,
 			'max_nights_default_ready' => 1,
+			'max_reservation_time'   => '1y',
 			'admin_email'            => get_option( 'admin_email' ),
 			'from_name'              => get_bloginfo( 'name' ),
 			'from_email'             => get_option( 'admin_email' ),

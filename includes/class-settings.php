@@ -9,6 +9,8 @@ namespace RentByHosting;
 
 defined( 'ABSPATH' ) || exit;
 
+use RentByHosting\Support\Dates;
+
 /**
  * Class Settings
  */
@@ -42,6 +44,15 @@ class Settings {
 	public static function get( string $key, $default = null ) {
 		$all = self::all();
 		return $all[ $key ] ?? $default;
+	}
+
+	/**
+	 * Last calendar date a guest stay may reach.
+	 *
+	 * @return string Y-m-d.
+	 */
+	public static function max_reservation_date(): string {
+		return Dates::reservation_horizon( (string) self::get( 'max_reservation_time', '1y' ) );
 	}
 
 	/**

@@ -68,15 +68,60 @@ class Dates {
 	}
 
 	/**
+	 * Allowed Max Reservation Time choices.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function reservation_time_choices(): array {
+		return array(
+			'3m' => __( '3 months', 'rentbyhosting' ),
+			'6m' => __( '6 months', 'rentbyhosting' ),
+			'1y' => __( '1 year', 'rentbyhosting' ),
+			'2y' => __( '2 years', 'rentbyhosting' ),
+		);
+	}
+
+	/**
+	 * Keep a Max Reservation Time value inside the allowed choices.
+	 *
+	 * @param string $value Posted value.
+	 * @return string
+	 */
+	public static function sanitize_reservation_time( string $value ): string {
+		$value = sanitize_key( $value );
+		return isset( self::reservation_time_choices()[ $value ] ) ? $value : '1y';
+	}
+
+	/**
+	 * Last date a stay may reach, counted from today.
+	 *
+	 * @param string $period Choice key.
+	 * @return string Y-m-d.
+	 */
+	public static function reservation_horizon( string $period ): string {
+		$period = self::sanitize_reservation_time( $period );
+		$start  = new \DateTimeImmutable( 'now', wp_timezone() );
+		$start  = $start->setTime( 0, 0, 0 );
+		$modify = array(
+			'3m' => '+3 months',
+			'6m' => '+6 months',
+			'1y' => '+1 year',
+			'2y' => '+2 years',
+		);
+		return $start->modify( $modify[ $period ] )->format( 'Y-m-d' );
+	}
+
+	/**
 	 * Validate a guest stay.
 	 *
 	 * @param string $check_in  Y-m-d.
 	 * @param string $check_out Y-m-d.
 	 * @param int    $min_nights Minimum nights.
 	 * @param int    $max_nights Maximum nights. Zero means no maximum.
+	 * @param string $max_date   Last allowed date. Empty means no future limit.
 	 * @return true|\WP_Error
 	 */
-	public static function validate_stay( string $check_in, string $check_out, int $min_nights = 1, int $max_nights = 0 ) {
+	public static function validate_stay( string $check_in, string $check_out, int $min_nights = 1, int $max_nights = 0, string $max_date = '' ) {
 		$nights = self::nights( $check_in, $check_out );
 		if ( empty( $nights ) ) {
 			return new \WP_Error( 'rh_invalid_dates', __( 'Check-out must be after check-in.', 'rentbyhosting' ) );
@@ -102,6 +147,17 @@ class Dates {
 					/* translators: %d: maximum nights */
 					__( 'This stay cannot exceed %d night(s).', 'rentbyhosting' ),
 					$max_nights
+				)
+			);
+		}
+		$max_date = self::parse( $max_date ) ? $max_date : '';
+		if ( '' !== $max_date && ( $check_in > $max_date || $check_out > $max_date ) ) {
+			return new \WP_Error(
+				'rh_max_date',
+				sprintf(
+					/* translators: %s: latest allowed date */
+					__( 'Reservations cannot extend beyond %s.', 'rentbyhosting' ),
+					$max_date
 				)
 			);
 		}

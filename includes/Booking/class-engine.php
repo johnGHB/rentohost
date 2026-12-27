@@ -113,7 +113,7 @@ class Engine {
 
 		$min   = CondoUnit::min_nights( $accommodation_id );
 		$max   = max( 0, (int) Settings::get( 'max_nights', 180 ) );
-		$valid = Dates::validate_stay( $check_in, $check_out, $min, $max );
+		$valid = Dates::validate_stay( $check_in, $check_out, $min, $max, Settings::max_reservation_date() );
 		if ( is_wp_error( $valid ) ) {
 			$valid->add_data( array( 'status' => 400 ) );
 			return $valid;

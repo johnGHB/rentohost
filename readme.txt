@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.103
+Stable tag: 1.3.105
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -62,6 +62,12 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.105 =
+* Set the default Max Reservation Time to 1 year
+
+= 1.3.104 =
+* Add a Max Reservation Time setting and block stays that extend past that date
 
 = 1.3.103 =
 * Keep the pricing calendar on the current month after a pricing rule is added

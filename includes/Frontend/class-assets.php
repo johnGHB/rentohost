@@ -116,6 +116,7 @@ class Assets {
 					'maxChildren' => __( 'This condo allows up to %d children.', 'rentbyhosting' ),
 					'maxGuests'   => __( 'This condo allows up to %d guests.', 'rentbyhosting' ),
 					'maxNights'   => __( 'This stay cannot exceed %d night(s).', 'rentbyhosting' ),
+					'maxDate'     => __( 'Reservations cannot extend beyond %s.', 'rentbyhosting' ),
 					'minNights'   => __( 'This stay requires at least %d night(s).', 'rentbyhosting' ),
 					'prev'        => __( 'Previous month', 'rentbyhosting' ),
 					'next'        => __( 'Next month', 'rentbyhosting' ),

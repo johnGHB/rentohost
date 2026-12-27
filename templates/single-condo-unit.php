@@ -45,7 +45,7 @@ $details    = CondoUnit::details( (int) $condo_id );
 				<?php if ( $details ) : ?>
 					<ul class="rh-condo-details">
 						<?php foreach ( $details as $detail ) : ?>
-							<li><?php echo esc_html( $detail ); ?></li>
+							<li><?php echo CondoUnit::format_detail_html( $detail ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></li>
 						<?php endforeach; ?>
 					</ul>
 				<?php endif; ?>

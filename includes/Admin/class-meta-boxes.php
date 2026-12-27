@@ -93,6 +93,13 @@ class MetaBoxes {
 				<label><?php esc_html_e( 'Condo details (one item per line)', 'rentbyhosting' ); ?></label>
 				<textarea name="rh_details" rows="8" class="widefat" placeholder="<?php esc_attr_e( "Sleeps 6\n2 bedrooms / 2 bathrooms\nFull kitchen\nOcean view balcony", 'rentbyhosting' ); ?>"><?php echo esc_textarea( implode( "\n", $details ) ); ?></textarea>
 			</p>
+			<?php if ( $details ) : ?>
+				<ul class="rh-detail-preview">
+					<?php foreach ( $details as $detail ) : ?>
+						<li><?php echo CondoUnit::format_detail_html( $detail ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></li>
+					<?php endforeach; ?>
+				</ul>
+			<?php endif; ?>
 		</div>
 		<?php
 	}
@@ -272,8 +279,7 @@ class MetaBoxes {
 		$ids     = array_values( array_filter( array_map( 'absint', explode( ',', $gallery ) ) ) );
 		update_post_meta( $post_id, '_rh_gallery', $ids );
 
-		$raw     = sanitize_textarea_field( wp_unslash( $_POST['rh_details'] ?? '' ) );
-		$details = array_values( array_filter( array_map( 'trim', preg_split( '/\r\n|\r|\n/', $raw ) ) ) );
+		$details = CondoUnit::sanitize_details( (string) wp_unslash( $_POST['rh_details'] ?? '' ) );
 		update_post_meta( $post_id, '_rh_details', $details );
 	}
 }

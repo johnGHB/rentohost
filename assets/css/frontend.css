@@ -702,6 +702,10 @@
 	color: var(--rh-muted);
 }
 .rh-condo-details li { margin: 0 0 6px; }
+.rh-condo-details a {
+	color: var(--rh-navy);
+	text-decoration: underline;
+}
 .rh-review-list {
 	list-style: none;
 	margin: 0;

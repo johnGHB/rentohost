@@ -15,6 +15,43 @@
 		});
 	}
 
+	function appendLinkedText(el, text) {
+		var value = String(text || '');
+		var re = /\b((?:https?:\/\/|www\.)[^\s<]+)/gi;
+		var last = 0;
+		var match;
+		while ((match = re.exec(value))) {
+			if (match.index > last) {
+				el.appendChild(document.createTextNode(value.slice(last, match.index)));
+			}
+			var raw = match[1];
+			var trail = '';
+			while (raw && /[.,;:!?)]$/.test(raw)) {
+				trail = raw.slice(-1) + trail;
+				raw = raw.slice(0, -1);
+			}
+			var href = /^www\./i.test(raw) ? 'https://' + raw : raw;
+			if (raw && /^https?:\/\//i.test(href)) {
+				var link = document.createElement('a');
+				link.href = href;
+				link.target = '_blank';
+				link.rel = 'noopener noreferrer';
+				link.textContent = raw;
+				el.appendChild(link);
+			} else {
+				el.appendChild(document.createTextNode(match[1]));
+				trail = '';
+			}
+			if (trail) {
+				el.appendChild(document.createTextNode(trail));
+			}
+			last = match.index + match[1].length;
+		}
+		if (last < value.length) {
+			el.appendChild(document.createTextNode(value.slice(last)));
+		}
+	}
+
 	function qs(root, sel) {
 		return root.querySelector(sel);
 	}
@@ -97,7 +134,7 @@
 			meta.className = 'rh-meta rh-condo-details';
 			(item.details || []).forEach(function (line) {
 				var li = document.createElement('li');
-				li.textContent = line;
+				appendLinkedText(li, line);
 				meta.appendChild(li);
 			});
 			body.appendChild(title);

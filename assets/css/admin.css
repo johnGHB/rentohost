@@ -107,6 +107,15 @@
 .post-type-rh_condo_unit .wp-list-table .manage-column.column-comments {
 	display: none;
 }
+.rh-detail-preview {
+	margin: 8px 0 0;
+	padding-left: 1.2em;
+	max-width: 640px;
+}
+.rh-detail-preview a {
+	color: #1b365d;
+	text-decoration: underline;
+}
 .rh-unit-comment-list {
 	margin: 0;
 	padding: 0;

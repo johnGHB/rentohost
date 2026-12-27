@@ -299,4 +299,67 @@ class CondoUnit {
 		}
 		return array_values( array_filter( array_map( 'strval', $details ) ) );
 	}
+
+	/**
+	 * Normalize condo detail lines from the edit form.
+	 *
+	 * Pasted anchors keep their URL so the weblink stays available after Update.
+	 *
+	 * @param string $raw Textarea value.
+	 * @return string[]
+	 */
+	public static function sanitize_details( string $raw ): array {
+		$raw = (string) preg_replace_callback(
+			'/<a\b[^>]*\bhref\s*=\s*(["\'])(.*?)\1[^>]*>(.*?)<\/a>/is',
+			static function ( array $match ): string {
+				$href  = esc_url_raw( html_entity_decode( (string) $match[2], ENT_QUOTES, 'UTF-8' ) );
+				$label = trim( wp_strip_all_tags( (string) $match[3] ) );
+				if ( '' === $href ) {
+					return $label;
+				}
+				if ( '' === $label || 0 === strcasecmp( $label, $href ) ) {
+					return $href;
+				}
+				return $label . ' ' . $href;
+			},
+			$raw
+		);
+		$raw     = sanitize_textarea_field( $raw );
+		$details = array_values( array_filter( array_map( 'trim', preg_split( '/\r\n|\r|\n/', $raw ) ) ) );
+
+		return $details;
+	}
+
+	/**
+	 * Render a condo detail line with active weblinks.
+	 *
+	 * @param string $detail Detail line.
+	 * @return string Safe HTML.
+	 */
+	public static function format_detail_html( string $detail ): string {
+		$escaped = esc_html( $detail );
+		$linked  = preg_replace_callback(
+			'/\b((?:https?:\/\/|www\.)[^\s<]+)/i',
+			static function ( array $match ): string {
+				$raw   = (string) $match[1];
+				$trail = '';
+				while ( '' !== $raw && preg_match( '/[.,;:!?)]$/u', $raw ) ) {
+					$trail = substr( $raw, -1 ) . $trail;
+					$raw   = substr( $raw, 0, -1 );
+				}
+				$href = html_entity_decode( $raw, ENT_QUOTES, 'UTF-8' );
+				if ( 0 === stripos( $href, 'www.' ) ) {
+					$href = 'https://' . $href;
+				}
+				$href = esc_url( $href );
+				if ( '' === $href || '' === $raw ) {
+					return $match[0];
+				}
+				return '<a href="' . $href . '" target="_blank" rel="noopener noreferrer">' . $raw . '</a>' . $trail;
+			},
+			$escaped
+		);
+
+		return is_string( $linked ) ? $linked : $escaped;
+	}
 }

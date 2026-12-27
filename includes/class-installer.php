@@ -39,6 +39,7 @@ class Installer {
 			self::migrate_stay_time_defaults();
 			self::migrate_paypal_fee_default();
 			self::migrate_stripe_fee_default();
+			self::migrate_venmo_fee_default();
 			self::migrate_max_nights_default();
 		} catch ( \Throwable $e ) {
 			error_log( 'RentByHosting activation error: ' . $e->getMessage() );
@@ -62,6 +63,7 @@ class Installer {
 		self::migrate_stay_time_defaults();
 		self::migrate_paypal_fee_default();
 		self::migrate_stripe_fee_default();
+		self::migrate_venmo_fee_default();
 		self::migrate_max_nights_default();
 		\RentByHosting\Channel\Importer::migrate_default_color();
 	}
@@ -256,6 +258,22 @@ class Installer {
 	}
 
 	/**
+	 * Store the default 3% Venmo transaction fee when it has not been set.
+	 */
+	public static function migrate_venmo_fee_default(): void {
+		$stored = get_option( 'rh_settings', array() );
+		if ( ! is_array( $stored ) || empty( $stored ) ) {
+			return;
+		}
+		if ( isset( $stored['venmo_fee_percent'] ) ) {
+			return;
+		}
+
+		$stored['venmo_fee_percent'] = 3;
+		update_option( 'rh_settings', $stored );
+	}
+
+	/**
 	 * Store the default 180 Max Reservation Nights when the previous default is still stored.
 	 */
 	public static function migrate_max_nights_default(): void {
@@ -336,6 +354,7 @@ class Installer {
 			'paypal_fee_percent'     => 3,
 			'zelle_identity'         => '',
 			'venmo_id'               => '',
+			'venmo_fee_percent'      => 3,
 			'gateways_default_ready' => 1,
 			'paypal_live_default_ready' => 1,
 			'cancellation_default_percent' => 0,

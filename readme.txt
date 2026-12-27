@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.108
+Stable tag: 1.3.109
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -62,6 +62,9 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.109 =
+* Add a 3% Venmo transaction fee in Settings and apply it at checkout with the same notice used for Stripe and PayPal
 
 = 1.3.108 =
 * Add a Flat Rate description on the Pricing submenu explaining that taxes and fees are skipped except Stripe, PayPal, and Venmo transaction fees

@@ -58,6 +58,7 @@ class SettingsPage {
 			'paypal_fee_percent' => 'floatval',
 			'zelle_identity'    => 'sanitize_text_field',
 			'venmo_id'          => array( \RentByHosting\Payments\Venmo::class, 'sanitize_identity' ),
+			'venmo_fee_percent' => 'floatval',
 			'cancellation_default_percent' => 'floatval',
 			'damage_protection_fee' => 'floatval',
 			'damage_protection_coverage' => 'floatval',
@@ -80,6 +81,7 @@ class SettingsPage {
 		$current['damage_protection_coverage']   = max( 0, round( (float) ( $current['damage_protection_coverage'] ?? 0 ), 2 ) );
 		$current['paypal_fee_percent']           = max( 0, min( 100, round( (float) ( $current['paypal_fee_percent'] ?? 3 ), 4 ) ) );
 		$current['stripe_fee_percent']           = max( 0, min( 100, round( (float) ( $current['stripe_fee_percent'] ?? 3 ), 4 ) ) );
+		$current['venmo_fee_percent']            = max( 0, min( 100, round( (float) ( $current['venmo_fee_percent'] ?? 3 ), 4 ) ) );
 		$current['min_nights'] = max( 1, (int) ( $current['min_nights'] ?? 1 ) );
 		$current['max_nights'] = max( 0, (int) ( $current['max_nights'] ?? 180 ) );
 		$current['max_reservation_time'] = Dates::sanitize_reservation_time( (string) ( $posted['max_reservation_time'] ?? ( $current['max_reservation_time'] ?? '1y' ) ) );
@@ -420,6 +422,13 @@ class SettingsPage {
 						<td>
 							<input class="regular-text" name="rh[venmo_id]" value="<?php echo esc_attr( $s['venmo_id'] ?? '' ); ?>" />
 							<p class="description"><?php esc_html_e( 'Venmo username guests should pay, such as rentbyhosting. Do not add .com. Pay Now (Venmo) is always shown at checkout. Guests see an error if this is blank. Checkout opens the Venmo payment website, then returns here to continue processing.', 'rentbyhosting' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Venmo transaction fee (%)', 'rentbyhosting' ); ?></th>
+						<td>
+							<input type="number" step="1" min="0" max="100" name="rh[venmo_fee_percent]" value="<?php echo esc_attr( $s['venmo_fee_percent'] ?? 3 ); ?>" />
+							<p class="description"><?php esc_html_e( 'Added to the reservation total after the guest chooses Venmo at checkout. Default is 3%.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
 				</table>

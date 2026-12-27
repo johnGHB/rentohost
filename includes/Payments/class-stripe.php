@@ -58,7 +58,7 @@ class Stripe {
 	 * @return array
 	 */
 	public static function apply_fee( array $reservation ): array {
-		$reservation = PayPal::remove_fee( $reservation );
+		$reservation = Venmo::remove_fee( PayPal::remove_fee( $reservation ) );
 		if ( self::has_fee( $reservation ) ) {
 			return $reservation;
 		}

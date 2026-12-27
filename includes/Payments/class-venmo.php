@@ -18,11 +18,102 @@ use RentByHosting\Settings;
  */
 class Venmo {
 
+	public const FEE_NAME = 'Venmo transaction fee';
+
 	/**
 	 * Register return and handoff handlers.
 	 */
 	public static function register(): void {
 		add_action( 'init', array( __CLASS__, 'handle_request' ) );
+	}
+
+	/**
+	 * Configured Venmo transaction fee percent.
+	 *
+	 * @return float
+	 */
+	public static function fee_percent(): float {
+		return max( 0, min( 100, round( (float) Settings::get( 'venmo_fee_percent', 3 ), 4 ) ) );
+	}
+
+	/**
+	 * Whether the reservation already includes the Venmo fee line.
+	 *
+	 * @param array $reservation Reservation.
+	 * @return bool
+	 */
+	public static function has_fee( array $reservation ): bool {
+		foreach ( (array) ( $reservation['items'] ?? array() ) as $item ) {
+			if ( self::FEE_NAME === (string) ( $item['name'] ?? '' ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Add the Venmo transaction fee to a pending reservation.
+	 *
+	 * @param array $reservation Reservation.
+	 * @return array
+	 */
+	public static function apply_fee( array $reservation ): array {
+		$reservation = Stripe::remove_fee( PayPal::remove_fee( $reservation ) );
+		if ( self::has_fee( $reservation ) ) {
+			return $reservation;
+		}
+
+		$percent = self::fee_percent();
+		$fee     = round( (float) $reservation['amount_due'] * ( $percent / 100 ), 2 );
+		if ( $percent <= 0 || $fee <= 0 ) {
+			return $reservation;
+		}
+
+		Store::add_item(
+			(int) $reservation['id'],
+			array(
+				'fee_id' => 0,
+				'name'   => self::FEE_NAME,
+				'amount' => $fee,
+				'qty'    => 1,
+			)
+		);
+		Store::update_totals(
+			(int) $reservation['id'],
+			array(
+				'fees_total'  => round( (float) $reservation['fees_total'] + $fee, 2 ),
+				'grand_total' => round( (float) $reservation['grand_total'] + $fee, 2 ),
+				'amount_due'  => round( (float) $reservation['amount_due'] + $fee, 2 ),
+			)
+		);
+
+		$updated = Store::get( (int) $reservation['id'] );
+		return $updated ? $updated : $reservation;
+	}
+
+	/**
+	 * Remove the Venmo transaction fee from a pending reservation.
+	 *
+	 * @param array $reservation Reservation.
+	 * @return array
+	 */
+	public static function remove_fee( array $reservation ): array {
+		if ( ! self::has_fee( $reservation ) ) {
+			return $reservation;
+		}
+
+		$fee = Store::remove_item_named( (int) $reservation['id'], self::FEE_NAME );
+		Store::update_totals(
+			(int) $reservation['id'],
+			array(
+				'fees_total'  => max( 0, round( (float) $reservation['fees_total'] - $fee, 2 ) ),
+				'grand_total' => max( 0, round( (float) $reservation['grand_total'] - $fee, 2 ) ),
+				'amount_due'  => max( 0, round( (float) $reservation['amount_due'] - $fee, 2 ) ),
+			)
+		);
+
+		$updated = Store::get( (int) $reservation['id'] );
+		return $updated ? $updated : $reservation;
 	}
 
 	/**
@@ -116,6 +207,7 @@ class Venmo {
 			return new \WP_Error( 'rh_venmo', __( 'Venmo ID has not been set.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
 
+		$reservation = self::apply_fee( $reservation );
 		Store::update_gateway( (int) $reservation['id'], 'venmo', (string) $reservation['code'] );
 
 		return array(

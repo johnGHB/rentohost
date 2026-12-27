@@ -58,7 +58,7 @@ class PayPal {
 	 * @return array
 	 */
 	public static function apply_fee( array $reservation ): array {
-		$reservation = Stripe::remove_fee( $reservation );
+		$reservation = Venmo::remove_fee( Stripe::remove_fee( $reservation ) );
 		if ( self::has_fee( $reservation ) ) {
 			return $reservation;
 		}
@@ -133,6 +133,7 @@ class PayPal {
 				'calculation' => 'fixed',
 				'paypal_fee'  => self::FEE_NAME === $name,
 				'stripe_fee'  => Stripe::FEE_NAME === $name,
+				'venmo_fee'   => Venmo::FEE_NAME === $name,
 			);
 		}
 

@@ -229,6 +229,9 @@
 		if (fee.stripe_fee) {
 			return (Number(rhApp.stripeFeePercent || 3)) + '%';
 		}
+		if (fee.venmo_fee) {
+			return (Number(rhApp.venmoFeePercent || 3)) + '%';
+		}
 		var meta = feeTypeLabel(!!Number(fee.required)) + ' · ' + feeCalcLabel(fee.calculation);
 		if (Number(fee.coverage) > 0) {
 			meta += ' · ' + (rhApp.i18n.coverage || 'Coverage') + ' ' + money(fee.coverage);
@@ -662,7 +665,9 @@
 			}
 			var template = 'stripe' === method
 				? ((rhApp.i18n && rhApp.i18n.stripeFee) || 'A %s% Stripe transaction fee will be added to your total balance.')
-				: ((rhApp.i18n && rhApp.i18n.paypalFee) || 'A %s% PayPal transaction fee will be added to your total balance.');
+				: ('venmo' === method
+					? ((rhApp.i18n && rhApp.i18n.venmoFee) || 'A %s% Venmo transaction fee will be added to your total balance.')
+					: ((rhApp.i18n && rhApp.i18n.paypalFee) || 'A %s% PayPal transaction fee will be added to your total balance.'));
 			paypalNote.hidden = false;
 			paypalNote.innerHTML = '<p>' + escapeHtml(template.replace('%s', String(percent))) + '</p>' +
 				'<div class="rh-paypal-actions">' +
@@ -690,7 +695,7 @@
 				note.hidden = true;
 				note.textContent = '';
 			}
-			if ('paypal' !== method && 'stripe' !== method) {
+			if ('paypal' !== method && 'stripe' !== method && 'venmo' !== method) {
 				hidePaypalNote();
 			}
 			refreshNonce().then(function (nonce) {
@@ -737,15 +742,21 @@
 		box.querySelectorAll('[data-pay]').forEach(function (btn) {
 			btn.addEventListener('click', function () {
 				var method = btn.getAttribute('data-pay');
-				if ('paypal' === method || 'stripe' === method) {
+				if ('paypal' === method || 'stripe' === method || 'venmo' === method) {
 					showAlert(root, '', box);
 					var zelleNote = box.querySelector('.rh-zelle-note');
 					if (zelleNote) {
 						zelleNote.hidden = true;
 						zelleNote.textContent = '';
 					}
+					var feePath = 'checkout/paypal-fee';
+					if ('stripe' === method) {
+						feePath = 'checkout/stripe-fee';
+					} else if ('venmo' === method) {
+						feePath = 'checkout/venmo-fee';
+					}
 					refreshNonce().then(function (nonce) {
-						return request('stripe' === method ? 'checkout/stripe-fee' : 'checkout/paypal-fee', {
+						return request(feePath, {
 							method: 'POST',
 							body: {
 								nonce: nonce,
@@ -759,9 +770,14 @@
 						if (payload.reservation) {
 							reservation = payload.reservation;
 						}
-						var percent = 'stripe' === method
-							? (payload.stripe_fee_percent != null ? payload.stripe_fee_percent : (rhApp.stripeFeePercent || 3))
-							: (payload.paypal_fee_percent != null ? payload.paypal_fee_percent : (rhApp.paypalFeePercent || 3));
+						var percent = rhApp.paypalFeePercent || 3;
+						if ('stripe' === method) {
+							percent = payload.stripe_fee_percent != null ? payload.stripe_fee_percent : (rhApp.stripeFeePercent || 3);
+						} else if ('venmo' === method) {
+							percent = payload.venmo_fee_percent != null ? payload.venmo_fee_percent : (rhApp.venmoFeePercent || 3);
+						} else if (payload.paypal_fee_percent != null) {
+							percent = payload.paypal_fee_percent;
+						}
 						if (Number(percent) > 0) {
 							showGatewayNote(method, percent);
 							return;

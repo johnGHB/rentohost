@@ -127,6 +127,16 @@ class Controller {
 
 		register_rest_route(
 			self::NS,
+			'/checkout/venmo-fee',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( __CLASS__, 'venmo_fee' ),
+				'permission_callback' => '__return_true',
+			)
+		);
+
+		register_rest_route(
+			self::NS,
 			'/checkout/resume',
 			array(
 				'methods'             => 'POST',
@@ -445,6 +455,34 @@ class Controller {
 	}
 
 	/**
+	 * Apply the Venmo transaction fee before the guest continues to Venmo.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public static function venmo_fee( \WP_REST_Request $request ) {
+		$params = self::payload( $request );
+		if ( ! self::valid_checkout_nonce( $request ) ) {
+			return new \WP_Error( 'rh_nonce', __( 'Session expired. Please refresh and try again.', 'rentbyhosting' ), array( 'status' => 403 ) );
+		}
+
+		$code = sanitize_text_field( $params['code'] ?? '' );
+		$row  = Store::get_by_code( $code );
+		if ( ! $row || 'pending' !== $row['status'] ) {
+			return new \WP_Error( 'rh_pay', __( 'This reservation cannot be paid.', 'rentbyhosting' ), array( 'status' => 400 ) );
+		}
+
+		$row = Venmo::apply_fee( $row );
+		return rest_ensure_response(
+			array(
+				'reservation'        => $row,
+				'quote'              => PayPal::quote_from_reservation( $row ),
+				'venmo_fee_percent'  => Venmo::fee_percent(),
+			)
+		);
+	}
+
+	/**
 	 * Restore checkout for a pending reservation owned by the logged-in guest.
 	 *
 	 * @param \WP_REST_Request $request Request.
@@ -505,10 +543,10 @@ class Controller {
 			$row    = PayPal::apply_fee( $row );
 			$result = PayPal::create_order( $row );
 		} elseif ( 'zelle' === $method ) {
-			$row    = Stripe::remove_fee( PayPal::remove_fee( $row ) );
+			$row    = Venmo::remove_fee( Stripe::remove_fee( PayPal::remove_fee( $row ) ) );
 			$result = Zelle::instructions( $row );
 		} elseif ( 'venmo' === $method ) {
-			$row    = Stripe::remove_fee( PayPal::remove_fee( $row ) );
+			$row    = Venmo::apply_fee( $row );
 			$result = Venmo::create_order( $row );
 		} else {
 			$result = new \WP_Error( 'rh_gateway', __( 'Unsupported payment method.', 'rentbyhosting' ), array( 'status' => 400 ) );

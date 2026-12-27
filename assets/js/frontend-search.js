@@ -944,9 +944,23 @@
 			cal.querySelectorAll('.rh-pricing-grid td[data-date]').forEach(function (cell) {
 				var date = cell.getAttribute('data-date');
 				var inStay = !!(rangeStart && rangeEnd && date >= rangeStart && date < rangeEnd);
-				cell.classList.toggle('is-selected', inStay);
-				cell.classList.toggle('is-range-start', date === rangeStart);
-				cell.classList.toggle('is-range-end', date === rangeEnd);
+				var isStart = date === rangeStart;
+				var isEnd = date === rangeEnd;
+				var markEnd = isStart || isEnd;
+				cell.classList.toggle('is-selected', inStay || markEnd);
+				cell.classList.toggle('is-range-start', isStart);
+				cell.classList.toggle('is-range-end', isEnd);
+				if (markEnd) {
+					cell.style.setProperty('background', '#1b365d', 'important');
+					cell.style.setProperty('color', '#fff', 'important');
+					cell.style.setProperty('box-shadow', 'inset 0 0 0 2px #1b365d', 'important');
+					cell.style.setProperty('font-weight', '600', 'important');
+				} else {
+					cell.style.removeProperty('background');
+					cell.style.removeProperty('color');
+					cell.style.removeProperty('box-shadow');
+					cell.style.removeProperty('font-weight');
+				}
 			});
 		}
 
@@ -1090,12 +1104,29 @@
 			paintSelection();
 		}
 
-		cal.addEventListener('click', function (ev) {
+		function pickCalendarDate(ev) {
 			var cell = ev.target.closest('td[data-date]');
 			if (!cell || !cal.contains(cell)) {
 				return;
 			}
 			selectDate(cell.getAttribute('data-date'));
+			paintSelection();
+		}
+
+		var lastTouchPick = 0;
+		cal.addEventListener('pointerup', function (ev) {
+			if (ev.pointerType === 'mouse') {
+				return;
+			}
+			lastTouchPick = Date.now();
+			pickCalendarDate(ev);
+		});
+		cal.addEventListener('click', function (ev) {
+			if (Date.now() - lastTouchPick < 700) {
+				ev.preventDefault();
+				return;
+			}
+			pickCalendarDate(ev);
 		});
 
 		function readFormStay() {
@@ -1127,7 +1158,9 @@
 				return;
 			}
 			form.check_out.min = form.check_in.value;
-			form.check_out.value = form.check_in.value;
+			if (!form.check_out.value || form.check_out.value <= form.check_in.value) {
+				form.check_out.value = addDays(form.check_in.value, 1);
+			}
 		});
 		form.addEventListener('submit', function (ev) {
 			ev.preventDefault();

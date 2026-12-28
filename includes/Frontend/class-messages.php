@@ -22,6 +22,8 @@ class Messages {
 	public static function register(): void {
 		add_action( 'wp', array( __CLASS__, 'keep_public' ), -100 );
 		add_action( 'template_redirect', array( __CLASS__, 'keep_public' ), -100 );
+		add_action( 'template_redirect', array( __CLASS__, 'keep_public' ), 0 );
+		add_filter( 'wp_redirect', array( __CLASS__, 'keep_messages_redirect' ), 0 );
 		add_action( 'template_redirect', array( __CLASS__, 'mark_viewed_read' ), 5 );
 		add_action( 'template_redirect', array( __CLASS__, 'handle' ) );
 		add_filter( 'the_content', array( __CLASS__, 'replace_messages_page' ) );
@@ -47,14 +49,41 @@ class Messages {
 	}
 
 	/**
-	 * Keep the Messages page public so logged-out visitors still see the site menu.
+	 * Keep the Messages page reachable for logged-out visitors, guests, and administrators.
 	 */
 	public static function keep_public(): void {
-		if ( is_user_logged_in() || ! self::is_messages_request() ) {
+		if ( ! self::is_messages_request() ) {
 			return;
 		}
 		self::remove_foreign_redirects( 'wp' );
 		self::remove_foreign_redirects( 'template_redirect' );
+	}
+
+	/**
+	 * Stop a Messages request from being sent back to the homepage.
+	 *
+	 * @param string $location Redirect URL.
+	 */
+	public static function keep_messages_redirect( $location ): string {
+		$location = (string) $location;
+		if ( ! self::is_messages_request() || self::is_messages_location( $location ) ) {
+			return $location;
+		}
+		return NavMenu::messages_url();
+	}
+
+	/**
+	 * Whether a URL stays on the Messages page.
+	 *
+	 * @param string $location Redirect URL.
+	 */
+	private static function is_messages_location( string $location ): bool {
+		$path = strtolower( trim( (string) wp_parse_url( $location, PHP_URL_PATH ), '/' ) );
+		if ( in_array( $path, array( 'messages', 'getmycode' ), true ) ) {
+			return true;
+		}
+		$page = strtolower( trim( (string) wp_parse_url( NavMenu::messages_url(), PHP_URL_PATH ), '/' ) );
+		return '' !== $page && $path === $page;
 	}
 
 	/**

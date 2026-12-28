@@ -81,8 +81,18 @@
 		}).catch(function () {});
 	}
 
+	function pointMessagesLinks() {
+		messagesItems().forEach(function (item) {
+			var link = item.querySelector('a');
+			if (link && url) {
+				link.setAttribute('href', url);
+			}
+		});
+	}
+
 	function restoreMessages() {
 		document.querySelectorAll('#top-navigation-right, #top-navigation-right-mobile, nav.top-navigation-right ul, #site-navigation ul.nav-menu').forEach(addMessages);
+		pointMessagesLinks();
 		refreshUnread();
 	}
 

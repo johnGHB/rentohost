@@ -22,6 +22,7 @@ class NavMenu {
 	 */
 	public static function register(): void {
 		add_filter( 'wp_nav_menu_objects', array( __CLASS__, 'filter_items' ), 10, 2 );
+		add_filter( 'nav_menu_link_attributes', array( __CLASS__, 'messages_link_attributes' ), 10, 2 );
 		add_action( 'wp_logout', array( __CLASS__, 'purge_page_caches' ) );
 		add_action( 'init', array( __CLASS__, 'maybe_purge_page_caches' ), 20 );
 	}
@@ -80,6 +81,7 @@ class NavMenu {
 		$items = self::remove_resort_suits( $items );
 		$items = self::keep_messages_item( $items, $args );
 		$items = self::place_messages_item( $items );
+		$items = self::point_messages_item( $items );
 		$items = self::mark_unread_messages_item( $items );
 
 		if ( ! self::is_homepage_menu( $args ) ) {
@@ -164,14 +166,14 @@ class NavMenu {
 	}
 
 	/**
-	 * Keep the Messages item on the top menu for logged-out visitors.
+	 * Keep the Messages item on the top menu.
 	 *
 	 * @param array $items Menu items.
 	 * @param mixed $args  wp_nav_menu args.
 	 * @return array
 	 */
 	private static function keep_messages_item( array $items, $args ): array {
-		if ( is_user_logged_in() || ! self::is_site_menu( $items, $args ) ) {
+		if ( ! self::is_site_menu( $items, $args ) ) {
 			return $items;
 		}
 
@@ -198,9 +200,27 @@ class NavMenu {
 		$item->menu_item_parent = 0;
 		$item->menu_order       = $order + 1;
 		$item->title            = __( 'Messages', 'rentbyhosting' );
+		$item->url              = self::messages_url();
 		$item->classes[]        = 'rh-messages-nav';
 		$items[]                = $item;
 
+		return $items;
+	}
+
+	/**
+	 * Keep every Messages menu item linked to the Messages page.
+	 *
+	 * @param array $items Menu items.
+	 * @return array
+	 */
+	private static function point_messages_item( array $items ): array {
+		$page = self::messages_page();
+		$url  = self::messages_url();
+		foreach ( $items as $item ) {
+			if ( self::is_messages_nav_item( $item, $page ) ) {
+				$item->url = $url;
+			}
+		}
 		return $items;
 	}
 
@@ -229,6 +249,7 @@ class NavMenu {
 				$classes = array_values( array_diff( $classes, array( 'is-unread' ) ) );
 			}
 			$item->classes = array_values( array_unique( $classes ) );
+			$item->url     = self::messages_url();
 		}
 
 		return $items;
@@ -253,6 +274,23 @@ class NavMenu {
 			return true;
 		}
 		return false !== strpos( $url, '/getmycode' );
+	}
+
+	/**
+	 * Point the Messages menu link at the Messages page.
+	 *
+	 * @param array  $atts Link attributes.
+	 * @param object $item Menu item.
+	 * @return array
+	 */
+	public static function messages_link_attributes( $atts, $item ) {
+		if ( ! is_array( $atts ) ) {
+			return $atts;
+		}
+		if ( self::is_messages_nav_item( $item, self::messages_page() ) ) {
+			$atts['href'] = self::messages_url();
+		}
+		return $atts;
 	}
 
 	/**

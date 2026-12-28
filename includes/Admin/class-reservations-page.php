@@ -26,7 +26,7 @@ class ReservationsPage {
 	 */
 	public static function handle(): void {
 		$page = isset( $_REQUEST['page'] ) ? sanitize_key( wp_unslash( $_REQUEST['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		if ( 'rentbyhosting-reservations' !== $page ) {
+		if ( ! in_array( $page, array( 'rentbyhosting-reservations', 'rentbyhosting-add-reservation' ), true ) ) {
 			return;
 		}
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -34,7 +34,7 @@ class ReservationsPage {
 		}
 
 		$bulk = isset( $_POST['rh_bulk_action'] ) ? sanitize_key( wp_unslash( $_POST['rh_bulk_action'] ) ) : '';
-		if ( '' !== $bulk ) {
+		if ( '' !== $bulk && 'rentbyhosting-reservations' === $page ) {
 			self::handle_bulk( $bulk );
 			return;
 		}
@@ -42,6 +42,9 @@ class ReservationsPage {
 		$action = isset( $_REQUEST['rh_action'] ) ? sanitize_key( wp_unslash( $_REQUEST['rh_action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		if ( 'create' === $action ) {
 			self::handle_create();
+			return;
+		}
+		if ( 'rentbyhosting-add-reservation' === $page ) {
 			return;
 		}
 
@@ -173,7 +176,11 @@ class ReservationsPage {
 		$unit_id = isset( $_REQUEST['unit_id'] ) ? (int) $_REQUEST['unit_id'] : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$url     = self::unit_availability_url( $unit_id );
 		if ( '' === $url ) {
-			wp_safe_redirect( add_query_arg( 'create', '1', self::list_url() ) );
+			$page = isset( $_REQUEST['page'] ) ? sanitize_key( wp_unslash( $_REQUEST['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$fallback = 'rentbyhosting-add-reservation' === $page
+				? admin_url( 'admin.php?page=rentbyhosting-add-reservation' )
+				: add_query_arg( 'create', '1', self::list_url() );
+			wp_safe_redirect( $fallback );
 			exit;
 		}
 		wp_safe_redirect( $url );
@@ -202,6 +209,21 @@ class ReservationsPage {
 	 */
 	private static function create_units(): array {
 		return CondoUnit::query_published();
+	}
+
+	/**
+	 * Render the Add Reservations screen with the same unit picker as Create.
+	 */
+	public static function render_add(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		?>
+		<div class="wrap rh-admin">
+			<h1><?php esc_html_e( 'Add Reservations', 'rentbyhosting' ); ?></h1>
+			<?php self::render_create_picker( 'rentbyhosting-add-reservation' ); ?>
+		</div>
+		<?php
 	}
 
 	/**
@@ -272,7 +294,7 @@ class ReservationsPage {
 				</form>
 			</div>
 			<?php if ( $create ) : ?>
-				<?php self::render_create_picker(); ?>
+				<?php self::render_create_picker( 'rentbyhosting-reservations' ); ?>
 			<?php endif; ?>
 			<table class="widefat striped">
 				<thead>
@@ -336,12 +358,14 @@ class ReservationsPage {
 
 	/**
 	 * Unit picker shown after the Create action is applied.
+	 *
+	 * @param string $page Admin page slug that owns the picker.
 	 */
-	private static function render_create_picker(): void {
+	private static function render_create_picker( string $page = 'rentbyhosting-reservations' ): void {
 		$units = self::create_units();
 		?>
 		<form method="get" class="rh-create-reservation" id="rh-create-reservation">
-			<input type="hidden" name="page" value="rentbyhosting-reservations" />
+			<input type="hidden" name="page" value="<?php echo esc_attr( $page ); ?>" />
 			<input type="hidden" name="rh_action" value="create" />
 			<?php wp_nonce_field( 'rh_reservation_create' ); ?>
 			<label for="rh-create-unit"><?php esc_html_e( 'Condo unit', 'rentbyhosting' ); ?></label>

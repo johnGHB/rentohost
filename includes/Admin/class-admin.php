@@ -22,6 +22,7 @@ class Admin {
 	 */
 	public static function register(): void {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
+		add_action( 'admin_menu', array( __CLASS__, 'order_dashboard_first' ), 99 );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
 		add_action( 'admin_init', array( SettingsPage::class, 'handle' ) );
 		add_action( 'admin_init', array( ReservationsPage::class, 'handle' ) );
@@ -57,11 +58,47 @@ class Admin {
 		add_submenu_page( 'rentbyhosting', __( 'Dashboard', 'rentbyhosting' ), __( 'Dashboard', 'rentbyhosting' ), 'manage_options', 'rentbyhosting', array( Dashboard::class, 'render' ) );
 		add_submenu_page( 'rentbyhosting', __( 'Calendar', 'rentbyhosting' ), __( 'Calendar', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-calendar', array( CalendarPage::class, 'render' ) );
 		add_submenu_page( 'rentbyhosting', __( 'Reservations', 'rentbyhosting' ), __( 'Reservations', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-reservations', array( ReservationsPage::class, 'render' ) );
+		add_submenu_page( 'rentbyhosting', __( 'Add Reservations', 'rentbyhosting' ), __( 'Add Reservations', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-add-reservation', array( ReservationsPage::class, 'render_add' ) );
 		add_submenu_page( 'rentbyhosting', __( 'Pricing', 'rentbyhosting' ), __( 'Pricing', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-pricing', array( PricingPage::class, 'render' ) );
 		add_submenu_page( 'rentbyhosting', __( 'Taxes', 'rentbyhosting' ), __( 'Taxes', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-taxes', array( TaxPage::class, 'render' ) );
 		add_submenu_page( 'rentbyhosting', __( 'Fees & Add-ons', 'rentbyhosting' ), __( 'Fees & Add-ons', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-fees', array( FeesPage::class, 'render' ) );
 		add_submenu_page( 'rentbyhosting', __( 'Channel Manager', 'rentbyhosting' ), __( 'Channel Manager', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-channels', array( ChannelsPage::class, 'render' ) );
 		add_submenu_page( 'rentbyhosting', __( 'Settings', 'rentbyhosting' ), __( 'Settings', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-settings', array( SettingsPage::class, 'render' ) );
+	}
+
+	/**
+	 * Keep Dashboard at the top of the RentByHosting menu, before Condo Units.
+	 */
+	public static function order_dashboard_first(): void {
+		global $submenu;
+		if ( empty( $submenu['rentbyhosting'] ) || ! is_array( $submenu['rentbyhosting'] ) ) {
+			return;
+		}
+
+		$dashboard = null;
+		$units     = array();
+		$rest      = array();
+		foreach ( $submenu['rentbyhosting'] as $item ) {
+			$slug = isset( $item[2] ) ? (string) $item[2] : '';
+			if ( 'rentbyhosting' === $slug ) {
+				if ( null === $dashboard ) {
+					$item[0]   = __( 'Dashboard', 'rentbyhosting' );
+					$dashboard = $item;
+				}
+				continue;
+			}
+			if ( false !== strpos( $slug, 'post_type=' . CondoUnit::SLUG ) ) {
+				$units[] = $item;
+				continue;
+			}
+			$rest[] = $item;
+		}
+
+		$ordered = array();
+		if ( null !== $dashboard ) {
+			$ordered[] = $dashboard;
+		}
+		$submenu['rentbyhosting'] = array_merge( $ordered, $units, $rest );
 	}
 
 	/**

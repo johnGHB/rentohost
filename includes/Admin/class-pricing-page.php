@@ -199,8 +199,8 @@ class PricingPage {
 					<p class="rh-priority-field">
 						<label><?php esc_html_e( 'Priority', 'rentbyhosting' ); ?></label>
 						<span class="rh-priority-input">
-							<input type="number" min="0" step="1" name="priority" value="<?php echo esc_attr( (string) ( $editing['priority'] ?? 10 ) ); ?>" />
-							<span class="description"><?php esc_html_e( 'A priority of 20, 30, 40, etc. is higher than 10', 'rentbyhosting' ); ?></span>
+							<input type="number" min="0" max="100" step="10" name="priority" value="<?php echo esc_attr( (string) Repository::sanitize_priority( $editing['priority'] ?? 10 ) ); ?>" />
+							<span class="description"><?php esc_html_e( 'Priority goes from 0 to 100 in steps of 10. A priority of 20, 30, 40, etc. is higher than 10.', 'rentbyhosting' ); ?></span>
 						</span>
 					</p>
 					<p class="rh-weekdays">
@@ -293,7 +293,7 @@ class PricingPage {
 			'price'            => max( 0, (float) round( (float) ( $_POST['price'] ?? 0 ), 0 ) ),
 			'flat_rate'        => empty( $_POST['flat_rate'] ) ? 0 : 1,
 			'repeat_yearly'    => empty( $_POST['repeat_yearly'] ) ? 0 : 1,
-			'priority'         => (int) ( $_POST['priority'] ?? 10 ),
+			'priority'         => Repository::sanitize_priority( $_POST['priority'] ?? 10 ),
 		);
 	}
 

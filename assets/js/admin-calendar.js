@@ -766,11 +766,15 @@
 				return;
 			}
 			var priorityInput = modal.querySelector('.rh-rate-priority');
-			var priority = priorityInput ? Math.round(parseFloat(priorityInput.value)) : 100;
-			if (isNaN(priority) || priority < 0) {
+			var priority = priorityInput ? parseFloat(priorityInput.value) : 100;
+			if (isNaN(priority) || priority < 0 || priority > 100) {
 				error.hidden = false;
-				error.textContent = (cfg.i18n && cfg.i18n.priority) || 'Enter a priority of 0 or more.';
+				error.textContent = (cfg.i18n && cfg.i18n.priority) || 'Enter a priority from 0 to 100 in steps of 10.';
 				return;
+			}
+			priority = Math.max(0, Math.min(100, Math.round(priority / 10) * 10));
+			if (priorityInput) {
+				priorityInput.value = String(priority);
 			}
 			var body = new URLSearchParams();
 			body.set('action', 'rh_set_calendar_rate');

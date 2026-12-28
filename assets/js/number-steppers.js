@@ -69,6 +69,40 @@
 		}
 	}
 
+	function clampMax(input) {
+		if (!input || input.max === '') {
+			return;
+		}
+		var max = parseFloat(input.max);
+		var value = parseFloat(input.value);
+		if (!isNaN(max) && !isNaN(value) && value > max) {
+			input.value = String(max);
+		}
+	}
+
+	function snapStep(input) {
+		if (!input) {
+			return;
+		}
+		var step = parseFloat(input.step);
+		if (!step || step <= 1) {
+			return;
+		}
+		var value = parseFloat(input.value);
+		if (isNaN(value)) {
+			return;
+		}
+		var min = input.min !== '' ? parseFloat(input.min) : 0;
+		var snapped = Math.round((value - min) / step) * step + min;
+		if (input.min !== '' && snapped < parseFloat(input.min)) {
+			snapped = parseFloat(input.min);
+		}
+		if (input.max !== '' && snapped > parseFloat(input.max)) {
+			snapped = parseFloat(input.max);
+		}
+		input.value = String(snapped);
+	}
+
 	function preventNegative(input) {
 		if (!input || input.dataset.rhMinGuard === '1') {
 			return;
@@ -84,13 +118,17 @@
 		});
 		input.addEventListener('input', function () {
 			clampMin(input);
+			clampMax(input);
 		});
 		input.addEventListener('change', function () {
 			clampMin(input);
+			clampMax(input);
+			snapStep(input);
 		});
 		input.addEventListener('paste', function () {
 			window.setTimeout(function () {
 				clampMin(input);
+				clampMax(input);
 			}, 0);
 		});
 	}
@@ -145,8 +183,26 @@
 		(root || document).querySelectorAll(SELECTOR).forEach(enhance);
 	}
 
+	function normalizeFormNumbers(form) {
+		if (!form || !form.querySelectorAll) {
+			return;
+		}
+		form.querySelectorAll('input[type="number"]').forEach(function (input) {
+			clampMin(input);
+			clampMax(input);
+			snapStep(input);
+		});
+	}
+
 	function start() {
 		enhanceAll(document);
+		document.addEventListener('click', function (event) {
+			var button = event.target.closest('button, input[type="submit"]');
+			if (!button || 'submit' !== (button.getAttribute('type') || button.type)) {
+				return;
+			}
+			normalizeFormNumbers(button.form);
+		}, true);
 		if (!window.MutationObserver) {
 			return;
 		}

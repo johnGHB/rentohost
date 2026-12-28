@@ -37,7 +37,7 @@ class CalendarPage {
 		$price     = round( (float) ( $_POST['price'] ?? 0 ), 0 );
 		$flat_rate     = empty( $_POST['flat_rate'] ) ? 0 : 1;
 		$repeat_yearly = array_key_exists( 'repeat_yearly', $_POST ) ? ( empty( $_POST['repeat_yearly'] ) ? 0 : 1 ) : 1;
-		$priority      = array_key_exists( 'priority', $_POST ) ? (int) $_POST['priority'] : 100;
+		$priority      = Repository::sanitize_priority( array_key_exists( 'priority', $_POST ) ? $_POST['priority'] : 100, 100 );
 
 		$unit = get_post( $unit_id );
 		if ( ! $unit || CondoUnit::SLUG !== $unit->post_type ) {
@@ -54,8 +54,8 @@ class CalendarPage {
 		if ( $price < 0 ) {
 			wp_send_json_error( array( 'message' => __( 'Enter a rate of 0 or more.', 'rentbyhosting' ) ), 400 );
 		}
-		if ( $priority < 0 ) {
-			wp_send_json_error( array( 'message' => __( 'Enter a priority of 0 or more.', 'rentbyhosting' ) ), 400 );
+		if ( array_key_exists( 'priority', $_POST ) && ( ! is_numeric( $_POST['priority'] ) || (float) $_POST['priority'] < 0 || (float) $_POST['priority'] > 100 ) ) {
+			wp_send_json_error( array( 'message' => __( 'Enter a priority from 0 to 100 in steps of 10.', 'rentbyhosting' ) ), 400 );
 		}
 
 		$rule_id = Repository::insert_rule(
@@ -366,7 +366,7 @@ class CalendarPage {
 						</label>
 						<label>
 							<?php esc_html_e( 'Priority', 'rentbyhosting' ); ?>
-							<input type="number" min="0" step="1" class="rh-rate-priority rh-rate-input" value="100" />
+							<input type="number" min="0" max="100" step="10" class="rh-rate-priority rh-rate-input" value="100" />
 						</label>
 						<p class="rh-rate-error" hidden></p>
 						<div class="rh-rate-actions">

@@ -17,6 +17,20 @@ use RentByHosting\Database\Schema;
 class Repository {
 
 	/**
+	 * Snap a priority to 0-100 in steps of 10.
+	 *
+	 * @param mixed $value   Raw priority.
+	 * @param int   $default Fallback when the value is empty.
+	 */
+	public static function sanitize_priority( $value, int $default = 10 ): int {
+		if ( null === $value || '' === $value ) {
+			return max( 0, min( 100, (int) ( round( $default / 10 ) * 10 ) ) );
+		}
+		$priority = (int) ( round( ( (float) $value ) / 10 ) * 10 );
+		return max( 0, min( 100, $priority ) );
+	}
+
+	/**
 	 * All pricing rules for a type.
 	 *
 	 * @param int $accommodation_id Type ID.
@@ -54,7 +68,7 @@ class Repository {
 				'price'            => max( 0, (float) $data['price'] ),
 				'flat_rate'        => empty( $data['flat_rate'] ) ? 0 : 1,
 				'repeat_yearly'    => empty( $data['repeat_yearly'] ) ? 0 : 1,
-				'priority'         => (int) ( $data['priority'] ?? 10 ),
+				'priority'         => self::sanitize_priority( $data['priority'] ?? 10 ),
 				'created_at'       => current_time( 'mysql' ),
 			),
 			array( '%d', '%s', '%s', '%s', '%s', '%d', '%f', '%d', '%d', '%d', '%s' )
@@ -97,7 +111,7 @@ class Repository {
 				'price'        => max( 0, (float) $data['price'] ),
 				'flat_rate'     => empty( $data['flat_rate'] ) ? 0 : 1,
 				'repeat_yearly' => empty( $data['repeat_yearly'] ) ? 0 : 1,
-				'priority'      => (int) ( $data['priority'] ?? 10 ),
+				'priority'      => self::sanitize_priority( $data['priority'] ?? 10 ),
 			),
 			array( 'id' => $id ),
 			array( '%s', '%s', '%s', '%s', '%d', '%f', '%d', '%d', '%d' ),

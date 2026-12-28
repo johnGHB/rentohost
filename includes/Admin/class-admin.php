@@ -130,7 +130,7 @@ class Admin {
 					'i18n'    => array(
 						'saveError' => __( 'Could not save the rate.', 'rentbyhosting' ),
 						'price'     => __( 'Enter a rate of 0 or more.', 'rentbyhosting' ),
-						'priority'  => __( 'Enter a priority of 0 or more.', 'rentbyhosting' ),
+						'priority'  => __( 'Enter a priority from 0 to 100 in steps of 10.', 'rentbyhosting' ),
 						'reserved'  => __( 'These dates are already reserved. Rates cannot be changed for reserved dates.', 'rentbyhosting' ),
 						'details'   => __( 'Reservation details', 'rentbyhosting' ),
 					),

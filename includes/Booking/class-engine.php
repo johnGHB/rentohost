@@ -225,13 +225,21 @@ class Engine {
 			return new \WP_Error( 'rh_save_failed', __( 'Could not save the reservation.', 'rentbyhosting' ), array( 'status' => 500 ) );
 		}
 
-		if ( 'arrival' === $policy || $quote['amount_due'] <= 0 ) {
+		if ( $quote['amount_due'] <= 0 ) {
+			$confirmed = self::confirm( $reservation_id, 'settled', 'no-balance' );
+		} elseif ( 'arrival' === $policy ) {
 			$confirmed = self::confirm( $reservation_id, 'arrival', 'pay-on-arrival' );
+		}
+		if ( isset( $confirmed ) ) {
 			if ( is_wp_error( $confirmed ) ) {
 				self::delete( $reservation_id );
 				return $confirmed;
 			}
 			$reservation = Store::get( $reservation_id );
+		}
+
+		if ( $reservation ) {
+			Accounts::finish_checkout_account( $user_id, $reservation );
 		}
 
 		/**
@@ -309,6 +317,9 @@ class Engine {
 		$wpdb->query( 'COMMIT' );
 
 		$updated = Store::get( $reservation_id );
+		if ( $updated && 'arrival' !== sanitize_key( $gateway ) ) {
+			Accounts::mark_confirmed( (int) ( $updated['user_id'] ?? 0 ) );
+		}
 		do_action( 'rh_reservation_confirmed', $updated, $row );
 		return $updated;
 	}

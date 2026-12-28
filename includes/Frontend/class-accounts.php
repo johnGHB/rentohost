@@ -12,6 +12,8 @@ defined( 'ABSPATH' ) || exit;
 use RentByHosting\Booking\Cancellation;
 use RentByHosting\Booking\Engine;
 use RentByHosting\Booking\Store;
+use RentByHosting\Notifications\Mailer;
+use RentByHosting\Settings;
 
 /**
  * Class Accounts
@@ -23,6 +25,7 @@ class Accounts {
 	 */
 	public static function register(): void {
 		add_action( 'template_redirect', array( __CLASS__, 'handle' ) );
+		add_filter( 'wp_authenticate_user', array( __CLASS__, 'block_unconfirmed_login' ), 20, 2 );
 	}
 
 	/**
@@ -41,6 +44,10 @@ class Accounts {
 	 * Process login, registration, and logout posts.
 	 */
 	public static function handle(): void {
+		if ( isset( $_GET['rh_confirm'], $_GET['user'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			self::confirm_from_link();
+		}
+
 		if ( empty( $_POST['rh_account_action'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			return;
 		}
@@ -158,14 +165,150 @@ class Accounts {
 			return (int) $existing->ID;
 		}
 
-		$user_id = self::insert_user( $first, $last, $email, wp_generate_password( 24, true, true ) );
+		$user_id = self::insert_user( $first, $last, $email, wp_generate_password( 24, true, true ), false );
 		if ( ! $user_id ) {
 			return 0;
 		}
 
-		wp_new_user_notification( $user_id, null, 'user' );
 		self::claim_reservations( $user_id, $email );
 		return $user_id;
+	}
+
+	/**
+	 * Whether this user may log in.
+	 *
+	 * Accounts created before confirmation was added have no flag and stay confirmed.
+	 *
+	 * @param int $user_id User ID.
+	 */
+	public static function is_confirmed( int $user_id ): bool {
+		if ( $user_id <= 0 ) {
+			return false;
+		}
+		return '0' !== (string) get_user_meta( $user_id, 'rh_email_confirmed', true );
+	}
+
+	/**
+	 * Mark a guest account confirmed so it can log in.
+	 *
+	 * @param int $user_id User ID.
+	 */
+	public static function mark_confirmed( int $user_id ): void {
+		if ( $user_id <= 0 || self::is_confirmed( $user_id ) ) {
+			return;
+		}
+		update_user_meta( $user_id, 'rh_email_confirmed', '1' );
+		delete_user_meta( $user_id, 'rh_email_confirm_key' );
+	}
+
+	/**
+	 * Confirm the account when checkout payment is complete. Otherwise email the confirmation link.
+	 *
+	 * @param int   $user_id     User ID.
+	 * @param array $reservation Reservation row.
+	 */
+	public static function finish_checkout_account( int $user_id, array $reservation ): void {
+		if ( $user_id <= 0 ) {
+			return;
+		}
+		$paid = 'confirmed' === (string) ( $reservation['status'] ?? '' ) && 'arrival' !== (string) ( $reservation['gateway'] ?? '' );
+		if ( $paid ) {
+			self::mark_confirmed( $user_id );
+			return;
+		}
+		if ( ! self::is_confirmed( $user_id ) ) {
+			self::send_confirmation( $user_id );
+		}
+	}
+
+	/**
+	 * Email the guest a link that confirms the account.
+	 *
+	 * @param int $user_id User ID.
+	 */
+	public static function send_confirmation( int $user_id ): bool {
+		$user = get_userdata( $user_id );
+		if ( ! $user || self::is_confirmed( $user_id ) || ! is_email( $user->user_email ) ) {
+			return false;
+		}
+
+		$key = (string) get_user_meta( $user_id, 'rh_email_confirm_key', true );
+		if ( '' === $key ) {
+			$key = wp_generate_password( 32, false, false );
+			update_user_meta( $user_id, 'rh_email_confirm_key', $key );
+		}
+
+		$url  = add_query_arg(
+			array(
+				'rh_confirm' => $key,
+				'user'       => $user_id,
+			),
+			self::page_url()
+		);
+		$name = self::full_name( (string) $user->first_name, (string) $user->last_name );
+		if ( '' === $name ) {
+			$name = (string) $user->display_name;
+		}
+
+		return Mailer::send(
+			(string) $user->user_email,
+			__( 'Confirm your RentByHosting account', 'rentbyhosting' ),
+			self::confirmation_email( $name, $url )
+		);
+	}
+
+	/**
+	 * Delete subscriber accounts that stayed unconfirmed past the settings limit.
+	 */
+	public static function delete_expired_unconfirmed(): void {
+		$days = max( 1, (int) Settings::get( 'unconfirmed_account_days', 3 ) );
+		$users = get_users(
+			array(
+				'meta_key'   => 'rh_email_confirmed',
+				'meta_value' => '0',
+				'fields'     => array( 'ID', 'user_registered' ),
+			)
+		);
+		if ( ! $users ) {
+			return;
+		}
+
+		$cutoff = time() - ( $days * DAY_IN_SECONDS );
+		if ( ! function_exists( 'wp_delete_user' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/user.php';
+		}
+
+		foreach ( $users as $user ) {
+			$created = strtotime( (string) $user->user_registered . ' GMT' );
+			if ( ! $created || $created > $cutoff ) {
+				continue;
+			}
+			$account = get_userdata( (int) $user->ID );
+			if ( ! $account || ! in_array( 'subscriber', (array) $account->roles, true ) ) {
+				continue;
+			}
+			wp_delete_user( (int) $user->ID );
+		}
+	}
+
+	/**
+	 * Stop an unconfirmed account from receiving a login cookie.
+	 *
+	 * @param \WP_User|\WP_Error $user     User or earlier error.
+	 * @param string             $password Submitted password.
+	 * @return \WP_User|\WP_Error
+	 */
+	public static function block_unconfirmed_login( $user, $password ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed
+		if ( is_wp_error( $user ) || ! $user instanceof \WP_User ) {
+			return $user;
+		}
+		if ( self::is_confirmed( (int) $user->ID ) ) {
+			return $user;
+		}
+		return new \WP_Error(
+			'rh_unconfirmed',
+			__( 'Confirm your account by clicking the link in the email before logging in.', 'rentbyhosting' )
+		);
 	}
 
 	/**
@@ -238,6 +381,11 @@ class Accounts {
 			'register_invalid'  => array( 'error', __( 'Enter your first name, last name, a valid email, and a password of at least 8 characters.', 'rentbyhosting' ) ),
 			'password_mismatch' => array( 'error', __( 'The passwords do not match.', 'rentbyhosting' ) ),
 			'register_failed'   => array( 'error', __( 'Could not create the account. Please try again.', 'rentbyhosting' ) ),
+			'register_pending'  => array( 'ok', __( 'Check your email and click the confirmation link to confirm your account. You can log in after the account is confirmed.', 'rentbyhosting' ) ),
+			'register_mail_failed' => array( 'error', __( 'The account was created, but the confirmation email could not be sent.', 'rentbyhosting' ) ),
+			'unconfirmed'       => array( 'error', __( 'Confirm your account by clicking the link in the email before logging in.', 'rentbyhosting' ) ),
+			'confirmed'         => array( 'ok', __( 'Your account is confirmed and you are now logged in.', 'rentbyhosting' ) ),
+			'confirm_invalid'   => array( 'error', __( 'That confirmation link is invalid or has expired.', 'rentbyhosting' ) ),
 			'cancelled'         => array( 'ok', __( 'Your reservation has been cancelled.', 'rentbyhosting' ) ),
 			'cancel_failed'     => array( 'error', __( 'Could not cancel that reservation.', 'rentbyhosting' ) ),
 			'cancel_denied'     => array( 'error', __( 'You can only cancel your own reservations.', 'rentbyhosting' ) ),
@@ -315,7 +463,7 @@ class Accounts {
 		);
 
 		if ( is_wp_error( $signed ) ) {
-			self::redirect( 'login_failed' );
+			self::redirect( 'rh_unconfirmed' === $signed->get_error_code() ? 'unconfirmed' : 'login_failed' );
 		}
 
 		self::claim_reservations( (int) $signed->ID, (string) $signed->user_email );
@@ -342,15 +490,13 @@ class Accounts {
 			self::redirect( 'register_exists' );
 		}
 
-		$user_id = self::insert_user( $first, $last, $email, $password );
+		$user_id = self::insert_user( $first, $last, $email, $password, false );
 		if ( ! $user_id ) {
 			self::redirect( 'register_failed' );
 		}
 
 		self::claim_reservations( $user_id, $email );
-		wp_set_current_user( $user_id );
-		wp_set_auth_cookie( $user_id, true, is_ssl() );
-		self::redirect();
+		self::redirect( self::send_confirmation( $user_id ) ? 'register_pending' : 'register_mail_failed' );
 	}
 
 	/**
@@ -360,9 +506,10 @@ class Accounts {
 	 * @param string $last     Last name.
 	 * @param string $email    Email.
 	 * @param string $password Password.
+	 * @param bool   $confirmed Whether the account may log in immediately.
 	 * @return int
 	 */
-	private static function insert_user( string $first, string $last, string $email, string $password ): int {
+	private static function insert_user( string $first, string $last, string $email, string $password, bool $confirmed = true ): int {
 		$first = sanitize_text_field( $first );
 		$last  = sanitize_text_field( $last );
 
@@ -378,7 +525,56 @@ class Accounts {
 			)
 		);
 
-		return is_wp_error( $user_id ) ? 0 : (int) $user_id;
+		if ( is_wp_error( $user_id ) ) {
+			return 0;
+		}
+		$user_id = (int) $user_id;
+		if ( ! $confirmed ) {
+			update_user_meta( $user_id, 'rh_email_confirmed', '0' );
+			update_user_meta( $user_id, 'rh_email_confirm_key', wp_generate_password( 32, false, false ) );
+		}
+		return $user_id;
+	}
+
+	/**
+	 * Confirm an account from the emailed link and log that guest in.
+	 */
+	private static function confirm_from_link(): void {
+		$user_id = isset( $_GET['user'] ) ? (int) $_GET['user'] : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$key     = isset( $_GET['rh_confirm'] ) ? sanitize_text_field( wp_unslash( $_GET['rh_confirm'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$stored  = $user_id > 0 ? (string) get_user_meta( $user_id, 'rh_email_confirm_key', true ) : '';
+		$user    = $user_id > 0 ? get_userdata( $user_id ) : false;
+
+		if ( ! $user || '' === $key || '' === $stored || ! hash_equals( $stored, $key ) ) {
+			self::redirect_account( 'confirm_invalid' );
+		}
+
+		self::mark_confirmed( $user_id );
+		wp_set_current_user( $user_id );
+		wp_set_auth_cookie( $user_id, true, is_ssl() );
+		self::claim_reservations( $user_id, (string) $user->user_email );
+		self::redirect_account( 'confirmed' );
+	}
+
+	/**
+	 * Confirmation email HTML.
+	 *
+	 * @param string $name Guest name.
+	 * @param string $url  Confirmation URL.
+	 */
+	private static function confirmation_email( string $name, string $url ): string {
+		$reservation = array( 'code' => '' );
+		ob_start();
+		?>
+		<h1 style="font-size:24px;margin:0 0 16px;"><?php esc_html_e( 'Confirm your account', 'rentbyhosting' ); ?></h1>
+		<p><?php echo esc_html( sprintf( /* translators: %s: guest name */ __( 'Hello %s,', 'rentbyhosting' ), $name ) ); ?></p>
+		<p><?php esc_html_e( 'Click the link below to confirm your email address. You can log in after the account is confirmed.', 'rentbyhosting' ); ?></p>
+		<p><a href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $url ); ?></a></p>
+		<?php
+		$body_html = (string) ob_get_clean();
+		ob_start();
+		include RENTBYHOSTING_PATH . 'templates/emails/layout.php';
+		return (string) ob_get_clean();
 	}
 
 	/**
@@ -417,7 +613,26 @@ class Accounts {
 		if ( ! $url ) {
 			$url = is_singular() ? (string) get_permalink() : home_url( '/' );
 		}
-		$url = remove_query_arg( 'rh_account', $url );
+		self::redirect_to( $url, $code );
+	}
+
+	/**
+	 * Return to the account page after a confirmation link.
+	 *
+	 * @param string $code Notice code.
+	 */
+	private static function redirect_account( string $code ): void {
+		self::redirect_to( self::page_url(), $code );
+	}
+
+	/**
+	 * Redirect without leaving confirmation parameters in the address.
+	 *
+	 * @param string $url  Destination.
+	 * @param string $code Notice code.
+	 */
+	private static function redirect_to( string $url, string $code ): void {
+		$url = remove_query_arg( array( 'rh_account', 'rh_confirm', 'user' ), $url );
 		if ( '' !== $code ) {
 			$url = add_query_arg( 'rh_account', $code, $url );
 		}

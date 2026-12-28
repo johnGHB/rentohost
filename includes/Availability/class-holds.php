@@ -10,6 +10,7 @@ namespace RentByHosting\Availability;
 defined( 'ABSPATH' ) || exit;
 
 use RentByHosting\Database\Schema;
+use RentByHosting\Frontend\Accounts;
 
 /**
  * Class Holds
@@ -30,6 +31,7 @@ class Holds {
 		global $wpdb;
 
 		Ledger::expire_holds();
+		Accounts::delete_expired_unconfirmed();
 
 		$table = Schema::table( 'reservations' );
 		$now   = current_time( 'mysql' );

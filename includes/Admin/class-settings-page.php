@@ -45,6 +45,7 @@ class SettingsPage {
 			'deposit_amount'    => 'floatval',
 			'deposit_percent'   => 'floatval',
 			'hold_minutes'      => 'intval',
+			'unconfirmed_account_days' => 'intval',
 			'min_nights'        => 'intval',
 			'max_nights'        => 'intval',
 			'admin_email'       => array( Settings::class, 'sanitize_email_list' ),
@@ -85,6 +86,7 @@ class SettingsPage {
 		$current['min_nights'] = max( 1, (int) ( $current['min_nights'] ?? 1 ) );
 		$current['max_nights'] = max( 0, (int) ( $current['max_nights'] ?? 180 ) );
 		$current['max_reservation_time'] = Dates::sanitize_reservation_time( (string) ( $posted['max_reservation_time'] ?? ( $current['max_reservation_time'] ?? '1y' ) ) );
+		$current['unconfirmed_account_days'] = max( 1, min( 365, (int) ( $current['unconfirmed_account_days'] ?? 3 ) ) );
 		if ( $current['max_nights'] > 0 && $current['max_nights'] < $current['min_nights'] ) {
 			$current['max_nights'] = $current['min_nights'];
 		}
@@ -188,6 +190,13 @@ class SettingsPage {
 					<tr>
 						<th><?php esc_html_e( 'Inventory hold (minutes)', 'rentbyhosting' ); ?></th>
 						<td><input type="number" min="5" step="1" name="rh[hold_minutes]" value="<?php echo esc_attr( $s['hold_minutes'] ); ?>" /></td>
+					</tr>
+					<tr>
+						<th><label for="rh-unconfirmed-days"><?php esc_html_e( 'Unconfirmed account days', 'rentbyhosting' ); ?></label></th>
+						<td>
+							<input type="number" min="1" max="365" step="1" id="rh-unconfirmed-days" name="rh[unconfirmed_account_days]" value="<?php echo esc_attr( (string) ( $s['unconfirmed_account_days'] ?? 3 ) ); ?>" />
+							<p class="description"><?php esc_html_e( 'Delete an unconfirmed guest account this many days after it is created. Default is 3 days.', 'rentbyhosting' ); ?></p>
+						</td>
 					</tr>
 					<tr>
 						<th><?php esc_html_e( 'Calendar color', 'rentbyhosting' ); ?></th>

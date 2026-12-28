@@ -36,6 +36,7 @@ class NavMenu {
 		}
 
 		$items = self::remove_resort_suits( $items );
+		$items = self::keep_messages_item( $items, $args );
 
 		if ( ! self::is_homepage_menu( $args ) ) {
 			return $items;
@@ -116,6 +117,77 @@ class NavMenu {
 		$url   = strtolower( (string) ( $item->url ?? '' ) );
 		$hay   = $title . ' ' . $url;
 		return (bool) preg_match( '/resort[\s\-]*suit(e|es|s)?\b/', $hay );
+	}
+
+	/**
+	 * Keep the Messages item on the top menu for logged-out visitors.
+	 *
+	 * @param array $items Menu items.
+	 * @param mixed $args  wp_nav_menu args.
+	 * @return array
+	 */
+	private static function keep_messages_item( array $items, $args ): array {
+		if ( is_user_logged_in() || ! self::is_homepage_menu( $args ) ) {
+			return $items;
+		}
+
+		$page = self::messages_page();
+		if ( ! $page ) {
+			return $items;
+		}
+
+		$permalink = untrailingslashit( (string) get_permalink( $page ) );
+		foreach ( $items as $item ) {
+			$title = strtolower( trim( (string) ( $item->title ?? '' ) ) );
+			$url   = untrailingslashit( (string) ( $item->url ?? '' ) );
+			if ( 'messages' === $title || (int) ( $item->object_id ?? 0 ) === (int) $page->ID || $url === $permalink ) {
+				return $items;
+			}
+		}
+
+		$item = wp_setup_nav_menu_item( $page );
+		if ( ! $item ) {
+			return $items;
+		}
+
+		$order = 0;
+		foreach ( $items as $existing ) {
+			$order = max( $order, (int) ( $existing->menu_order ?? 0 ) );
+		}
+		$item->ID               = 910000 + (int) $page->ID;
+		$item->db_id            = $item->ID;
+		$item->menu_item_parent = 0;
+		$item->menu_order       = $order + 1;
+		$item->title            = __( 'Messages', 'rentbyhosting' );
+		$item->classes[]        = 'rh-messages-nav';
+		$items[]                = $item;
+
+		return $items;
+	}
+
+	/**
+	 * Published Messages page, if it exists.
+	 *
+	 * @return \WP_Post|null
+	 */
+	private static function messages_page() {
+		$pages = get_posts(
+			array(
+				'post_type'      => 'page',
+				'post_status'    => 'publish',
+				'posts_per_page' => 50,
+				'orderby'        => 'ID',
+				'order'          => 'ASC',
+			)
+		);
+		foreach ( $pages as $page ) {
+			$title = strtolower( trim( (string) $page->post_title ) );
+			$slug  = strtolower( (string) $page->post_name );
+			if ( 'messages' === $title || 'messages' === $slug || 'getmycode' === $slug ) {
+				return $page;
+			}
+		}
+		return null;
 	}
 
 	/**

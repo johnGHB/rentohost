@@ -20,9 +20,22 @@ class Messages {
 	 * Register the Messages page and form handling.
 	 */
 	public static function register(): void {
+		add_action( 'wp', array( __CLASS__, 'keep_public' ), -100 );
+		add_action( 'template_redirect', array( __CLASS__, 'keep_public' ), -100 );
 		add_action( 'template_redirect', array( __CLASS__, 'handle' ) );
 		add_filter( 'the_content', array( __CLASS__, 'replace_messages_page' ) );
 		add_action( 'delete_user', array( __CLASS__, 'delete_guest_conversation' ), 10, 1 );
+	}
+
+	/**
+	 * Keep the Messages page public so logged-out visitors still see the site menu.
+	 */
+	public static function keep_public(): void {
+		if ( is_user_logged_in() || ! self::is_messages_request() ) {
+			return;
+		}
+		self::remove_foreign_redirects( 'wp' );
+		self::remove_foreign_redirects( 'template_redirect' );
 	}
 
 	/**
@@ -140,6 +153,55 @@ class Messages {
 		$title = strtolower( trim( (string) $post->post_title ) );
 		$slug  = strtolower( (string) $post->post_name );
 		return 'messages' === $title || 'messages' === $slug || 'getmycode' === $slug;
+	}
+
+	/**
+	 * Whether the current request is for the Messages page.
+	 */
+	public static function is_messages_request(): bool {
+		if ( self::is_messages_page() ) {
+			return true;
+		}
+		$path = strtolower( trim( (string) wp_parse_url( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH ), '/' ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		return in_array( $path, array( 'messages', 'getmycode' ), true );
+	}
+
+	/**
+	 * Drop third-party login redirects on the public Messages page.
+	 *
+	 * @param string $hook Hook name.
+	 */
+	private static function remove_foreign_redirects( string $hook ): void {
+		global $wp_filter;
+
+		if ( empty( $wp_filter[ $hook ] ) || ! $wp_filter[ $hook ] instanceof \WP_Hook ) {
+			return;
+		}
+
+		foreach ( $wp_filter[ $hook ]->callbacks as $priority => $callbacks ) {
+			foreach ( $callbacks as $callback ) {
+				if ( self::is_allowed_callback( $callback['function'] ?? null ) ) {
+					continue;
+				}
+				remove_action( $hook, $callback['function'], (int) $priority );
+			}
+		}
+	}
+
+	/**
+	 * Whether a hook callback belongs to WordPress or this plugin.
+	 *
+	 * @param mixed $function Callback.
+	 */
+	private static function is_allowed_callback( $function ): bool {
+		if ( is_string( $function ) ) {
+			return 0 === strpos( $function, 'wp_' ) || 0 === strpos( $function, 'redirect_' ) || 0 === strpos( $function, 'rest_' ) || 0 === strpos( $function, '_wp_' );
+		}
+		if ( is_array( $function ) && isset( $function[0] ) ) {
+			$class = is_object( $function[0] ) ? get_class( $function[0] ) : (string) $function[0];
+			return 0 === strpos( $class, 'WP_' ) || 0 === strpos( $class, 'RentByHosting\\' );
+		}
+		return false;
 	}
 
 	/**

@@ -9,6 +9,7 @@ namespace RentByHosting\Admin;
 
 defined( 'ABSPATH' ) || exit;
 
+use RentByHosting\Frontend\Messages;
 use RentByHosting\Settings;
 use RentByHosting\Support\Dates;
 
@@ -82,6 +83,7 @@ class SettingsPage {
 		$current['max_nights'] = max( 0, (int) ( $current['max_nights'] ?? 180 ) );
 		$current['max_reservation_time'] = Dates::sanitize_reservation_time( (string) ( $posted['max_reservation_time'] ?? ( $current['max_reservation_time'] ?? '1y' ) ) );
 		$current['unconfirmed_account_days'] = max( 1, min( 365, (int) ( $current['unconfirmed_account_days'] ?? 3 ) ) );
+		$current['message_thread_retention'] = Messages::sanitize_thread_retention( (string) ( $posted['message_thread_retention'] ?? ( $current['message_thread_retention'] ?? '1y' ) ) );
 		if ( $current['max_nights'] > 0 && $current['max_nights'] < $current['min_nights'] ) {
 			$current['max_nights'] = $current['min_nights'];
 		}
@@ -106,6 +108,7 @@ class SettingsPage {
 		}
 
 		Settings::update( $current );
+		Messages::delete_old_threads();
 		add_settings_error( 'rh_settings', 'saved', __( 'Settings saved.', 'rentbyhosting' ), 'updated' );
 	}
 
@@ -190,6 +193,17 @@ class SettingsPage {
 						<td>
 							<input type="number" min="1" max="365" step="1" id="rh-unconfirmed-days" name="rh[unconfirmed_account_days]" value="<?php echo esc_attr( (string) ( $s['unconfirmed_account_days'] ?? 3 ) ); ?>" />
 							<p class="description"><?php esc_html_e( 'Delete an unconfirmed guest account this many days after it is created. Default is 3 days.', 'rentbyhosting' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th><label for="rh-message-thread-retention"><?php esc_html_e( 'Delete old message threads', 'rentbyhosting' ); ?></label></th>
+						<td>
+							<select id="rh-message-thread-retention" name="rh[message_thread_retention]">
+								<?php foreach ( Messages::thread_retention_choices() as $value => $label ) : ?>
+									<option value="<?php echo esc_attr( $value ); ?>" <?php selected( (string) ( $s['message_thread_retention'] ?? '1y' ), $value ); ?>><?php echo esc_html( $label ); ?></option>
+								<?php endforeach; ?>
+							</select>
+							<p class="description"><?php esc_html_e( 'Delete every Messages thread for all users that was started before this period. Default is 1 year.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
 					<tr>

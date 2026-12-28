@@ -237,6 +237,33 @@ class Store {
 	}
 
 	/**
+	 * Delete every thread started before the cutoff, for every user.
+	 *
+	 * @param string $cutoff MySQL datetime.
+	 */
+	public static function delete_threads_before( string $cutoff ): void {
+		global $wpdb;
+
+		$cutoff = trim( $cutoff );
+		if ( '' === $cutoff ) {
+			return;
+		}
+
+		$table = Schema::table( 'message_threads' );
+		$rows  = $wpdb->get_results(
+			$wpdb->prepare( "SELECT id FROM {$table} WHERE created_at < %s", $cutoff ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			ARRAY_A
+		);
+		if ( ! is_array( $rows ) ) {
+			return;
+		}
+
+		foreach ( $rows as $row ) {
+			self::delete_thread( (int) ( $row['id'] ?? 0 ) );
+		}
+	}
+
+	/**
 	 * Messages in a thread, oldest first.
 	 *
 	 * @param int $thread_id Thread ID.

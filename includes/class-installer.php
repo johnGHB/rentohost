@@ -336,6 +336,7 @@ class Installer {
 			'deposit_percent'        => 30,
 			'hold_minutes'           => 15,
 			'unconfirmed_account_days' => 3,
+			'message_thread_retention' => '1y',
 			'min_nights'             => 1,
 			'max_nights'             => 180,
 			'max_nights_default_ready' => 1,

@@ -30,6 +30,7 @@ class Messages {
 		add_action( 'delete_user', array( __CLASS__, 'delete_guest_conversation' ), 10, 1 );
 		add_action( 'wp_login', array( __CLASS__, 'start_login_thread' ), 10, 2 );
 		add_action( 'wp_logout', array( __CLASS__, 'discard_empty_threads' ), 10, 1 );
+		add_action( 'rh_expire_holds', array( __CLASS__, 'delete_old_threads' ) );
 	}
 
 	/**
@@ -127,6 +128,53 @@ class Messages {
 			return;
 		}
 		Store::delete_empty_threads( $user_id );
+	}
+
+	/**
+	 * Allowed ages before a Messages thread is deleted.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function thread_retention_choices(): array {
+		return array(
+			'1w' => __( '1 week', 'rentbyhosting' ),
+			'2w' => __( '2 weeks', 'rentbyhosting' ),
+			'1m' => __( '1 month', 'rentbyhosting' ),
+			'3m' => __( '3 months', 'rentbyhosting' ),
+			'6m' => __( '6 months', 'rentbyhosting' ),
+			'1y' => __( '1 year', 'rentbyhosting' ),
+			'2y' => __( '2 years', 'rentbyhosting' ),
+			'5y' => __( '5 years', 'rentbyhosting' ),
+		);
+	}
+
+	/**
+	 * Keep a thread retention value inside the allowed choices.
+	 *
+	 * @param string $value Posted value.
+	 */
+	public static function sanitize_thread_retention( string $value ): string {
+		$value = sanitize_key( $value );
+		return isset( self::thread_retention_choices()[ $value ] ) ? $value : '1y';
+	}
+
+	/**
+	 * Delete threads for every user that were started before the retention period.
+	 */
+	public static function delete_old_threads(): void {
+		$period = self::sanitize_thread_retention( (string) \RentByHosting\Settings::get( 'message_thread_retention', '1y' ) );
+		$modify = array(
+			'1w' => '-1 week',
+			'2w' => '-2 weeks',
+			'1m' => '-1 month',
+			'3m' => '-3 months',
+			'6m' => '-6 months',
+			'1y' => '-1 year',
+			'2y' => '-2 years',
+			'5y' => '-5 years',
+		);
+		$cutoff = ( new \DateTimeImmutable( current_time( 'mysql' ), wp_timezone() ) )->modify( $modify[ $period ] );
+		Store::delete_threads_before( $cutoff->format( 'Y-m-d H:i:s' ) );
 	}
 
 	/**

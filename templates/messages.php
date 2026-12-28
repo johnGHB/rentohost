@@ -80,6 +80,15 @@ use RentByHosting\Frontend\Messages;
 						<?php endforeach; ?>
 					<?php endif; ?>
 				</div>
+				<form class="rh-message-new" method="post" action="<?php echo esc_url( $page_url ) . '#rh-messages-board'; ?>">
+					<input type="hidden" name="rh_message_action" value="new_thread" />
+					<?php if ( $selected ) : ?>
+						<input type="hidden" name="rh_thread_id" value="<?php echo (int) $selected['id']; ?>" />
+						<input type="hidden" name="rh_guest_id" value="<?php echo (int) ( $selected['guest_user_id'] ?? 0 ); ?>" />
+					<?php endif; ?>
+					<?php wp_nonce_field( 'rh_new_thread', 'rh_new_thread_nonce' ); ?>
+					<button type="submit" class="rh-btn rh-btn-primary"><?php esc_html_e( 'New thread', 'rentbyhosting' ); ?></button>
+				</form>
 			</aside>
 			<section class="rh-message-conversation">
 				<?php if ( ! $selected ) : ?>

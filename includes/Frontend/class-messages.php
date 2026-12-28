@@ -315,6 +315,7 @@ class Messages {
 	 */
 	public static function handle(): void {
 		self::start_guest_thread();
+		self::start_new_thread();
 
 		if ( empty( $_POST['rh_message_action'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
 			return;
@@ -549,6 +550,49 @@ class Messages {
 	}
 
 	/**
+	 * Create a new thread and conversation for the current viewer.
+	 */
+	private static function start_new_thread(): void {
+		if ( empty( $_POST['rh_message_action'] ) || 'new_thread' !== sanitize_key( wp_unslash( $_POST['rh_message_action'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			return;
+		}
+		if ( ! is_user_logged_in() ) {
+			self::redirect( 0, 'login' );
+		}
+
+		$nonce = sanitize_text_field( wp_unslash( $_POST['rh_new_thread_nonce'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( ! wp_verify_nonce( $nonce, 'rh_new_thread' ) ) {
+			self::redirect( 0, 'session' );
+		}
+
+		$is_admin  = current_user_can( 'manage_options' );
+		$viewer_id = get_current_user_id();
+		$guest_id  = $viewer_id;
+		if ( $is_admin ) {
+			$guest_id = isset( $_POST['rh_guest_id'] ) ? (int) $_POST['rh_guest_id'] : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			if ( $guest_id <= 0 ) {
+				$thread_id = isset( $_POST['rh_thread_id'] ) ? (int) $_POST['rh_thread_id'] : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+				$current   = Store::thread( $thread_id );
+				$guest_id  = (int) ( $current['guest_user_id'] ?? 0 );
+			}
+			if ( $guest_id <= 0 || ! self::is_message_guest( $guest_id ) ) {
+				self::redirect( 0, 'guest' );
+			}
+		}
+
+		$thread = Store::latest_empty_guest_thread( $guest_id );
+		if ( ! $thread ) {
+			$thread = Store::create_guest_thread( $guest_id, self::user_display_name( $guest_id ) );
+		}
+		if ( ! $thread ) {
+			self::redirect( 0, 'failed' );
+		}
+
+		update_user_meta( $viewer_id, 'rh_last_message_thread', (int) $thread['id'] );
+		self::redirect( (int) $thread['id'], '' );
+	}
+
+	/**
 	 * Whether this user can be messaged as a guest.
 	 *
 	 * @param int $user_id User ID.
@@ -691,6 +735,7 @@ class Messages {
 			'file'    => __( 'Choose a photo or video.', 'rentbyhosting' ),
 			'empty'   => __( 'Write a message or add a photo or video.', 'rentbyhosting' ),
 			'failed'  => __( 'Could not send the message. Please try again.', 'rentbyhosting' ),
+			'guest'   => __( 'Search for a user to start a new conversation.', 'rentbyhosting' ),
 		);
 		return $map[ $code ] ?? '';
 	}

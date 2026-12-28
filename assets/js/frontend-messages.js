@@ -59,6 +59,11 @@
 		searchForm.addEventListener('submit', rememberScroll);
 	}
 
+	var newThreadForm = document.querySelector('.rh-message-new');
+	if (newThreadForm) {
+		newThreadForm.addEventListener('submit', rememberScroll);
+	}
+
 	var file = document.getElementById('rh-message-file');
 	var name = document.getElementById('rh-message-file-name');
 	if (file && name) {

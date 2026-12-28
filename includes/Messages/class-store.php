@@ -136,6 +136,21 @@ class Store {
 	}
 
 	/**
+	 * Newest blank thread for a guest, if one exists.
+	 *
+	 * @param int $user_id Guest user ID.
+	 * @return array<string, mixed>|null
+	 */
+	public static function latest_empty_guest_thread( int $user_id ): ?array {
+		foreach ( self::threads( $user_id, false ) as $thread ) {
+			if ( self::thread_is_empty( (int) ( $thread['id'] ?? 0 ) ) ) {
+				return $thread;
+			}
+		}
+		return null;
+	}
+
+	/**
 	 * Delete every guest thread, its messages, and message attachments.
 	 *
 	 * @param int $user_id Guest user ID.

@@ -1006,6 +1006,14 @@ span.rh-review-unit {
 	min-height: 0;
 	background: #fff;
 }
+.rh-message-new {
+	padding: 12px;
+	border-top: 1px solid var(--rh-message-line);
+	background: #fff;
+}
+.rh-message-new .rh-btn {
+	width: 100%;
+}
 .rh-message-search-result {
 	display: block;
 	padding: 12px 14px;

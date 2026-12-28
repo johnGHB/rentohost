@@ -52,7 +52,7 @@ class CouponsPage {
 				<?php wp_nonce_field( 'rh_save_coupons' ); ?>
 				<input type="hidden" name="rh_save_coupons" value="1" />
 
-				<p class="description"><?php esc_html_e( 'Create coupon codes that guests can apply at checkout. Each coupon can take a percent or a fixed amount from the stay subtotal only. Fees, taxes, and Stripe or PayPal transaction fees stay the same. New coupons start at 10%. Each coupon stays valid for a period of time from the day it is added, or until a future date.', 'rentbyhosting' ); ?></p>
+				<p class="description"><?php esc_html_e( 'Create coupon codes that guests can apply at checkout. Each coupon can take a percent or a fixed amount from the stay subtotal only. Fees, taxes, and Stripe or PayPal transaction fees stay the same. New coupons start at 10%. Each coupon stays valid for a period of time from the day it is added, until a future date, or for a date range.', 'rentbyhosting' ); ?></p>
 				<?php
 				$coupons = Coupons::all();
 				if ( empty( $coupons ) ) {
@@ -65,6 +65,7 @@ class CouponsPage {
 							'expiry_type'      => 'period',
 							'period'           => 1,
 							'period_unit'      => 'months',
+							'starts_on'        => '',
 							'expires_on'       => '',
 							'created_at'       => '',
 						),
@@ -91,6 +92,7 @@ class CouponsPage {
 							'expiry_type'      => 'period',
 							'period'           => 1,
 							'period_unit'      => 'months',
+							'starts_on'        => '',
 							'expires_on'       => '',
 							'created_at'       => '',
 						)
@@ -117,6 +119,9 @@ class CouponsPage {
 			'months' => __( 'months', 'rentbyhosting' ),
 		);
 		$type          = (string) ( $coupon['expiry_type'] ?? 'period' );
+		if ( ! in_array( $type, array( 'period', 'date', 'range' ), true ) ) {
+			$type = 'period';
+		}
 		$discount_type = (string) ( $coupon['discount_type'] ?? 'percent' );
 		if ( ! in_array( $discount_type, array( 'percent', 'fixed' ), true ) ) {
 			$discount_type = 'percent';
@@ -159,6 +164,7 @@ class CouponsPage {
 				<select class="rh-coupon-expiry-type" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][expiry_type]">
 					<option value="period" <?php selected( $type, 'period' ); ?>><?php esc_html_e( 'Period of time', 'rentbyhosting' ); ?></option>
 					<option value="date" <?php selected( $type, 'date' ); ?>><?php esc_html_e( 'Future date', 'rentbyhosting' ); ?></option>
+					<option value="range" <?php selected( $type, 'range' ); ?>><?php esc_html_e( 'Date range', 'rentbyhosting' ); ?></option>
 				</select>
 			</label>
 			<span class="rh-coupon-period" <?php echo 'period' === $type ? '' : 'hidden'; ?>>
@@ -170,11 +176,21 @@ class CouponsPage {
 				</select>
 			</span>
 			<span class="rh-coupon-date" <?php echo 'date' === $type ? '' : 'hidden'; ?>>
-				<input type="date" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][expires_on]" value="<?php echo esc_attr( (string) ( $coupon['expires_on'] ?? '' ) ); ?>" <?php disabled( 'date' !== $type ); ?> />
+				<input type="date" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][expires_on]" value="<?php echo esc_attr( 'date' === $type ? (string) ( $coupon['expires_on'] ?? '' ) : '' ); ?>" <?php disabled( 'date' !== $type ); ?> />
 			</span>
 			<span class="rh-coupon-start" <?php echo 'period' === $type ? '' : 'hidden'; ?>>
 				<span class="rh-coupon-start-label"><?php esc_html_e( 'Start date', 'rentbyhosting' ); ?></span>
 				<span class="rh-coupon-start-date"><?php echo esc_html( $start_date ); ?></span>
+			</span>
+			<span class="rh-coupon-range" <?php echo 'range' === $type ? '' : 'hidden'; ?>>
+				<label>
+					<?php esc_html_e( 'Start date', 'rentbyhosting' ); ?>
+					<input type="date" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][starts_on]" value="<?php echo esc_attr( (string) ( $coupon['starts_on'] ?? '' ) ); ?>" <?php disabled( 'range' !== $type ); ?> />
+				</label>
+				<label>
+					<?php esc_html_e( 'End date', 'rentbyhosting' ); ?>
+					<input type="date" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][expires_on]" value="<?php echo esc_attr( 'range' === $type ? (string) ( $coupon['expires_on'] ?? '' ) : '' ); ?>" <?php disabled( 'range' !== $type ); ?> />
+				</label>
 			</span>
 			<button type="button" class="button rh-remove-coupon"><?php esc_html_e( 'Remove', 'rentbyhosting' ); ?></button>
 		</div>

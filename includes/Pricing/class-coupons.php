@@ -75,7 +75,7 @@ class Coupons {
 			}
 
 			$type = sanitize_key( (string) ( $row['expiry_type'] ?? 'period' ) );
-			if ( ! in_array( $type, array( 'period', 'date' ), true ) ) {
+			if ( ! in_array( $type, array( 'period', 'date', 'range' ), true ) ) {
 				$type = 'period';
 			}
 
@@ -85,8 +85,12 @@ class Coupons {
 			}
 
 			$period     = max( 1, (int) ( $row['period'] ?? 1 ) );
+			$starts_on  = sanitize_text_field( (string) ( $row['starts_on'] ?? '' ) );
 			$expires_on = sanitize_text_field( (string) ( $row['expires_on'] ?? '' ) );
 			if ( 'date' === $type && ! self::valid_date( $expires_on ) ) {
+				continue;
+			}
+			if ( 'range' === $type && ( ! self::valid_date( $starts_on ) || ! self::valid_date( $expires_on ) || $starts_on > $expires_on ) ) {
 				continue;
 			}
 
@@ -107,7 +111,8 @@ class Coupons {
 				'expiry_type'      => $type,
 				'period'           => $period,
 				'period_unit'      => $unit,
-				'expires_on'       => 'date' === $type ? $expires_on : '',
+				'starts_on'        => 'range' === $type ? $starts_on : '',
+				'expires_on'       => in_array( $type, array( 'date', 'range' ), true ) ? $expires_on : '',
 				'created_at'       => $created,
 			);
 		}
@@ -195,6 +200,17 @@ class Coupons {
 			}
 			$end = \DateTimeImmutable::createFromFormat( 'Y-m-d H:i:s', $date . ' 23:59:59', wp_timezone() );
 			return $end && $now <= $end;
+		}
+
+		if ( 'range' === $type ) {
+			$starts_on  = (string) ( $coupon['starts_on'] ?? '' );
+			$expires_on = (string) ( $coupon['expires_on'] ?? '' );
+			if ( ! self::valid_date( $starts_on ) || ! self::valid_date( $expires_on ) || $starts_on > $expires_on ) {
+				return false;
+			}
+			$start = \DateTimeImmutable::createFromFormat( 'Y-m-d H:i:s', $starts_on . ' 00:00:00', wp_timezone() );
+			$end   = \DateTimeImmutable::createFromFormat( 'Y-m-d H:i:s', $expires_on . ' 23:59:59', wp_timezone() );
+			return $start && $end && $now >= $start && $now <= $end;
 		}
 
 		$created = (string) ( $coupon['created_at'] ?? '' );

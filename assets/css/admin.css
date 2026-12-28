@@ -458,10 +458,14 @@
 }
 .rh-admin .rh-coupon-period,
 .rh-admin .rh-coupon-date,
-.rh-admin .rh-coupon-start {
+.rh-admin .rh-coupon-start,
+.rh-admin .rh-coupon-range {
 	display: flex;
 	align-items: center;
 	gap: 8px;
+}
+.rh-admin .rh-coupon-range {
+	align-items: flex-end;
 }
 .rh-admin .rh-coupon-start {
 	flex-direction: column;
@@ -487,6 +491,7 @@
 .rh-admin .rh-coupon-period[hidden],
 .rh-admin .rh-coupon-date[hidden],
 .rh-admin .rh-coupon-start[hidden],
+.rh-admin .rh-coupon-range[hidden],
 .rh-admin .rh-coupon-percent[hidden],
 .rh-admin .rh-coupon-fixed[hidden] {
 	display: none;

@@ -104,18 +104,26 @@
 			var period = row.querySelector('.rh-coupon-period');
 			var date = row.querySelector('.rh-coupon-date');
 			var start = row.querySelector('.rh-coupon-start');
-			var isDate = type && type.value === 'date';
+			var range = row.querySelector('.rh-coupon-range');
+			var value = type ? type.value : 'period';
+			var isPeriod = value === 'period';
+			var isDate = value === 'date';
+			var isRange = value === 'range';
 			if (period) {
-				period.hidden = isDate;
+				period.hidden = !isPeriod;
 			}
 			if (date) {
 				date.hidden = !isDate;
 			}
 			if (start) {
-				start.hidden = isDate;
+				start.hidden = !isPeriod;
 			}
-			setCouponGroupEnabled(period, !isDate);
+			if (range) {
+				range.hidden = !isRange;
+			}
+			setCouponGroupEnabled(period, isPeriod);
 			setCouponGroupEnabled(date, isDate);
+			setCouponGroupEnabled(range, isRange);
 		}
 		function syncCouponDiscount(row) {
 			if (!row) {

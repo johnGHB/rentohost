@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.120
+Stable tag: 1.3.121
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -34,7 +34,7 @@ RentByHosting manages each condo unit as a bookable listing.
 * Text and image shortcodes `[rbh_text_image]` and `[rbh_image_text]` for homepage-style two-column text and image blocks, with media library image selection
 * Contact shortcode `[rbh_contact]` for a first name, last name, email, and message form that emails the admin
 * Cancellation rules on the Cancellations submenu for return percentages if cancelled within or prior to a period since reservation or before check-in
-* Coupon codes on the Coupons submenu with a percent or fixed stay-subtotal discount and a period of time or future expiry date
+* Coupon codes on the Coupons submenu with a percent or fixed stay-subtotal discount and a period of time, future expiry date, or date range
 * Gutenberg blocks and Elementor widgets
 * REST API under `/wp-json/rentbyhosting/v1/`
 
@@ -63,6 +63,9 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.121 =
+* Add a Date range option on Coupons so a code is valid from a start date through an end date
 
 = 1.3.120 =
 * Move Cancellation and Coupons from Settings to their own submenus below Fees & Add-ons

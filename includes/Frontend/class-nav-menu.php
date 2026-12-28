@@ -21,6 +21,47 @@ class NavMenu {
 	 */
 	public static function register(): void {
 		add_filter( 'wp_nav_menu_objects', array( __CLASS__, 'filter_items' ), 10, 2 );
+		add_action( 'wp_logout', array( __CLASS__, 'purge_page_caches' ) );
+		add_action( 'init', array( __CLASS__, 'maybe_purge_page_caches' ), 20 );
+	}
+
+	/**
+	 * Clear cached public pages after a plugin update so logged-out menus stay current.
+	 */
+	public static function maybe_purge_page_caches(): void {
+		$stored = (string) get_option( 'rh_menu_cache_version', '' );
+		if ( $stored === (string) RENTBYHOSTING_VERSION ) {
+			return;
+		}
+		self::purge_page_caches();
+		update_option( 'rh_menu_cache_version', (string) RENTBYHOSTING_VERSION, false );
+	}
+
+	/**
+	 * Ask common page caches to drop stored public HTML.
+	 */
+	public static function purge_page_caches(): void {
+		if ( function_exists( 'wp_cache_clear_cache' ) ) {
+			wp_cache_clear_cache();
+		}
+		if ( function_exists( 'rocket_clean_domain' ) ) {
+			rocket_clean_domain();
+		}
+		if ( function_exists( 'w3tc_flush_all' ) ) {
+			w3tc_flush_all();
+		}
+		if ( function_exists( 'sg_cachepress_purge_cache' ) ) {
+			sg_cachepress_purge_cache();
+		}
+		if ( class_exists( '\LiteSpeed\Purge' ) && method_exists( '\LiteSpeed\Purge', 'purge_all' ) ) {
+			\LiteSpeed\Purge::purge_all();
+		}
+		do_action( 'litespeed_purge_all' );
+		do_action( 'cache_enabler_clear_complete_cache' );
+		do_action( 'ce_clear_cache' );
+		if ( function_exists( 'wp_cache_flush' ) ) {
+			wp_cache_flush();
+		}
 	}
 
 	/**
@@ -37,6 +78,7 @@ class NavMenu {
 
 		$items = self::remove_resort_suits( $items );
 		$items = self::keep_messages_item( $items, $args );
+		$items = self::place_messages_item( $items );
 
 		if ( ! self::is_homepage_menu( $args ) ) {
 			return $items;
@@ -127,7 +169,7 @@ class NavMenu {
 	 * @return array
 	 */
 	private static function keep_messages_item( array $items, $args ): array {
-		if ( is_user_logged_in() || ! self::is_homepage_menu( $args ) ) {
+		if ( is_user_logged_in() || ! self::is_site_menu( $items, $args ) ) {
 			return $items;
 		}
 
@@ -136,13 +178,8 @@ class NavMenu {
 			return $items;
 		}
 
-		$permalink = untrailingslashit( (string) get_permalink( $page ) );
-		foreach ( $items as $item ) {
-			$title = strtolower( trim( (string) ( $item->title ?? '' ) ) );
-			$url   = untrailingslashit( (string) ( $item->url ?? '' ) );
-			if ( 'messages' === $title || (int) ( $item->object_id ?? 0 ) === (int) $page->ID || $url === $permalink ) {
-				return $items;
-			}
+		if ( self::menu_has_messages( $items, $page ) ) {
+			return $items;
 		}
 
 		$item = wp_setup_nav_menu_item( $page );
@@ -166,16 +203,88 @@ class NavMenu {
 	}
 
 	/**
+	 * Keep Messages immediately before My Account on the top menu.
+	 *
+	 * @param array $items Menu items.
+	 * @return array
+	 */
+	private static function place_messages_item( array $items ): array {
+		$messages = null;
+		$account  = null;
+		foreach ( $items as $index => $item ) {
+			$title = strtolower( trim( (string) ( $item->title ?? '' ) ) );
+			if ( null === $messages && 'messages' === $title ) {
+				$messages = $index;
+			}
+			if ( null === $account && in_array( $title, array( 'my account', 'account' ), true ) ) {
+				$account = $index;
+			}
+		}
+		if ( null === $messages || null === $account || $messages < $account ) {
+			return $items;
+		}
+
+		$item = $items[ $messages ];
+		array_splice( $items, $messages, 1 );
+		array_splice( $items, $account, 0, array( $item ) );
+		return array_values( $items );
+	}
+
+	/**
+	 * Whether this menu is the site header menu.
+	 *
+	 * @param array $items Menu items.
+	 * @param mixed $args  wp_nav_menu args.
+	 */
+	private static function is_site_menu( array $items, $args ): bool {
+		if ( self::is_homepage_menu( $args ) ) {
+			return true;
+		}
+		foreach ( $items as $item ) {
+			$title = strtolower( trim( (string) ( $item->title ?? '' ) ) );
+			if ( in_array( $title, array( 'home', 'my account', 'guest comments', 'guest reviews' ), true ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether the menu already includes Messages.
+	 *
+	 * @param array    $items Menu items.
+	 * @param \WP_Post $page  Messages page.
+	 */
+	private static function menu_has_messages( array $items, $page ): bool {
+		$permalink = untrailingslashit( (string) get_permalink( $page ) );
+		foreach ( $items as $item ) {
+			$title = strtolower( trim( (string) ( $item->title ?? '' ) ) );
+			$url   = untrailingslashit( (string) ( $item->url ?? '' ) );
+			if ( 'messages' === $title || (int) ( $item->object_id ?? 0 ) === (int) $page->ID || $url === $permalink ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Published Messages page, if it exists.
 	 *
 	 * @return \WP_Post|null
 	 */
 	private static function messages_page() {
+		foreach ( array( 'getmycode', 'messages' ) as $slug ) {
+			$page = get_page_by_path( $slug );
+			if ( $page instanceof \WP_Post && in_array( $page->post_status, array( 'publish', 'private' ), true ) ) {
+				return $page;
+			}
+		}
+
 		$pages = get_posts(
 			array(
 				'post_type'      => 'page',
-				'post_status'    => 'publish',
-				'posts_per_page' => 50,
+				'post_status'    => array( 'publish', 'private' ),
+				'posts_per_page' => 100,
 				'orderby'        => 'ID',
 				'order'          => 'ASC',
 			)
@@ -188,6 +297,17 @@ class NavMenu {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Public Messages URL for the logged-out menu fallback.
+	 */
+	public static function messages_url(): string {
+		$page = self::messages_page();
+		if ( $page ) {
+			return (string) get_permalink( $page );
+		}
+		return home_url( '/getmycode/' );
 	}
 
 	/**

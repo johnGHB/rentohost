@@ -21,6 +21,25 @@ class Assets {
 	 */
 	public static function register(): void {
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'maybe_enqueue' ) );
+		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_menu' ) );
+	}
+
+	/**
+	 * Keep the public menu script available on every front-end page.
+	 */
+	public static function enqueue_menu(): void {
+		if ( is_admin() ) {
+			return;
+		}
+		wp_enqueue_script( 'rh-menu', RENTBYHOSTING_URL . 'assets/js/frontend-menu.js', array(), RENTBYHOSTING_VERSION, true );
+		wp_localize_script(
+			'rh-menu',
+			'rhMenu',
+			array(
+				'messagesUrl'   => esc_url_raw( NavMenu::messages_url() ),
+				'messagesLabel' => __( 'Messages', 'rentbyhosting' ),
+			)
+		);
 	}
 
 	/**

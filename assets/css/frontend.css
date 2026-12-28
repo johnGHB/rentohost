@@ -1,3 +1,22 @@
+/* Homepage pending reservation link, placed below the home menu. */
+.rh-pending-home {
+	margin: 8px 0 0;
+	padding: 6px 12px;
+	text-align: center;
+}
+.rh-pending-home[hidden] {
+	display: none !important;
+}
+.rh-pending-home-link {
+	font-weight: 700;
+	text-decoration: underline;
+	animation: rh-pending-blink 0.8s steps(1, end) infinite;
+}
+@keyframes rh-pending-blink {
+	0% { color: #d00000; }
+	50% { color: #0057d9; }
+}
+
 /* RentByHosting front-end — style-isolated under .rh-app */
 .rh-app {
 	--rh-navy: #1b365d;

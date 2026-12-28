@@ -1385,6 +1385,30 @@
 				openAccountCheckout(root, btn.getAttribute('data-code') || '');
 			});
 		});
+		var payCode = '';
+		try {
+			payCode = new URLSearchParams(window.location.search).get('rh_pay') || '';
+		} catch (err) {
+			payCode = '';
+		}
+		if (payCode) {
+			openAccountCheckout(root, payCode);
+		}
+	}
+
+	function placePendingBanner() {
+		var banner = document.getElementById('rh-pending-home');
+		if (!banner) {
+			return;
+		}
+		var menu = document.querySelector('.header-bar') ||
+			document.querySelector('nav.top-navigation-right') ||
+			document.querySelector('#masthead .main-navigation') ||
+			document.querySelector('#masthead');
+		if (menu && menu.parentNode) {
+			menu.parentNode.insertBefore(banner, menu.nextSibling);
+		}
+		banner.hidden = false;
 	}
 
 	function bindConfirm(root) {
@@ -1428,6 +1452,7 @@
 		document.querySelectorAll('[data-rh-wizard="search"]').forEach(bindSearch);
 		document.querySelectorAll('[data-rh-wizard="confirm"]').forEach(bindConfirm);
 		document.querySelectorAll('.rh-account').forEach(bindAccount);
+		placePendingBanner();
 		handleAbandonedGateway(false);
 	});
 	window.addEventListener('pageshow', function (ev) {

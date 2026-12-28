@@ -179,6 +179,51 @@ class Accounts {
 	}
 
 	/**
+	 * Newest pending reservation for the logged-in guest, or null.
+	 *
+	 * @return array<string, mixed>|null
+	 */
+	public static function latest_pending_for_current_user(): ?array {
+		if ( ! is_user_logged_in() ) {
+			return null;
+		}
+
+		$latest = null;
+		foreach ( self::reservations_for_user( wp_get_current_user() ) as $row ) {
+			if ( 'pending' !== (string) ( $row['status'] ?? '' ) ) {
+				continue;
+			}
+			if ( null === $latest || (int) ( $row['id'] ?? 0 ) > (int) ( $latest['id'] ?? 0 ) ) {
+				$latest = $row;
+			}
+		}
+
+		return $latest;
+	}
+
+	/**
+	 * Public URL of the page that contains the account shortcode.
+	 */
+	public static function page_url(): string {
+		$pages = get_posts(
+			array(
+				'post_type'      => 'page',
+				'post_status'    => 'publish',
+				'posts_per_page' => 50,
+				'orderby'        => 'ID',
+				'order'          => 'ASC',
+			)
+		);
+		foreach ( $pages as $page ) {
+			if ( $page instanceof \WP_Post && has_shortcode( (string) $page->post_content, 'rbh_account' ) ) {
+				return (string) get_permalink( $page );
+			}
+		}
+
+		return home_url( '/my-account/' );
+	}
+
+	/**
 	 * Notice text for the current account request.
 	 *
 	 * @return array{type:string,text:string}|null

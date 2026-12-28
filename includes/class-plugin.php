@@ -24,6 +24,7 @@ use RentByHosting\Frontend\Blocks;
 use RentByHosting\Frontend\Elementor;
 use RentByHosting\Frontend\MediaText;
 use RentByHosting\Frontend\NavMenu;
+use RentByHosting\Frontend\PendingBanner;
 use RentByHosting\Frontend\Shortcodes;
 use RentByHosting\Frontend\Templates;
 use RentByHosting\Notifications\Mailer;
@@ -63,6 +64,7 @@ final class Plugin {
 		CondoUnit::register();
 		Reservations::register();
 		NavMenu::register();
+		PendingBanner::register();
 		Admin::register();
 		Controller::register();
 		Blocks::register();

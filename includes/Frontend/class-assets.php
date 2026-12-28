@@ -30,7 +30,7 @@ class Assets {
 		if ( is_admin() ) {
 			return;
 		}
-		$load = is_singular( 'rh_condo_unit' ) || get_query_var( 'rh_confirmation' ) || Templates::is_confirmation_request() || \RentByHosting\Payments\Venmo::is_handoff_request();
+		$load = is_singular( 'rh_condo_unit' ) || get_query_var( 'rh_confirmation' ) || Templates::is_confirmation_request() || \RentByHosting\Payments\Venmo::is_handoff_request() || PendingBanner::should_show();
 		if ( ! $load && is_singular() ) {
 			$post = get_post();
 			if ( $post && (

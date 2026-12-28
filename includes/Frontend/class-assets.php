@@ -31,6 +31,7 @@ class Assets {
 		if ( is_admin() ) {
 			return;
 		}
+		wp_enqueue_style( 'rh-menu', RENTBYHOSTING_URL . 'assets/css/frontend-menu.css', array(), RENTBYHOSTING_VERSION );
 		wp_enqueue_script( 'rh-menu', RENTBYHOSTING_URL . 'assets/js/frontend-menu.js', array(), RENTBYHOSTING_VERSION, true );
 		wp_localize_script(
 			'rh-menu',
@@ -38,6 +39,9 @@ class Assets {
 			array(
 				'messagesUrl'   => esc_url_raw( NavMenu::messages_url() ),
 				'messagesLabel' => __( 'Messages', 'rentbyhosting' ),
+				'loggedIn'      => is_user_logged_in(),
+				'unreadRest'    => esc_url_raw( rest_url( 'rentbyhosting/v1/messages-unread' ) ),
+				'nonce'         => wp_create_nonce( 'wp_rest' ),
 			)
 		);
 	}

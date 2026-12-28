@@ -1,0 +1,7 @@
+.menu-item.rh-messages-nav.is-unread > a,
+.menu-item.rh-messages-nav.is-unread > a .menu-text,
+.menu-item.is-unread.rh-messages-nav > a,
+#top-navigation-right .menu-item.rh-messages-nav.is-unread > a,
+#top-navigation-right-mobile .menu-item.rh-messages-nav.is-unread > a {
+	color: #c00 !important;
+}

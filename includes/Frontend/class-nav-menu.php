@@ -9,6 +9,7 @@ namespace RentByHosting\Frontend;
 
 defined( 'ABSPATH' ) || exit;
 
+use RentByHosting\Messages\Store;
 use RentByHosting\PostTypes\CondoUnit;
 
 /**
@@ -79,6 +80,7 @@ class NavMenu {
 		$items = self::remove_resort_suits( $items );
 		$items = self::keep_messages_item( $items, $args );
 		$items = self::place_messages_item( $items );
+		$items = self::mark_unread_messages_item( $items );
 
 		if ( ! self::is_homepage_menu( $args ) ) {
 			return $items;
@@ -200,6 +202,57 @@ class NavMenu {
 		$items[]                = $item;
 
 		return $items;
+	}
+
+	/**
+	 * Highlight the Messages menu item while the viewer has unread messages.
+	 *
+	 * @param array $items Menu items.
+	 * @return array
+	 */
+	private static function mark_unread_messages_item( array $items ): array {
+		if ( ! is_user_logged_in() ) {
+			return $items;
+		}
+
+		$page    = self::messages_page();
+		$unread  = Store::has_unread( get_current_user_id(), current_user_can( 'manage_options' ) );
+		foreach ( $items as $item ) {
+			if ( ! self::is_messages_nav_item( $item, $page ) ) {
+				continue;
+			}
+			$classes = isset( $item->classes ) && is_array( $item->classes ) ? $item->classes : array();
+			$classes[] = 'rh-messages-nav';
+			if ( $unread ) {
+				$classes[] = 'is-unread';
+			} else {
+				$classes = array_values( array_diff( $classes, array( 'is-unread' ) ) );
+			}
+			$item->classes = array_values( array_unique( $classes ) );
+		}
+
+		return $items;
+	}
+
+	/**
+	 * Whether this menu item is the Messages page.
+	 *
+	 * @param object        $item Menu item.
+	 * @param \WP_Post|null $page Messages page.
+	 */
+	private static function is_messages_nav_item( $item, $page ): bool {
+		$title = strtolower( trim( (string) ( $item->title ?? '' ) ) );
+		$url   = untrailingslashit( (string) ( $item->url ?? '' ) );
+		if ( 'messages' === $title ) {
+			return true;
+		}
+		if ( $page && (int) ( $item->object_id ?? 0 ) === (int) $page->ID ) {
+			return true;
+		}
+		if ( $page && $url === untrailingslashit( (string) get_permalink( $page ) ) ) {
+			return true;
+		}
+		return false !== strpos( $url, '/getmycode' );
 	}
 
 	/**

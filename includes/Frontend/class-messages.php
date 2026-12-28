@@ -22,6 +22,7 @@ class Messages {
 	public static function register(): void {
 		add_action( 'wp', array( __CLASS__, 'keep_public' ), -100 );
 		add_action( 'template_redirect', array( __CLASS__, 'keep_public' ), -100 );
+		add_action( 'template_redirect', array( __CLASS__, 'mark_viewed_read' ), 5 );
 		add_action( 'template_redirect', array( __CLASS__, 'handle' ) );
 		add_filter( 'the_content', array( __CLASS__, 'replace_messages_page' ) );
 		add_action( 'delete_user', array( __CLASS__, 'delete_guest_conversation' ), 10, 1 );
@@ -220,6 +221,42 @@ class Messages {
 			return 0 === strpos( $class, 'WP_' ) || 0 === strpos( $class, 'RentByHosting\\' );
 		}
 		return false;
+	}
+
+	/**
+	 * Mark the open conversation read before the header menu is rendered.
+	 */
+	public static function mark_viewed_read(): void {
+		if ( ! is_user_logged_in() || ! self::is_messages_request() ) {
+			return;
+		}
+
+		$is_admin  = current_user_can( 'manage_options' );
+		$viewer_id = get_current_user_id();
+		if ( ! $is_admin ) {
+			$profile = Accounts::current_profile();
+			Store::ensure_guest_thread( $viewer_id, (string) ( $profile['name'] ?? '' ) );
+		}
+
+		$selected = self::selected_thread( Store::threads( $viewer_id, $is_admin ), $viewer_id, $is_admin );
+		if ( ! $selected ) {
+			return;
+		}
+
+		Store::mark_read( (int) $selected['id'], $is_admin );
+		update_user_meta( $viewer_id, 'rh_last_message_thread', (int) $selected['id'] );
+	}
+
+	/**
+	 * Whether the current viewer still has unread messages.
+	 */
+	public static function rest_unread(): \WP_REST_Response {
+		$is_admin = current_user_can( 'manage_options' );
+		return rest_ensure_response(
+			array(
+				'unread' => Store::has_unread( get_current_user_id(), $is_admin ),
+			)
+		);
 	}
 
 	/**

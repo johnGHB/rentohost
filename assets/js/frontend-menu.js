@@ -7,10 +7,14 @@
 
 	function menuHasMessages(menu) {
 		return Array.prototype.some.call(menu.querySelectorAll('a'), function (link) {
-			var text = (link.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
-			var href = (link.getAttribute('href') || '').toLowerCase();
-			return text === 'messages' || href.indexOf('getmycode') !== -1 || /\/messages\/?$/.test(href);
+			return isMessagesLink(link);
 		});
+	}
+
+	function isMessagesLink(link) {
+		var text = (link.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+		var href = (link.getAttribute('href') || '').toLowerCase();
+		return text === 'messages' || href.indexOf('getmycode') !== -1 || /\/messages\/?$/.test(href);
 	}
 
 	function accountItem(menu) {
@@ -45,8 +49,41 @@
 		}
 	}
 
+	function messagesItems() {
+		return Array.prototype.filter.call(document.querySelectorAll('.menu-item'), function (item) {
+			var link = item.querySelector('a');
+			return link && isMessagesLink(link);
+		});
+	}
+
+	function setUnread(unread) {
+		messagesItems().forEach(function (item) {
+			item.classList.add('rh-messages-nav');
+			item.classList.toggle('is-unread', !!unread);
+		});
+	}
+
+	function refreshUnread() {
+		if (!cfg.loggedIn || !cfg.unreadRest) {
+			setUnread(false);
+			return;
+		}
+		fetch(cfg.unreadRest, {
+			credentials: 'same-origin',
+			headers: { 'X-WP-Nonce': cfg.nonce || '' }
+		}).then(function (response) {
+			if (!response.ok) {
+				throw new Error('unread');
+			}
+			return response.json();
+		}).then(function (data) {
+			setUnread(data && data.unread);
+		}).catch(function () {});
+	}
+
 	function restoreMessages() {
 		document.querySelectorAll('#top-navigation-right, #top-navigation-right-mobile, nav.top-navigation-right ul, #site-navigation ul.nav-menu').forEach(addMessages);
+		refreshUnread();
 	}
 
 	if (document.readyState === 'loading') {

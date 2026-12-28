@@ -275,6 +275,24 @@ class Store {
 	}
 
 	/**
+	 * Whether the viewer has any unread conversation.
+	 *
+	 * @param int  $user_id  Viewer user ID.
+	 * @param bool $is_admin Whether the viewer is an administrator.
+	 */
+	public static function has_unread( int $user_id, bool $is_admin ): bool {
+		if ( $user_id <= 0 ) {
+			return false;
+		}
+		foreach ( self::threads( $user_id, $is_admin ) as $thread ) {
+			if ( self::is_unread( $thread, $is_admin ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Whether the viewer has not opened the latest message from the other party.
 	 *
 	 * @param array<string, mixed> $thread   Thread row.

@@ -218,6 +218,18 @@ class Controller {
 
 		register_rest_route(
 			self::NS,
+			'/messages-unread',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( Messages::class, 'rest_unread' ),
+				'permission_callback' => static function () {
+					return is_user_logged_in();
+				},
+			)
+		);
+
+		register_rest_route(
+			self::NS,
 			'/message-guests',
 			array(
 				'methods'             => 'GET',

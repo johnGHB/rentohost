@@ -25,6 +25,24 @@ class Messages {
 		add_action( 'template_redirect', array( __CLASS__, 'handle' ) );
 		add_filter( 'the_content', array( __CLASS__, 'replace_messages_page' ) );
 		add_action( 'delete_user', array( __CLASS__, 'delete_guest_conversation' ), 10, 1 );
+		add_action( 'wp_login', array( __CLASS__, 'start_login_thread' ), 10, 2 );
+	}
+
+	/**
+	 * Start a new guest thread when the user logs in.
+	 *
+	 * @param string        $user_login Username.
+	 * @param \WP_User|null $user       Logged-in user.
+	 */
+	public static function start_login_thread( $user_login, $user = null ): void {
+		unset( $user_login );
+		if ( ! $user instanceof \WP_User || user_can( $user, 'manage_options' ) ) {
+			return;
+		}
+		$thread = Store::create_guest_thread( (int) $user->ID, self::user_display_name( (int) $user->ID ) );
+		if ( $thread ) {
+			update_user_meta( (int) $user->ID, 'rh_last_message_thread', (int) $thread['id'] );
+		}
 	}
 
 	/**

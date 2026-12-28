@@ -65,31 +65,37 @@ class Store {
 	}
 
 	/**
-	 * Thread for a guest, creating it when needed.
+	 * Latest thread for a guest, creating one when the guest has none.
 	 *
 	 * @param int    $user_id Guest user ID.
 	 * @param string $name    Guest display name.
 	 * @return array<string, mixed>|null
 	 */
 	public static function ensure_guest_thread( int $user_id, string $name ): ?array {
+		$thread = self::latest_guest_thread( $user_id );
+		if ( $thread ) {
+			return $thread;
+		}
+		return self::create_guest_thread( $user_id, $name );
+	}
+
+	/**
+	 * Start a new thread for a guest.
+	 *
+	 * @param int    $user_id Guest user ID.
+	 * @param string $name    Guest display name.
+	 * @return array<string, mixed>|null
+	 */
+	public static function create_guest_thread( int $user_id, string $name ): ?array {
 		global $wpdb;
 
 		if ( $user_id <= 0 ) {
 			return null;
 		}
 
-		$table = Schema::table( 'message_threads' );
-		$row   = $wpdb->get_row(
-			$wpdb->prepare( "SELECT * FROM {$table} WHERE guest_user_id = %d", $user_id ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			ARRAY_A
-		);
-		if ( is_array( $row ) ) {
-			return $row;
-		}
-
 		$now = current_time( 'mysql' );
 		$wpdb->insert(
-			$table,
+			Schema::table( 'message_threads' ),
 			array(
 				'guest_user_id'   => $user_id,
 				'guest_name'      => $name,
@@ -105,7 +111,32 @@ class Store {
 	}
 
 	/**
-	 * Delete a guest thread, its messages, and message attachments.
+	 * Newest thread for a guest.
+	 *
+	 * @param int $user_id Guest user ID.
+	 * @return array<string, mixed>|null
+	 */
+	public static function latest_guest_thread( int $user_id ): ?array {
+		global $wpdb;
+
+		if ( $user_id <= 0 ) {
+			return null;
+		}
+
+		$table = Schema::table( 'message_threads' );
+		$row   = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT * FROM {$table} WHERE guest_user_id = %d ORDER BY last_message_at DESC, id DESC LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$user_id
+			),
+			ARRAY_A
+		);
+
+		return is_array( $row ) ? $row : null;
+	}
+
+	/**
+	 * Delete every guest thread, its messages, and message attachments.
 	 *
 	 * @param int $user_id Guest user ID.
 	 */
@@ -117,24 +148,28 @@ class Store {
 		}
 
 		$table = Schema::table( 'message_threads' );
-		$row   = $wpdb->get_row(
+		$rows  = $wpdb->get_results(
 			$wpdb->prepare( "SELECT * FROM {$table} WHERE guest_user_id = %d", $user_id ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			ARRAY_A
 		);
-		if ( ! is_array( $row ) ) {
+		if ( ! is_array( $rows ) ) {
 			return;
 		}
 
-		$thread_id = (int) $row['id'];
-		foreach ( self::messages( $thread_id ) as $message ) {
-			$attachment_id = (int) ( $message['attachment_id'] ?? 0 );
-			if ( $attachment_id > 0 && function_exists( 'wp_delete_attachment' ) ) {
-				wp_delete_attachment( $attachment_id, true );
+		foreach ( $rows as $row ) {
+			$thread_id = (int) ( $row['id'] ?? 0 );
+			if ( $thread_id <= 0 ) {
+				continue;
 			}
+			foreach ( self::messages( $thread_id ) as $message ) {
+				$attachment_id = (int) ( $message['attachment_id'] ?? 0 );
+				if ( $attachment_id > 0 && function_exists( 'wp_delete_attachment' ) ) {
+					wp_delete_attachment( $attachment_id, true );
+				}
+			}
+			$wpdb->delete( Schema::table( 'messages' ), array( 'thread_id' => $thread_id ), array( '%d' ) );
+			$wpdb->delete( $table, array( 'id' => $thread_id ), array( '%d' ) );
 		}
-
-		$wpdb->delete( Schema::table( 'messages' ), array( 'thread_id' => $thread_id ), array( '%d' ) );
-		$wpdb->delete( $table, array( 'id' => $thread_id ), array( '%d' ) );
 	}
 
 	/**

@@ -552,6 +552,7 @@ class Accounts {
 		self::mark_confirmed( $user_id );
 		wp_set_current_user( $user_id );
 		wp_set_auth_cookie( $user_id, true, is_ssl() );
+		\RentByHosting\Frontend\Messages::start_login_thread( (string) $user->user_login, $user );
 		self::claim_reservations( $user_id, (string) $user->user_email );
 		self::redirect_account( 'confirmed' );
 	}

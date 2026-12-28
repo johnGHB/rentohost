@@ -160,7 +160,7 @@ class Schema {
 			admin_read_at datetime DEFAULT NULL,
 			created_at datetime NOT NULL,
 			PRIMARY KEY  (id),
-			UNIQUE KEY guest_user_id (guest_user_id),
+			KEY guest_user_id (guest_user_id),
 			KEY last_message_at (last_message_at)
 		) {$charset};";
 
@@ -200,8 +200,36 @@ class Schema {
 		dbDelta( $threads );
 		dbDelta( $messages );
 		dbDelta( $ical );
+		self::allow_multiple_guest_threads();
 
 		update_option( 'rh_db_version', RENTBYHOSTING_DB_VERSION );
+	}
+
+	/**
+	 * Allow more than one message thread for the same guest.
+	 */
+	private static function allow_multiple_guest_threads(): void {
+		global $wpdb;
+
+		$table   = $wpdb->prefix . 'rh_message_threads';
+		$indexes = $wpdb->get_results( "SHOW INDEX FROM {$table} WHERE Key_name = 'guest_user_id'" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		if ( ! is_array( $indexes ) || ! $indexes ) {
+			return;
+		}
+
+		$unique = false;
+		foreach ( $indexes as $index ) {
+			if ( isset( $index->Non_unique ) && 0 === (int) $index->Non_unique ) {
+				$unique = true;
+				break;
+			}
+		}
+		if ( ! $unique ) {
+			return;
+		}
+
+		$wpdb->query( "ALTER TABLE {$table} DROP INDEX guest_user_id" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$wpdb->query( "ALTER TABLE {$table} ADD KEY guest_user_id (guest_user_id)" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
 	/**

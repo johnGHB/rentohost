@@ -33,20 +33,27 @@ class Messages {
 	}
 
 	/**
-	 * Start a new guest thread when the user logs in.
+	 * Prepare Messages after login: create a thread only when none exist, then focus the latest.
 	 *
 	 * @param string        $user_login Username.
 	 * @param \WP_User|null $user       Logged-in user.
 	 */
 	public static function start_login_thread( $user_login, $user = null ): void {
 		unset( $user_login );
-		if ( ! $user instanceof \WP_User || user_can( $user, 'manage_options' ) ) {
+		if ( ! $user instanceof \WP_User ) {
 			return;
 		}
-		Store::delete_empty_threads( (int) $user->ID );
-		$thread = Store::create_guest_thread( (int) $user->ID, self::user_display_name( (int) $user->ID ) );
-		if ( $thread ) {
-			update_user_meta( (int) $user->ID, 'rh_last_message_thread', (int) $thread['id'] );
+
+		$user_id  = (int) $user->ID;
+		$is_admin = user_can( $user, 'manage_options' );
+		if ( ! $is_admin ) {
+			Store::delete_empty_threads( $user_id );
+			Store::ensure_guest_thread( $user_id, self::user_display_name( $user_id ) );
+		}
+
+		$threads = Store::threads( $user_id, $is_admin );
+		if ( $threads ) {
+			update_user_meta( $user_id, 'rh_last_message_thread', (int) $threads[0]['id'] );
 		}
 	}
 

@@ -952,6 +952,7 @@ span.rh-review-unit {
 	}
 }
 .rh-app.rh-messages {
+	--rh-message-line: #6f675c;
 	max-width: 1100px;
 }
 .rh-messages-login {
@@ -970,7 +971,7 @@ span.rh-review-unit {
 	display: grid;
 	grid-template-columns: 300px minmax(0, 1fr);
 	height: min(720px, 78vh);
-	border: 1px solid var(--rh-line);
+	border: 2px solid var(--rh-message-line);
 	border-radius: var(--rh-radius);
 	background: var(--rh-white);
 	overflow: hidden;
@@ -980,16 +981,17 @@ span.rh-review-unit {
 	flex-direction: column;
 	min-width: 0;
 	min-height: 0;
-	border-right: 1px solid var(--rh-line);
+	border-right: 2px solid var(--rh-message-line);
 	background: #fff;
 }
 .rh-message-search {
 	padding: 12px;
-	border-bottom: 1px solid var(--rh-line);
+	border-bottom: 1px solid var(--rh-message-line);
 }
 .rh-app .rh-message-search input[type="search"] {
 	width: 100%;
 	padding: 8px 12px;
+	border: 1px solid var(--rh-message-line);
 	border-radius: 999px;
 }
 .rh-message-search-results,
@@ -1006,7 +1008,7 @@ span.rh-review-unit {
 .rh-message-search-result {
 	display: block;
 	padding: 12px 14px;
-	border-bottom: 1px solid var(--rh-line);
+	border-bottom: 1px solid var(--rh-message-line);
 	color: var(--rh-ink);
 	text-decoration: none;
 }
@@ -1019,7 +1021,7 @@ span.rh-review-unit {
 .rh-message-thread {
 	display: block;
 	padding: 12px 14px;
-	border-bottom: 1px solid var(--rh-line);
+	border-bottom: 1px solid var(--rh-message-line);
 	color: var(--rh-ink);
 	text-decoration: none;
 }
@@ -1068,7 +1070,7 @@ span.rh-review-unit {
 }
 .rh-message-header {
 	padding: 14px 16px;
-	border-bottom: 1px solid var(--rh-line);
+	border-bottom: 1px solid var(--rh-message-line);
 }
 .rh-message-header h2 {
 	margin: 0;
@@ -1087,6 +1089,7 @@ span.rh-review-unit {
 	max-width: 75%;
 	margin: 0 0 12px;
 	padding: 10px 12px;
+	border: 1px solid var(--rh-message-line);
 	border-radius: 14px;
 	background: #f3efe6;
 }
@@ -1113,7 +1116,7 @@ span.rh-review-unit {
 	align-items: center;
 	gap: 8px;
 	padding: 12px;
-	border-top: 1px solid var(--rh-line);
+	border-top: 1px solid var(--rh-message-line);
 }
 .rh-message-plus {
 	display: inline-flex;
@@ -1121,7 +1124,7 @@ span.rh-review-unit {
 	justify-content: center;
 	width: 36px;
 	height: 36px;
-	border: 1px solid var(--rh-line);
+	border: 1px solid var(--rh-message-line);
 	border-radius: 50%;
 	font-size: 1.4rem;
 	line-height: 1;
@@ -1143,7 +1146,7 @@ span.rh-review-unit {
 	width: auto;
 	min-width: 160px;
 	padding: 8px 12px;
-	border: 1px solid var(--rh-line);
+	border: 1px solid var(--rh-message-line);
 	border-radius: 999px;
 }
 .rh-message-file-name {
@@ -1169,7 +1172,7 @@ span.rh-review-unit {
 	.rh-message-sidebar {
 		max-height: 280px;
 		border-right: 0;
-		border-bottom: 1px solid var(--rh-line);
+		border-bottom: 2px solid var(--rh-message-line);
 	}
 	.rh-message-history {
 		max-height: 420px;

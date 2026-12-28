@@ -37,6 +37,7 @@ class CalendarPage {
 		$price     = round( (float) ( $_POST['price'] ?? 0 ), 0 );
 		$flat_rate     = empty( $_POST['flat_rate'] ) ? 0 : 1;
 		$repeat_yearly = array_key_exists( 'repeat_yearly', $_POST ) ? ( empty( $_POST['repeat_yearly'] ) ? 0 : 1 ) : 1;
+		$priority      = array_key_exists( 'priority', $_POST ) ? (int) $_POST['priority'] : 100;
 
 		$unit = get_post( $unit_id );
 		if ( ! $unit || CondoUnit::SLUG !== $unit->post_type ) {
@@ -52,6 +53,9 @@ class CalendarPage {
 		}
 		if ( $price < 0 ) {
 			wp_send_json_error( array( 'message' => __( 'Enter a rate of 0 or more.', 'rentbyhosting' ) ), 400 );
+		}
+		if ( $priority < 0 ) {
+			wp_send_json_error( array( 'message' => __( 'Enter a priority of 0 or more.', 'rentbyhosting' ) ), 400 );
 		}
 
 		$rule_id = Repository::insert_rule(
@@ -70,7 +74,7 @@ class CalendarPage {
 				'price'            => $price,
 				'flat_rate'        => $flat_rate,
 				'repeat_yearly'    => $repeat_yearly,
-				'priority'         => 100,
+				'priority'         => $priority,
 			)
 		);
 
@@ -86,6 +90,7 @@ class CalendarPage {
 				'price'      => $price,
 				'flat_rate'     => $flat_rate,
 				'repeat_yearly' => $repeat_yearly,
+				'priority'      => $priority,
 				'formatted'  => Settings::format_money( $price, 0 ),
 			)
 		);
@@ -358,6 +363,10 @@ class CalendarPage {
 						<label class="rh-rate-flat">
 							<input type="checkbox" class="rh-rate-repeat-yearly" value="1" checked />
 							<?php esc_html_e( 'Recurs every year', 'rentbyhosting' ); ?>
+						</label>
+						<label>
+							<?php esc_html_e( 'Priority', 'rentbyhosting' ); ?>
+							<input type="number" min="0" step="1" class="rh-rate-priority rh-rate-input" value="100" />
 						</label>
 						<p class="rh-rate-error" hidden></p>
 						<div class="rh-rate-actions">

@@ -814,6 +814,13 @@
 	gap: 6px;
 	margin: 12px 0;
 }
+.rh-rate-dialog .rh-number-stepper {
+	width: 100%;
+}
+.rh-rate-dialog .rh-number-stepper input[type="number"] {
+	flex: 1 1 auto;
+	width: 100%;
+}
 .rh-rate-dialog label.rh-rate-flat {
 	flex-direction: row;
 	align-items: center;

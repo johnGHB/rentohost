@@ -596,6 +596,9 @@
 			if (modal.querySelector('.rh-rate-repeat-yearly')) {
 				modal.querySelector('.rh-rate-repeat-yearly').checked = true;
 			}
+			if (modal.querySelector('.rh-rate-priority')) {
+				modal.querySelector('.rh-rate-priority').value = '100';
+			}
 			modal.querySelector('.rh-rate-error').hidden = true;
 			modal.querySelector('.rh-rate-price').focus();
 		}
@@ -762,6 +765,13 @@
 				error.textContent = (cfg.i18n && cfg.i18n.price) || 'Enter a rate of 0 or more.';
 				return;
 			}
+			var priorityInput = modal.querySelector('.rh-rate-priority');
+			var priority = priorityInput ? Math.round(parseFloat(priorityInput.value)) : 100;
+			if (isNaN(priority) || priority < 0) {
+				error.hidden = false;
+				error.textContent = (cfg.i18n && cfg.i18n.priority) || 'Enter a priority of 0 or more.';
+				return;
+			}
 			var body = new URLSearchParams();
 			body.set('action', 'rh_set_calendar_rate');
 			body.set('nonce', cfg.nonce || '');
@@ -771,6 +781,7 @@
 			body.set('price', String(price));
 			body.set('flat_rate', modal.querySelector('.rh-rate-flat-rate').checked ? '1' : '0');
 			body.set('repeat_yearly', modal.querySelector('.rh-rate-repeat-yearly') && modal.querySelector('.rh-rate-repeat-yearly').checked ? '1' : '0');
+			body.set('priority', String(priority));
 			fetch(cfg.ajax || window.ajaxurl, {
 				method: 'POST',
 				credentials: 'same-origin',

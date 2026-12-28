@@ -573,7 +573,11 @@
 	color: var(--rh-ink);
 }
 .rh-paypal-note[hidden] { display: none; }
-.rh-paypal-note p { margin: 0; flex: 1 1 220px; }
+.rh-paypal-copy {
+	flex: 1 1 220px;
+}
+.rh-paypal-note p { margin: 0; }
+.rh-paypal-copy p + p { margin-top: 6px; }
 .rh-paypal-actions {
 	display: flex;
 	flex-wrap: wrap;

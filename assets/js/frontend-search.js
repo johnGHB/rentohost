@@ -658,7 +658,28 @@
 			}
 		}
 
-		function showGatewayNote(method, percent) {
+		function displayVenmoId(id) {
+			var value = String(id || '').trim();
+			if (!value) {
+				return '';
+			}
+			if (value.indexOf('@') !== -1 || /^\d{10,}$/.test(value)) {
+				return value;
+			}
+			return '@' === value.charAt(0) ? value : '@' + value;
+		}
+
+		function gatewayPayId(method, payload) {
+			if ('paypal' === method) {
+				return String((payload && payload.paypal_id) || rhApp.paypalId || '').trim();
+			}
+			if ('venmo' === method) {
+				return displayVenmoId((payload && payload.venmo_id) || rhApp.venmo || '');
+			}
+			return '';
+		}
+
+		function showGatewayNote(method, percent, payId) {
 			var paypalNote = box.querySelector('.rh-paypal-note');
 			if (!paypalNote) {
 				return;
@@ -668,8 +689,18 @@
 				: ('venmo' === method
 					? ((rhApp.i18n && rhApp.i18n.venmoFee) || 'A %s% Venmo transaction fee will be added to your total balance.')
 					: ((rhApp.i18n && rhApp.i18n.paypalFee) || 'A %s% PayPal transaction fee will be added to your total balance.'));
+			var copy = '';
+			if (Number(percent) > 0) {
+				copy += '<p>' + escapeHtml(template.replace('%s', String(percent))) + '</p>';
+			}
+			if (payId && ('paypal' === method || 'venmo' === method)) {
+				var payTemplate = 'venmo' === method
+					? ((rhApp.i18n && rhApp.i18n.payVenmoId) || 'Make payment to %s.')
+					: ((rhApp.i18n && rhApp.i18n.payPaypalId) || 'Make payment to %s.');
+				copy += '<p>' + escapeHtml(payTemplate.replace('%s', payId)) + '</p>';
+			}
 			paypalNote.hidden = false;
-			paypalNote.innerHTML = '<p>' + escapeHtml(template.replace('%s', String(percent))) + '</p>' +
+			paypalNote.innerHTML = '<div class="rh-paypal-copy">' + copy + '</div>' +
 				'<div class="rh-paypal-actions">' +
 				'<button type="button" class="rh-btn rh-btn-primary rh-paypal-continue">' +
 				escapeHtml((rhApp.i18n && rhApp.i18n.continuePaypal) || 'Continue') + '</button>' +
@@ -778,8 +809,9 @@
 						} else if (payload.paypal_fee_percent != null) {
 							percent = payload.paypal_fee_percent;
 						}
-						if (Number(percent) > 0) {
-							showGatewayNote(method, percent);
+						var payId = gatewayPayId(method, payload);
+						if (Number(percent) > 0 || (('paypal' === method || 'venmo' === method) && payId)) {
+							showGatewayNote(method, percent, payId);
 							return;
 						}
 						startPay(method);

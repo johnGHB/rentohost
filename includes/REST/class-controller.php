@@ -450,6 +450,7 @@ class Controller {
 				'reservation'         => $row,
 				'quote'               => PayPal::quote_from_reservation( $row ),
 				'paypal_fee_percent'  => PayPal::fee_percent(),
+				'paypal_id'           => (string) Settings::get( 'paypal_email', '' ),
 			)
 		);
 	}
@@ -478,6 +479,7 @@ class Controller {
 				'reservation'        => $row,
 				'quote'              => PayPal::quote_from_reservation( $row ),
 				'venmo_fee_percent'  => Venmo::fee_percent(),
+				'venmo_id'           => Venmo::identity(),
 			)
 		);
 	}

@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.111
+Stable tag: 1.3.112
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -54,6 +54,7 @@ RentByHosting manages each condo unit as a bookable listing.
 * `POST /wp-json/rentbyhosting/v1/checkout/pay`
 * `POST /wp-json/rentbyhosting/v1/checkout/paypal-fee`
 * `POST /wp-json/rentbyhosting/v1/checkout/stripe-fee`
+* `POST /wp-json/rentbyhosting/v1/checkout/venmo-fee`
 * `POST /wp-json/rentbyhosting/v1/checkout/discard`
 * `GET /wp-json/rentbyhosting/v1/reservation/{code}`
 * `POST /wp-json/rentbyhosting/v1/webhooks/stripe`
@@ -62,6 +63,9 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.112 =
+* Show the PayPal email or Venmo ID on the checkout transaction fee notice
 
 = 1.3.111 =
 * Add a Priority field to the Calendar Set Rate popup, defaulting to 100

@@ -36,8 +36,8 @@ use RentByHosting\Frontend\Messages;
 				<?php if ( $is_admin ) : ?>
 					<form class="rh-message-search" method="get" action="<?php echo esc_url( $page_url ); ?>">
 						<label for="rh-message-guest-search">
-							<span class="screen-reader-text"><?php esc_html_e( 'Search for a user or guest', 'rentbyhosting' ); ?></span>
-							<input id="rh-message-guest-search" type="search" name="rh_guest_search" value="<?php echo esc_attr( $search_query ); ?>" placeholder="<?php esc_attr_e( 'Search for a user or guest', 'rentbyhosting' ); ?>" autocomplete="off" />
+							<span class="screen-reader-text"><?php esc_html_e( 'Search for a user', 'rentbyhosting' ); ?></span>
+							<input id="rh-message-guest-search" type="search" name="rh_guest_search" value="<?php echo esc_attr( $search_query ); ?>" placeholder="<?php esc_attr_e( 'Search for a user', 'rentbyhosting' ); ?>" autocomplete="off" />
 						</label>
 					</form>
 					<div class="rh-message-search-results" id="rh-message-search-results"<?php echo '' === $search_query ? ' hidden' : ''; ?>>

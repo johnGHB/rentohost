@@ -9,8 +9,6 @@ namespace RentByHosting\Admin;
 
 defined( 'ABSPATH' ) || exit;
 
-use RentByHosting\Booking\Cancellation;
-use RentByHosting\Pricing\Coupons;
 use RentByHosting\Settings;
 use RentByHosting\Support\Dates;
 
@@ -60,7 +58,6 @@ class SettingsPage {
 			'zelle_identity'    => 'sanitize_text_field',
 			'venmo_id'          => array( \RentByHosting\Payments\Venmo::class, 'sanitize_identity' ),
 			'venmo_fee_percent' => 'floatval',
-			'cancellation_default_percent' => 'floatval',
 			'damage_protection_fee' => 'floatval',
 			'damage_protection_coverage' => 'floatval',
 			'reservation_color' => 'sanitize_text_field',
@@ -76,8 +73,6 @@ class SettingsPage {
 			$current['tax_rate'] = max( 0, min( 100, round( (float) $current['tax_rate'], 4 ) ) );
 		}
 
-		$current['cancellation_default_percent'] = Cancellation::clamp_percent( $current['cancellation_default_percent'] ?? 0 );
-		$current['cancellation_rules']           = Cancellation::sanitize_rules( $posted['cancellation_rules'] ?? array() );
 		$current['damage_protection_fee']        = max( 0, round( (float) ( $current['damage_protection_fee'] ?? 0 ), 2 ) );
 		$current['damage_protection_coverage']   = max( 0, round( (float) ( $current['damage_protection_coverage'] ?? 0 ), 2 ) );
 		$current['paypal_fee_percent']           = max( 0, min( 100, round( (float) ( $current['paypal_fee_percent'] ?? 3 ), 4 ) ) );
@@ -100,7 +95,6 @@ class SettingsPage {
 		$current['stripe_test_mode'] = empty( $posted['stripe_test_mode'] ) ? 0 : 1;
 		$current['paypal_enabled']   = empty( $posted['paypal_enabled'] ) ? 0 : 1;
 		$current['paypal_sandbox']   = empty( $posted['paypal_sandbox'] ) ? 0 : 1;
-		$current['coupons']          = Coupons::sanitize( $posted['coupons'] ?? array() );
 
 		if ( isset( $posted['admin_email'] ) && '' !== trim( (string) $posted['admin_email'] ) && '' === (string) $current['admin_email'] ) {
 			$current['admin_email'] = (string) ( $previous['admin_email'] ?? '' );
@@ -249,101 +243,6 @@ class SettingsPage {
 					</tr>
 				</table>
 
-				<h2><?php esc_html_e( 'Cancellation', 'rentbyhosting' ); ?></h2>
-				<p class="description"><?php esc_html_e( 'Guests can cancel their reservations from My Account before check-in. After check-in, only an administrator can cancel. A rule can return a percent if cancelled within a period, or if cancelled prior to that period. If more than one rule matches, the rule with the shortest period is used. Fees, including damage protection, and taxes are included in the cancellation amount before check-in. After check-in, fees and taxes are left out of the refund. Administrators can override the return percent on the reservation.', 'rentbyhosting' ); ?></p>
-				<table class="form-table">
-					<tr>
-						<th><?php esc_html_e( 'Default return (%)', 'rentbyhosting' ); ?></th>
-						<td>
-							<input type="number" step="1" min="0" max="100" name="rh[cancellation_default_percent]" value="<?php echo esc_attr( (string) ( $s['cancellation_default_percent'] ?? 0 ) ); ?>" />
-							<p class="description"><?php esc_html_e( 'Used when no cancellation rule matches.', 'rentbyhosting' ); ?></p>
-						</td>
-					</tr>
-				</table>
-				<?php
-				$rules = Cancellation::rules();
-				if ( empty( $rules ) ) {
-					$rules = array(
-						array(
-							'percent'     => 0,
-							'period'      => 1,
-							'unit'        => 'days',
-							'relative_to' => 'reservation',
-							'condition'   => 'within',
-						),
-					);
-				}
-				?>
-				<div id="rh-cancel-rules" class="rh-cancel-rules">
-					<?php foreach ( $rules as $index => $rule ) : ?>
-						<?php self::cancellation_rule_row( (int) $index, $rule ); ?>
-					<?php endforeach; ?>
-				</div>
-				<p>
-					<button type="button" class="button" id="rh-add-cancel-rule"><?php esc_html_e( 'Add cancellation rule', 'rentbyhosting' ); ?></button>
-				</p>
-				<template id="rh-cancel-rule-template">
-					<?php
-					self::cancellation_rule_row(
-						'__i__',
-						array(
-							'percent'     => 0,
-							'period'      => 1,
-							'unit'        => 'days',
-							'relative_to' => 'reservation',
-							'condition'   => 'within',
-						)
-					);
-					?>
-				</template>
-
-				<h2><?php esc_html_e( 'Coupons', 'rentbyhosting' ); ?></h2>
-				<p class="description"><?php esc_html_e( 'Create coupon codes that guests can apply at checkout. Each coupon can take a percent or a fixed amount from the stay subtotal only. Fees, taxes, and Stripe or PayPal transaction fees stay the same. New coupons start at 10%. Each coupon stays valid for a period of time from the day it is added, or until a future date.', 'rentbyhosting' ); ?></p>
-				<?php
-				$coupons = Coupons::all();
-				if ( empty( $coupons ) ) {
-					$coupons = array(
-						array(
-							'code'             => '',
-							'discount_type'    => 'percent',
-							'discount_percent' => 10,
-							'discount_amount'  => 0,
-							'expiry_type'      => 'period',
-							'period'           => 1,
-							'period_unit'      => 'months',
-							'expires_on'       => '',
-							'created_at'       => '',
-						),
-					);
-				}
-				?>
-				<div id="rh-coupons" class="rh-coupons">
-					<?php foreach ( $coupons as $index => $coupon ) : ?>
-						<?php self::coupon_row( (int) $index, $coupon ); ?>
-					<?php endforeach; ?>
-				</div>
-				<p>
-					<button type="button" class="button" id="rh-add-coupon"><?php esc_html_e( 'Add coupon', 'rentbyhosting' ); ?></button>
-				</p>
-				<template id="rh-coupon-template">
-					<?php
-					self::coupon_row(
-						'__i__',
-						array(
-							'code'             => '',
-							'discount_type'    => 'percent',
-							'discount_percent' => 10,
-							'discount_amount'  => 0,
-							'expiry_type'      => 'period',
-							'period'           => 1,
-							'period_unit'      => 'months',
-							'expires_on'       => '',
-							'created_at'       => '',
-						)
-					);
-					?>
-				</template>
-
 				<h2><?php esc_html_e( 'Stripe', 'rentbyhosting' ); ?></h2>
 				<table class="form-table">
 					<tr>
@@ -469,121 +368,6 @@ class SettingsPage {
 
 				<?php submit_button( __( 'Save settings', 'rentbyhosting' ) ); ?>
 			</form>
-		</div>
-		<?php
-	}
-
-	/**
-	 * One coupon row.
-	 *
-	 * @param int|string           $index  Row index.
-	 * @param array<string, mixed> $coupon Coupon values.
-	 */
-	private static function coupon_row( $index, array $coupon ): void {
-		$units = array(
-			'days'   => __( 'days', 'rentbyhosting' ),
-			'weeks'  => __( 'weeks', 'rentbyhosting' ),
-			'months' => __( 'months', 'rentbyhosting' ),
-		);
-		$type          = (string) ( $coupon['expiry_type'] ?? 'period' );
-		$discount_type = (string) ( $coupon['discount_type'] ?? 'percent' );
-		if ( ! in_array( $discount_type, array( 'percent', 'fixed' ), true ) ) {
-			$discount_type = 'percent';
-		}
-		$symbol     = (string) Settings::get( 'currency_symbol', '$' );
-		$created_at = (string) ( $coupon['created_at'] ?? '' );
-		$start_date = $created_at ? substr( $created_at, 0, 10 ) : current_time( 'Y-m-d' );
-		?>
-		<div class="rh-coupon">
-			<input type="hidden" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][created_at]" value="<?php echo esc_attr( $created_at ); ?>" />
-			<label>
-				<?php esc_html_e( 'Coupon code', 'rentbyhosting' ); ?>
-				<input type="text" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][code]" value="<?php echo esc_attr( (string) ( $coupon['code'] ?? '' ) ); ?>" maxlength="40" />
-			</label>
-			<label>
-				<?php esc_html_e( 'Discount type', 'rentbyhosting' ); ?>
-				<select class="rh-coupon-discount-type" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][discount_type]">
-					<option value="percent" <?php selected( $discount_type, 'percent' ); ?>><?php esc_html_e( 'Percent', 'rentbyhosting' ); ?></option>
-					<option value="fixed" <?php selected( $discount_type, 'fixed' ); ?>><?php esc_html_e( 'Fixed amount', 'rentbyhosting' ); ?></option>
-				</select>
-			</label>
-			<label class="rh-coupon-percent" <?php echo 'percent' === $discount_type ? '' : 'hidden'; ?>>
-				<?php esc_html_e( 'Discount (% of stay subtotal)', 'rentbyhosting' ); ?>
-				<input type="number" step="1" min="1" max="100" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][discount_percent]" value="<?php echo esc_attr( (string) ( $coupon['discount_percent'] ?? 10 ) ); ?>" <?php disabled( 'percent' !== $discount_type ); ?> />
-			</label>
-			<label class="rh-coupon-fixed" <?php echo 'fixed' === $discount_type ? '' : 'hidden'; ?>>
-				<?php
-				echo esc_html(
-					sprintf(
-						/* translators: %s: currency symbol */
-						__( 'Discount (%s off stay subtotal)', 'rentbyhosting' ),
-						$symbol
-					)
-				);
-				?>
-				<input type="number" step="1" min="1" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][discount_amount]" value="<?php echo esc_attr( (string) ( $coupon['discount_amount'] ?? '' ) ); ?>" <?php disabled( 'fixed' !== $discount_type ); ?> />
-			</label>
-			<label>
-				<?php esc_html_e( 'Valid for', 'rentbyhosting' ); ?>
-				<select class="rh-coupon-expiry-type" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][expiry_type]">
-					<option value="period" <?php selected( $type, 'period' ); ?>><?php esc_html_e( 'Period of time', 'rentbyhosting' ); ?></option>
-					<option value="date" <?php selected( $type, 'date' ); ?>><?php esc_html_e( 'Future date', 'rentbyhosting' ); ?></option>
-				</select>
-			</label>
-			<span class="rh-coupon-period" <?php echo 'period' === $type ? '' : 'hidden'; ?>>
-				<input type="number" min="1" step="1" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][period]" value="<?php echo esc_attr( (string) ( $coupon['period'] ?? 1 ) ); ?>" <?php disabled( 'period' !== $type ); ?> />
-				<select name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][period_unit]" <?php disabled( 'period' !== $type ); ?>>
-					<?php foreach ( $units as $value => $label ) : ?>
-						<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $coupon['period_unit'] ?? 'months', $value ); ?>><?php echo esc_html( $label ); ?></option>
-					<?php endforeach; ?>
-				</select>
-			</span>
-			<span class="rh-coupon-date" <?php echo 'date' === $type ? '' : 'hidden'; ?>>
-				<input type="date" name="rh[coupons][<?php echo esc_attr( (string) $index ); ?>][expires_on]" value="<?php echo esc_attr( (string) ( $coupon['expires_on'] ?? '' ) ); ?>" <?php disabled( 'date' !== $type ); ?> />
-			</span>
-			<span class="rh-coupon-start" <?php echo 'period' === $type ? '' : 'hidden'; ?>>
-				<span class="rh-coupon-start-label"><?php esc_html_e( 'Start date', 'rentbyhosting' ); ?></span>
-				<span class="rh-coupon-start-date"><?php echo esc_html( $start_date ); ?></span>
-			</span>
-			<button type="button" class="button rh-remove-coupon"><?php esc_html_e( 'Remove', 'rentbyhosting' ); ?></button>
-		</div>
-		<?php
-	}
-
-	/**
-	 * One cancellation rule row.
-	 *
-	 * @param int|string           $index Row index.
-	 * @param array<string, mixed> $rule  Rule values.
-	 */
-	private static function cancellation_rule_row( $index, array $rule ): void {
-		$units = array(
-			'hours'  => __( 'hours', 'rentbyhosting' ),
-			'days'   => __( 'days', 'rentbyhosting' ),
-			'weeks'  => __( 'weeks', 'rentbyhosting' ),
-			'months' => __( 'months', 'rentbyhosting' ),
-		);
-		?>
-		<div class="rh-cancel-rule">
-			<span><?php esc_html_e( 'Return', 'rentbyhosting' ); ?></span>
-			<input type="number" step="1" min="0" max="100" name="rh[cancellation_rules][<?php echo esc_attr( (string) $index ); ?>][percent]" value="<?php echo esc_attr( (string) ( $rule['percent'] ?? 0 ) ); ?>" />
-			<span><?php esc_html_e( '%', 'rentbyhosting' ); ?></span>
-			<select name="rh[cancellation_rules][<?php echo esc_attr( (string) $index ); ?>][condition]">
-				<option value="within" <?php selected( $rule['condition'] ?? 'within', 'within' ); ?>><?php esc_html_e( 'if cancelled within', 'rentbyhosting' ); ?></option>
-				<option value="prior" <?php selected( $rule['condition'] ?? 'within', 'prior' ); ?>><?php esc_html_e( 'if cancelled prior to', 'rentbyhosting' ); ?></option>
-			</select>
-			<input type="number" min="1" step="1" name="rh[cancellation_rules][<?php echo esc_attr( (string) $index ); ?>][period]" value="<?php echo esc_attr( (string) ( $rule['period'] ?? 1 ) ); ?>" />
-			<select name="rh[cancellation_rules][<?php echo esc_attr( (string) $index ); ?>][unit]">
-				<?php foreach ( $units as $value => $label ) : ?>
-					<option value="<?php echo esc_attr( $value ); ?>" <?php selected( $rule['unit'] ?? 'days', $value ); ?>><?php echo esc_html( $label ); ?></option>
-				<?php endforeach; ?>
-			</select>
-			<span><?php esc_html_e( 'of', 'rentbyhosting' ); ?></span>
-			<select name="rh[cancellation_rules][<?php echo esc_attr( (string) $index ); ?>][relative_to]">
-				<option value="reservation" <?php selected( $rule['relative_to'] ?? 'reservation', 'reservation' ); ?>><?php esc_html_e( 'reservation', 'rentbyhosting' ); ?></option>
-				<option value="check_in" <?php selected( $rule['relative_to'] ?? '', 'check_in' ); ?>><?php esc_html_e( 'check-in', 'rentbyhosting' ); ?></option>
-			</select>
-			<button type="button" class="button rh-remove-cancel-rule"><?php esc_html_e( 'Remove', 'rentbyhosting' ); ?></button>
 		</div>
 		<?php
 	}

@@ -621,7 +621,7 @@ class Messages {
 		if ( '' !== $code ) {
 			$url = add_query_arg( 'rh_message', $code, $url );
 		}
-		wp_safe_redirect( $url );
+		wp_safe_redirect( $url . '#rh-messages-board' );
 		exit;
 	}
 }

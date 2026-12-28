@@ -31,10 +31,10 @@ use RentByHosting\Frontend\Messages;
 		<?php if ( '' !== $notice ) : ?>
 			<div class="rh-alert"><?php echo esc_html( $notice ); ?></div>
 		<?php endif; ?>
-		<div class="rh-messages-board">
+		<div class="rh-messages-board" id="rh-messages-board">
 			<aside class="rh-message-sidebar" aria-label="<?php esc_attr_e( 'Message threads', 'rentbyhosting' ); ?>">
 				<?php if ( $is_admin ) : ?>
-					<form class="rh-message-search" method="get" action="<?php echo esc_url( $page_url ); ?>">
+					<form class="rh-message-search" method="get" action="<?php echo esc_url( $page_url ) . '#rh-messages-board'; ?>">
 						<label for="rh-message-guest-search">
 							<span class="screen-reader-text"><?php esc_html_e( 'Search for a user', 'rentbyhosting' ); ?></span>
 							<input id="rh-message-guest-search" type="search" name="rh_guest_search" value="<?php echo esc_attr( $search_query ); ?>" placeholder="<?php esc_attr_e( 'Search for a user', 'rentbyhosting' ); ?>" autocomplete="off" />
@@ -45,7 +45,7 @@ use RentByHosting\Frontend\Messages;
 							<p class="rh-muted rh-message-empty"><?php esc_html_e( 'No matching users or guests.', 'rentbyhosting' ); ?></p>
 						<?php else : ?>
 							<?php foreach ( $search_results as $guest ) : ?>
-								<a class="rh-message-search-result" href="<?php echo esc_url( Messages::start_url( (int) $guest['id'] ) ); ?>">
+								<a class="rh-message-search-result" href="<?php echo esc_url( Messages::start_url( (int) $guest['id'] ) ) . '#rh-messages-board'; ?>">
 									<span class="rh-message-thread-name"><?php echo esc_html( (string) $guest['name'] ); ?></span>
 									<span class="rh-message-thread-preview"><?php echo esc_html( (string) $guest['email'] ); ?></span>
 								</a>
@@ -70,7 +70,7 @@ use RentByHosting\Frontend\Messages;
 							}
 							$url = add_query_arg( 'rh_thread', $thread_id, $page_url );
 							?>
-							<a class="<?php echo esc_attr( $classes ); ?>" href="<?php echo esc_url( $url ); ?>">
+							<a class="<?php echo esc_attr( $classes ); ?>" href="<?php echo esc_url( $url ) . '#rh-messages-board'; ?>">
 								<span class="rh-message-thread-top">
 									<span class="rh-message-thread-name"><?php echo esc_html( (string) $thread['name'] ); ?></span>
 									<span class="rh-message-thread-date"><?php echo esc_html( Messages::format_date( (string) $thread['last_message_at'] ) ); ?></span>
@@ -120,7 +120,7 @@ use RentByHosting\Frontend\Messages;
 							<?php endforeach; ?>
 						<?php endif; ?>
 					</div>
-					<form class="rh-message-composer" method="post" action="<?php echo esc_url( add_query_arg( 'rh_thread', (int) $selected['id'], $page_url ) ); ?>" enctype="multipart/form-data">
+					<form class="rh-message-composer" method="post" action="<?php echo esc_url( add_query_arg( 'rh_thread', (int) $selected['id'], $page_url ) ) . '#rh-messages-board'; ?>" enctype="multipart/form-data">
 						<input type="hidden" name="rh_message_action" value="send" />
 						<input type="hidden" name="rh_thread_id" value="<?php echo (int) $selected['id']; ?>" />
 						<?php wp_nonce_field( 'rh_message', 'rh_message_nonce' ); ?>

@@ -975,6 +975,7 @@ span.rh-review-unit {
 	border-radius: var(--rh-radius);
 	background: var(--rh-white);
 	overflow: hidden;
+	scroll-margin-top: 24px;
 }
 .rh-message-sidebar {
 	display: flex;

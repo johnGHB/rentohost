@@ -1,14 +1,62 @@
 (function () {
 	'use strict';
 
+	var board = document.getElementById('rh-messages-board');
 	var history = document.getElementById('rh-message-history');
+	var scrollKey = 'rhMessagesScroll';
+
+	if ('scrollRestoration' in window.history) {
+		window.history.scrollRestoration = 'manual';
+	}
+
+	function rememberScroll() {
+		try {
+			sessionStorage.setItem(scrollKey, String(window.scrollY || window.pageYOffset || 0));
+		} catch (e) {}
+	}
+
+	function restoreScroll() {
+		var saved = null;
+		try {
+			saved = sessionStorage.getItem(scrollKey);
+			sessionStorage.removeItem(scrollKey);
+		} catch (e) {}
+		if (saved !== null && saved !== '') {
+			window.scrollTo(0, parseInt(saved, 10) || 0);
+			return;
+		}
+		if (board && (window.location.hash === '#rh-messages-board' || /[?&]rh_thread=/.test(window.location.search))) {
+			board.scrollIntoView({ block: 'start' });
+		}
+	}
+
+	restoreScroll();
+
 	if (history) {
 		history.scrollTop = history.scrollHeight;
 	}
 
+	var list = document.getElementById('rh-message-thread-list');
 	var active = document.querySelector('.rh-message-thread.is-active');
-	if (active && typeof active.scrollIntoView === 'function') {
-		active.scrollIntoView({ block: 'nearest' });
+	if (active && list) {
+		var top = active.offsetTop - list.offsetTop;
+		if (top < list.scrollTop || top + active.offsetHeight > list.scrollTop + list.clientHeight) {
+			list.scrollTop = Math.max(0, top - 8);
+		}
+	}
+
+	document.querySelectorAll('.rh-message-thread, .rh-message-search-result').forEach(function (link) {
+		link.addEventListener('click', rememberScroll);
+	});
+
+	var composer = document.querySelector('.rh-message-composer');
+	if (composer) {
+		composer.addEventListener('submit', rememberScroll);
+	}
+
+	var searchForm = document.querySelector('.rh-message-search');
+	if (searchForm) {
+		searchForm.addEventListener('submit', rememberScroll);
 	}
 
 	var file = document.getElementById('rh-message-file');
@@ -42,6 +90,7 @@
 		url.searchParams.set('_wpnonce', nonce);
 		url.searchParams.delete('rh_guest_search');
 		url.searchParams.delete('rh_thread');
+		url.hash = 'rh-messages-board';
 		return url.toString();
 	}
 
@@ -70,6 +119,9 @@
 				'<span class="rh-message-thread-preview">' + escapeHtml(guest.email || '') + '</span>' +
 				'</a>';
 		}).join('');
+		results.querySelectorAll('.rh-message-search-result').forEach(function (link) {
+			link.addEventListener('click', rememberScroll);
+		});
 	}
 
 	function runSearch() {

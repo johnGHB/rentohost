@@ -23,6 +23,7 @@ use RentByHosting\Frontend\Assets;
 use RentByHosting\Frontend\Blocks;
 use RentByHosting\Frontend\Elementor;
 use RentByHosting\Frontend\MediaText;
+use RentByHosting\Frontend\Messages;
 use RentByHosting\Frontend\NavMenu;
 use RentByHosting\Frontend\PendingBanner;
 use RentByHosting\Frontend\Shortcodes;
@@ -73,6 +74,7 @@ final class Plugin {
 		Accounts::register();
 		Comments::register();
 		Contact::register();
+		Messages::register();
 		Posts::register();
 		Templates::register();
 		Assets::register();

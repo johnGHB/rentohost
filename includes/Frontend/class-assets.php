@@ -30,7 +30,7 @@ class Assets {
 		if ( is_admin() ) {
 			return;
 		}
-		$load = is_singular( 'rh_condo_unit' ) || get_query_var( 'rh_confirmation' ) || Templates::is_confirmation_request() || \RentByHosting\Payments\Venmo::is_handoff_request() || PendingBanner::should_show();
+		$load = is_singular( 'rh_condo_unit' ) || get_query_var( 'rh_confirmation' ) || Templates::is_confirmation_request() || \RentByHosting\Payments\Venmo::is_handoff_request() || PendingBanner::should_show() || Messages::is_messages_page();
 		if ( ! $load && is_singular() ) {
 			$post = get_post();
 			if ( $post && (
@@ -44,6 +44,7 @@ class Assets {
 				|| has_shortcode( $post->post_content, 'rbh_text_image' )
 				|| has_shortcode( $post->post_content, 'rbh_image_text' )
 				|| has_shortcode( $post->post_content, 'rbh_contact' )
+				|| has_shortcode( $post->post_content, 'rbh_messages' )
 				|| has_block( 'rentbyhosting/search-wizard', $post )
 				|| has_block( 'rentbyhosting/confirmation', $post )
 				|| has_block( 'rentbyhosting/text-image', $post )
@@ -66,6 +67,9 @@ class Assets {
 		wp_enqueue_style( 'rh-frontend', RENTBYHOSTING_URL . 'assets/css/frontend.css', array(), RENTBYHOSTING_VERSION );
 		wp_enqueue_script( 'rh-number-steppers', RENTBYHOSTING_URL . 'assets/js/number-steppers.js', array(), RENTBYHOSTING_VERSION, true );
 		wp_enqueue_script( 'rh-frontend', RENTBYHOSTING_URL . 'assets/js/frontend-search.js', array( 'rh-number-steppers' ), RENTBYHOSTING_VERSION, true );
+		if ( Messages::is_messages_page() || ( is_singular() && get_post() && has_shortcode( (string) get_post()->post_content, 'rbh_messages' ) ) ) {
+			wp_enqueue_script( 'rh-messages', RENTBYHOSTING_URL . 'assets/js/frontend-messages.js', array(), RENTBYHOSTING_VERSION, true );
+		}
 		wp_localize_script(
 			'rh-frontend',
 			'rhApp',

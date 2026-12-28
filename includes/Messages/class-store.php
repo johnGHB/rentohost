@@ -1,0 +1,254 @@
+<?php
+/**
+ * Message thread and conversation storage.
+ *
+ * @package RentByHosting
+ */
+
+namespace RentByHosting\Messages;
+
+defined( 'ABSPATH' ) || exit;
+
+use RentByHosting\Database\Schema;
+
+/**
+ * Class Store
+ */
+class Store {
+
+	/**
+	 * Threads visible to the current viewer, newest first.
+	 *
+	 * @param int  $user_id  Viewer user ID.
+	 * @param bool $is_admin Whether the viewer can see every guest thread.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public static function threads( int $user_id, bool $is_admin ): array {
+		global $wpdb;
+
+		$table = Schema::table( 'message_threads' );
+		if ( $is_admin ) {
+			$rows = $wpdb->get_results( "SELECT * FROM {$table} ORDER BY last_message_at DESC, id DESC", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		} else {
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT * FROM {$table} WHERE guest_user_id = %d ORDER BY last_message_at DESC, id DESC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					$user_id
+				),
+				ARRAY_A
+			);
+		}
+
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * One thread.
+	 *
+	 * @param int $thread_id Thread ID.
+	 * @return array<string, mixed>|null
+	 */
+	public static function thread( int $thread_id ): ?array {
+		global $wpdb;
+
+		if ( $thread_id <= 0 ) {
+			return null;
+		}
+
+		$table = Schema::table( 'message_threads' );
+		$row   = $wpdb->get_row(
+			$wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $thread_id ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			ARRAY_A
+		);
+
+		return is_array( $row ) ? $row : null;
+	}
+
+	/**
+	 * Thread for a guest, creating it when needed.
+	 *
+	 * @param int    $user_id Guest user ID.
+	 * @param string $name    Guest display name.
+	 * @return array<string, mixed>|null
+	 */
+	public static function ensure_guest_thread( int $user_id, string $name ): ?array {
+		global $wpdb;
+
+		if ( $user_id <= 0 ) {
+			return null;
+		}
+
+		$table = Schema::table( 'message_threads' );
+		$row   = $wpdb->get_row(
+			$wpdb->prepare( "SELECT * FROM {$table} WHERE guest_user_id = %d", $user_id ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			ARRAY_A
+		);
+		if ( is_array( $row ) ) {
+			return $row;
+		}
+
+		$now = current_time( 'mysql' );
+		$wpdb->insert(
+			$table,
+			array(
+				'guest_user_id'   => $user_id,
+				'guest_name'      => $name,
+				'last_message_at' => $now,
+				'last_preview'    => '',
+				'last_sender'     => '',
+				'created_at'      => $now,
+			),
+			array( '%d', '%s', '%s', '%s', '%s', '%s' )
+		);
+
+		return self::thread( (int) $wpdb->insert_id );
+	}
+
+	/**
+	 * Messages in a thread, oldest first.
+	 *
+	 * @param int $thread_id Thread ID.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public static function messages( int $thread_id ): array {
+		global $wpdb;
+
+		if ( $thread_id <= 0 ) {
+			return array();
+		}
+
+		$table = Schema::table( 'messages' );
+		$rows  = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT * FROM {$table} WHERE thread_id = %d ORDER BY created_at ASC, id ASC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$thread_id
+			),
+			ARRAY_A
+		);
+
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * Save a conversation message and refresh the thread preview.
+	 *
+	 * @param int    $thread_id       Thread ID.
+	 * @param int    $sender_user_id  Sender user ID.
+	 * @param string $sender_role     guest or admin.
+	 * @param string $body            Message text.
+	 * @param int    $attachment_id   Attachment ID.
+	 * @param string $attachment_type image or video.
+	 * @return int Message ID.
+	 */
+	public static function add_message( int $thread_id, int $sender_user_id, string $sender_role, string $body, int $attachment_id = 0, string $attachment_type = '' ): int {
+		global $wpdb;
+
+		$now = current_time( 'mysql' );
+		$wpdb->insert(
+			Schema::table( 'messages' ),
+			array(
+				'thread_id'       => $thread_id,
+				'sender_user_id'  => $sender_user_id,
+				'sender_role'     => $sender_role,
+				'body'            => $body,
+				'attachment_id'   => $attachment_id,
+				'attachment_type' => $attachment_type,
+				'created_at'      => $now,
+			),
+			array( '%d', '%d', '%s', '%s', '%d', '%s', '%s' )
+		);
+
+		$message_id = (int) $wpdb->insert_id;
+		if ( $message_id <= 0 ) {
+			return 0;
+		}
+
+		$preview = self::preview( $body, $attachment_type );
+		$read    = 'admin' === $sender_role ? array( 'admin_read_at' => $now ) : array( 'guest_read_at' => $now );
+		$wpdb->update(
+			Schema::table( 'message_threads' ),
+			array_merge(
+				array(
+					'last_message_at' => $now,
+					'last_preview'    => $preview,
+					'last_sender'     => $sender_role,
+				),
+				$read
+			),
+			array( 'id' => $thread_id ),
+			null,
+			array( '%d' )
+		);
+
+		return $message_id;
+	}
+
+	/**
+	 * Mark a thread read for the viewer.
+	 *
+	 * @param int  $thread_id Thread ID.
+	 * @param bool $is_admin  Whether the viewer is an administrator.
+	 */
+	public static function mark_read( int $thread_id, bool $is_admin ): void {
+		global $wpdb;
+
+		if ( $thread_id <= 0 ) {
+			return;
+		}
+
+		$column = $is_admin ? 'admin_read_at' : 'guest_read_at';
+		$wpdb->update(
+			Schema::table( 'message_threads' ),
+			array( $column => current_time( 'mysql' ) ),
+			array( 'id' => $thread_id ),
+			array( '%s' ),
+			array( '%d' )
+		);
+	}
+
+	/**
+	 * Whether the viewer has not opened the latest message from the other party.
+	 *
+	 * @param array<string, mixed> $thread   Thread row.
+	 * @param bool                 $is_admin Whether the viewer is an administrator.
+	 */
+	public static function is_unread( array $thread, bool $is_admin ): bool {
+		$sender = (string) ( $thread['last_sender'] ?? '' );
+		if ( '' === $sender ) {
+			return false;
+		}
+		if ( $is_admin && 'guest' !== $sender ) {
+			return false;
+		}
+		if ( ! $is_admin && 'admin' !== $sender ) {
+			return false;
+		}
+
+		$read_at = (string) ( $is_admin ? ( $thread['admin_read_at'] ?? '' ) : ( $thread['guest_read_at'] ?? '' ) );
+		$last_at = (string) ( $thread['last_message_at'] ?? '' );
+		if ( '' === $read_at ) {
+			return true;
+		}
+
+		return $last_at > $read_at;
+	}
+
+	/**
+	 * Short thread preview.
+	 *
+	 * @param string $body            Message text.
+	 * @param string $attachment_type image or video.
+	 */
+	public static function preview( string $body, string $attachment_type = '' ): string {
+		$text = trim( preg_replace( '/\s+/', ' ', $body ) ?? '' );
+		if ( '' === $text && 'video' === $attachment_type ) {
+			$text = __( 'Video', 'rentbyhosting' );
+		} elseif ( '' === $text && 'image' === $attachment_type ) {
+			$text = __( 'Photo', 'rentbyhosting' );
+		}
+		if ( strlen( $text ) > 80 ) {
+			$text = substr( $text, 0, 77 ) . '...';
+		}
+		return $text;
+	}
+}

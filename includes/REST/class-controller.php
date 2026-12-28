@@ -13,6 +13,7 @@ use RentByHosting\Availability\Search;
 use RentByHosting\Booking\Engine as BookingEngine;
 use RentByHosting\Booking\Store;
 use RentByHosting\Channel\Exporter;
+use RentByHosting\Frontend\Messages;
 use RentByHosting\Payments\PayPal;
 use RentByHosting\Payments\Stripe;
 use RentByHosting\Payments\Venmo;
@@ -212,6 +213,22 @@ class Controller {
 				'methods'             => 'GET',
 				'callback'            => array( __CLASS__, 'ledger' ),
 				'permission_callback' => array( __CLASS__, 'admin_permission' ),
+			)
+		);
+
+		register_rest_route(
+			self::NS,
+			'/message-guests',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( Messages::class, 'rest_search_guests' ),
+				'permission_callback' => array( __CLASS__, 'admin_permission' ),
+				'args'                => array(
+					'q' => array(
+						'required'          => true,
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+				),
 			)
 		);
 	}

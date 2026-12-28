@@ -16,6 +16,8 @@ $tables = array(
 	$wpdb->prefix . 'rh_reservations',
 	$wpdb->prefix . 'rh_reservation_items',
 	$wpdb->prefix . 'rh_ical_sources',
+	$wpdb->prefix . 'rh_message_threads',
+	$wpdb->prefix . 'rh_messages',
 );
 
 foreach ( $tables as $table ) {

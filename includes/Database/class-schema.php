@@ -149,6 +149,34 @@ class Schema {
 			KEY reservation_id (reservation_id)
 		) {$charset};";
 
+		$threads = "CREATE TABLE {$prefix}rh_message_threads (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			guest_user_id bigint(20) unsigned NOT NULL,
+			guest_name varchar(191) NOT NULL DEFAULT '',
+			last_message_at datetime NOT NULL,
+			last_preview varchar(191) NOT NULL DEFAULT '',
+			last_sender varchar(20) NOT NULL DEFAULT '',
+			guest_read_at datetime DEFAULT NULL,
+			admin_read_at datetime DEFAULT NULL,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY guest_user_id (guest_user_id),
+			KEY last_message_at (last_message_at)
+		) {$charset};";
+
+		$messages = "CREATE TABLE {$prefix}rh_messages (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			thread_id bigint(20) unsigned NOT NULL,
+			sender_user_id bigint(20) unsigned NOT NULL,
+			sender_role varchar(20) NOT NULL DEFAULT 'guest',
+			body text NOT NULL,
+			attachment_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			attachment_type varchar(20) NOT NULL DEFAULT '',
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY thread_created (thread_id, created_at)
+		) {$charset};";
+
 		$ical = "CREATE TABLE {$prefix}rh_ical_sources (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			unit_id bigint(20) unsigned NOT NULL,
@@ -169,6 +197,8 @@ class Schema {
 		dbDelta( $fees );
 		dbDelta( $reservations );
 		dbDelta( $items );
+		dbDelta( $threads );
+		dbDelta( $messages );
 		dbDelta( $ical );
 
 		update_option( 'rh_db_version', RENTBYHOSTING_DB_VERSION );

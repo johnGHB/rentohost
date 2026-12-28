@@ -29,5 +29,6 @@ class Shortcodes {
 		add_shortcode( 'rbh_text_image', array( MediaText::class, 'render_text_image' ) );
 		add_shortcode( 'rbh_image_text', array( MediaText::class, 'render_image_text' ) );
 		add_shortcode( 'rbh_contact', array( Contact::class, 'render' ) );
+		add_shortcode( 'rbh_messages', array( Messages::class, 'render' ) );
 	}
 }

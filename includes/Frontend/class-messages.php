@@ -22,6 +22,21 @@ class Messages {
 	public static function register(): void {
 		add_action( 'template_redirect', array( __CLASS__, 'handle' ) );
 		add_filter( 'the_content', array( __CLASS__, 'replace_messages_page' ) );
+		add_action( 'delete_user', array( __CLASS__, 'delete_guest_conversation' ), 10, 1 );
+	}
+
+	/**
+	 * Remove a non-admin user's conversation when the account is deleted.
+	 *
+	 * @param int $user_id Deleted user ID.
+	 */
+	public static function delete_guest_conversation( $user_id ): void {
+		$user_id = (int) $user_id;
+		$user    = get_userdata( $user_id );
+		if ( $user_id <= 0 || ( $user && user_can( $user, 'manage_options' ) ) ) {
+			return;
+		}
+		Store::delete_guest_conversation( $user_id );
 	}
 
 	/**

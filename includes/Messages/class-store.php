@@ -105,6 +105,39 @@ class Store {
 	}
 
 	/**
+	 * Delete a guest thread, its messages, and message attachments.
+	 *
+	 * @param int $user_id Guest user ID.
+	 */
+	public static function delete_guest_conversation( int $user_id ): void {
+		global $wpdb;
+
+		if ( $user_id <= 0 ) {
+			return;
+		}
+
+		$table = Schema::table( 'message_threads' );
+		$row   = $wpdb->get_row(
+			$wpdb->prepare( "SELECT * FROM {$table} WHERE guest_user_id = %d", $user_id ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			ARRAY_A
+		);
+		if ( ! is_array( $row ) ) {
+			return;
+		}
+
+		$thread_id = (int) $row['id'];
+		foreach ( self::messages( $thread_id ) as $message ) {
+			$attachment_id = (int) ( $message['attachment_id'] ?? 0 );
+			if ( $attachment_id > 0 && function_exists( 'wp_delete_attachment' ) ) {
+				wp_delete_attachment( $attachment_id, true );
+			}
+		}
+
+		$wpdb->delete( Schema::table( 'messages' ), array( 'thread_id' => $thread_id ), array( '%d' ) );
+		$wpdb->delete( $table, array( 'id' => $thread_id ), array( '%d' ) );
+	}
+
+	/**
 	 * Messages in a thread, oldest first.
 	 *
 	 * @param int $thread_id Thread ID.

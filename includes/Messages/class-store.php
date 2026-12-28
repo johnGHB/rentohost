@@ -157,18 +157,67 @@ class Store {
 		}
 
 		foreach ( $rows as $row ) {
+			self::delete_thread( (int) ( $row['id'] ?? 0 ) );
+		}
+	}
+
+	/**
+	 * Delete one thread, its messages, and message attachments.
+	 *
+	 * @param int $thread_id Thread ID.
+	 */
+	public static function delete_thread( int $thread_id ): void {
+		global $wpdb;
+
+		if ( $thread_id <= 0 ) {
+			return;
+		}
+
+		foreach ( self::messages( $thread_id ) as $message ) {
+			$attachment_id = (int) ( $message['attachment_id'] ?? 0 );
+			if ( $attachment_id > 0 && function_exists( 'wp_delete_attachment' ) ) {
+				wp_delete_attachment( $attachment_id, true );
+			}
+		}
+		$wpdb->delete( Schema::table( 'messages' ), array( 'thread_id' => $thread_id ), array( '%d' ) );
+		$wpdb->delete( Schema::table( 'message_threads' ), array( 'id' => $thread_id ), array( '%d' ) );
+	}
+
+	/**
+	 * Whether a thread has no saved conversation.
+	 *
+	 * @param int $thread_id Thread ID.
+	 */
+	public static function thread_is_empty( int $thread_id ): bool {
+		return $thread_id > 0 && ! self::messages( $thread_id );
+	}
+
+	/**
+	 * Delete blank threads. Pass a guest ID to limit the cleanup to that guest.
+	 *
+	 * @param int $guest_user_id Guest user ID, or 0 for every empty thread.
+	 */
+	public static function delete_empty_threads( int $guest_user_id = 0 ): void {
+		global $wpdb;
+
+		$table = Schema::table( 'message_threads' );
+		if ( $guest_user_id > 0 ) {
+			$rows = $wpdb->get_results(
+				$wpdb->prepare( "SELECT * FROM {$table} WHERE guest_user_id = %d", $guest_user_id ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				ARRAY_A
+			);
+		} else {
+			$rows = $wpdb->get_results( "SELECT * FROM {$table}", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		}
+		if ( ! is_array( $rows ) ) {
+			return;
+		}
+
+		foreach ( $rows as $row ) {
 			$thread_id = (int) ( $row['id'] ?? 0 );
-			if ( $thread_id <= 0 ) {
-				continue;
+			if ( self::thread_is_empty( $thread_id ) ) {
+				self::delete_thread( $thread_id );
 			}
-			foreach ( self::messages( $thread_id ) as $message ) {
-				$attachment_id = (int) ( $message['attachment_id'] ?? 0 );
-				if ( $attachment_id > 0 && function_exists( 'wp_delete_attachment' ) ) {
-					wp_delete_attachment( $attachment_id, true );
-				}
-			}
-			$wpdb->delete( Schema::table( 'messages' ), array( 'thread_id' => $thread_id ), array( '%d' ) );
-			$wpdb->delete( $table, array( 'id' => $thread_id ), array( '%d' ) );
 		}
 	}
 

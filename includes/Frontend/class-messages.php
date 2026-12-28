@@ -29,6 +29,7 @@ class Messages {
 		add_filter( 'the_content', array( __CLASS__, 'replace_messages_page' ) );
 		add_action( 'delete_user', array( __CLASS__, 'delete_guest_conversation' ), 10, 1 );
 		add_action( 'wp_login', array( __CLASS__, 'start_login_thread' ), 10, 2 );
+		add_action( 'wp_logout', array( __CLASS__, 'discard_empty_threads' ), 10, 1 );
 	}
 
 	/**
@@ -42,6 +43,7 @@ class Messages {
 		if ( ! $user instanceof \WP_User || user_can( $user, 'manage_options' ) ) {
 			return;
 		}
+		Store::delete_empty_threads( (int) $user->ID );
 		$thread = Store::create_guest_thread( (int) $user->ID, self::user_display_name( (int) $user->ID ) );
 		if ( $thread ) {
 			update_user_meta( (int) $user->ID, 'rh_last_message_thread', (int) $thread['id'] );
@@ -98,6 +100,26 @@ class Messages {
 			return;
 		}
 		Store::delete_guest_conversation( $user_id );
+	}
+
+	/**
+	 * Drop blank Messages threads when an administrator or guest logs out.
+	 *
+	 * @param int $user_id Logged-out user ID.
+	 */
+	public static function discard_empty_threads( $user_id = 0 ): void {
+		$user_id = (int) $user_id;
+		if ( $user_id <= 0 ) {
+			$user_id = get_current_user_id();
+		}
+		if ( $user_id <= 0 ) {
+			return;
+		}
+		if ( user_can( $user_id, 'manage_options' ) ) {
+			Store::delete_empty_threads();
+			return;
+		}
+		Store::delete_empty_threads( $user_id );
 	}
 
 	/**

@@ -482,6 +482,9 @@
 		}
 
 		function wantsTodayCenter() {
+			if (cal.getAttribute('data-focus-today') === '1') {
+				return true;
+			}
 			try {
 				return new URLSearchParams(window.location.search).get('today') === '1';
 			} catch (err) {

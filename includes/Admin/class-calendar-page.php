@@ -122,8 +122,11 @@ class CalendarPage {
 			return;
 		}
 
-		$units = CondoUnit::all();
-		$month = sanitize_text_field( wp_unslash( $_GET['month'] ?? wp_date( 'Y-m' ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$units           = CondoUnit::all();
+		$month_requested = isset( $_GET['month'] ) && preg_match( '/^\d{4}-\d{2}$/', sanitize_text_field( wp_unslash( (string) $_GET['month'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$today_requested = isset( $_GET['today'] ) && '1' === sanitize_text_field( wp_unslash( (string) $_GET['today'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$month           = $month_requested ? sanitize_text_field( wp_unslash( (string) $_GET['month'] ) ) : wp_date( 'Y-m' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$focus_today     = $today_requested || ! $month_requested;
 		if ( ! preg_match( '/^\d{4}-\d{2}$/', $month ) ) {
 			$month = wp_date( 'Y-m' );
 		}
@@ -195,7 +198,7 @@ class CalendarPage {
 			<?php if ( empty( $units ) ) : ?>
 				<p><?php esc_html_e( 'Add a condo unit to start using the calendar.', 'rentbyhosting' ); ?></p>
 			<?php else : ?>
-				<div class="rh-airbnb-cal" id="rh-occupancy-calendar" style="--rh-cal-days: <?php echo (int) $days; ?>;" data-month="<?php echo esc_attr( $month ); ?>">
+				<div class="rh-airbnb-cal" id="rh-occupancy-calendar" style="--rh-cal-days: <?php echo (int) $days; ?>;" data-month="<?php echo esc_attr( $month ); ?>"<?php echo $focus_today ? ' data-focus-today="1"' : ''; ?>>
 					<div class="rh-airbnb-scroll">
 						<div class="rh-airbnb-head">
 							<div class="rh-airbnb-corner"><?php esc_html_e( 'Condo unit', 'rentbyhosting' ); ?></div>

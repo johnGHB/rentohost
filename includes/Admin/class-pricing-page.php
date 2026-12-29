@@ -67,7 +67,7 @@ class PricingPage {
 		}
 		$types    = CondoUnit::all();
 		$aid      = isset( $_GET['accommodation_id'] ) ? (int) $_GET['accommodation_id'] : ( $types[0]->ID ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$rules    = $aid ? Repository::rules( $aid ) : array();
+		$rules    = $aid ? self::sorted_rules( Repository::rules( $aid ) ) : array();
 		$edit_id  = isset( $_GET['edit_rule'] ) ? (int) $_GET['edit_rule'] : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$editing  = $edit_id ? Repository::get_rule( $edit_id ) : null;
 		if ( $editing && (int) $editing['accommodation_id'] !== $aid ) {
@@ -338,6 +338,30 @@ class PricingPage {
 	private static function redirect_unit( int $unit_id ): void {
 		wp_safe_redirect( admin_url( 'admin.php?page=rentbyhosting-pricing&accommodation_id=' . $unit_id ) );
 		exit;
+	}
+
+	/**
+	 * Sort price rules by label, then by priority.
+	 *
+	 * @param array<int, array<string, mixed>> $rules Pricing rules.
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function sorted_rules( array $rules ): array {
+		usort(
+			$rules,
+			static function ( array $left, array $right ): int {
+				$label = strnatcasecmp( (string) ( $left['label'] ?? '' ), (string) ( $right['label'] ?? '' ) );
+				if ( 0 !== $label ) {
+					return $label;
+				}
+				$priority = (int) ( $left['priority'] ?? 0 ) <=> (int) ( $right['priority'] ?? 0 );
+				if ( 0 !== $priority ) {
+					return $priority;
+				}
+				return (int) ( $left['id'] ?? 0 ) <=> (int) ( $right['id'] ?? 0 );
+			}
+		);
+		return $rules;
 	}
 
 	/**

@@ -1,0 +1,292 @@
+<?php
+/**
+ * Single-unit monthly calendar for rates and synced stays.
+ *
+ * @package RentByHosting
+ */
+
+namespace RentByHosting\Admin;
+
+defined( 'ABSPATH' ) || exit;
+
+use RentByHosting\Availability\Ledger;
+use RentByHosting\Channel\Importer;
+use RentByHosting\PostTypes\CondoUnit;
+use RentByHosting\Pricing\CalendarRates;
+use RentByHosting\Pricing\Engine as PricingEngine;
+use RentByHosting\Settings;
+
+/**
+ * Class MonthCalendarPage
+ */
+class MonthCalendarPage {
+
+	/**
+	 * Sync every inbound channel feed from the Month Calendar screen.
+	 */
+	public static function handle(): void {
+		if ( empty( $_POST['rh_month_calendar_action'] ) || ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		check_admin_referer( 'rh_month_calendar' );
+		$action = sanitize_key( wp_unslash( $_POST['rh_month_calendar_action'] ) );
+		if ( 'sync_all' !== $action ) {
+			return;
+		}
+
+		Importer::sync_all();
+
+		$unit_id = (int) ( $_POST['accommodation_id'] ?? 0 );
+		$month   = sanitize_text_field( wp_unslash( $_POST['month'] ?? wp_date( 'Y-m' ) ) );
+		if ( ! preg_match( '/^\d{4}-\d{2}$/', $month ) ) {
+			$month = wp_date( 'Y-m' );
+		}
+
+		wp_safe_redirect(
+			admin_url(
+				'admin.php?page=rentbyhosting-month-calendar&accommodation_id=' . $unit_id . '&month=' . rawurlencode( $month ) . '&rh_updated=feeds_synced'
+			)
+		);
+		exit;
+	}
+
+	/**
+	 * Render the single-unit month calendar.
+	 */
+	public static function render(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$units = CondoUnit::all();
+		$aid   = isset( $_GET['accommodation_id'] ) ? (int) $_GET['accommodation_id'] : (int) ( $units[0]->ID ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$month = sanitize_text_field( wp_unslash( $_GET['month'] ?? wp_date( 'Y-m' ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( ! preg_match( '/^\d{4}-\d{2}$/', $month ) ) {
+			$month = wp_date( 'Y-m' );
+		}
+
+		$tz       = wp_timezone();
+		$month_dt = \DateTimeImmutable::createFromFormat( 'Y-m-d', $month . '-01', $tz );
+		if ( ! $month_dt ) {
+			$month_dt = new \DateTimeImmutable( 'first day of this month', $tz );
+			$month    = $month_dt->format( 'Y-m' );
+		}
+
+		$range_start = $month_dt->modify( '-1 month' );
+		$range_end   = $month_dt->modify( '+11 months' )->modify( 'last day of this month' );
+		$from        = $range_start->format( 'Y-m-d' );
+		$to          = $range_end->format( 'Y-m-d' );
+		$rules_to    = $range_end->modify( '+1 day' )->format( 'Y-m-d' );
+		$prev        = $month_dt->modify( '-1 month' )->format( 'Y-m' );
+		$next        = $month_dt->modify( '+1 month' )->format( 'Y-m' );
+		$today       = wp_date( 'Y-m-d' );
+		$updated     = sanitize_key( wp_unslash( $_GET['rh_updated'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$weekdays    = array(
+			__( 'Sun', 'rentbyhosting' ),
+			__( 'Mon', 'rentbyhosting' ),
+			__( 'Tue', 'rentbyhosting' ),
+			__( 'Wed', 'rentbyhosting' ),
+			__( 'Thu', 'rentbyhosting' ),
+			__( 'Fri', 'rentbyhosting' ),
+			__( 'Sat', 'rentbyhosting' ),
+		);
+
+		$unit = null;
+		foreach ( $units as $candidate ) {
+			if ( (int) $candidate->ID === $aid ) {
+				$unit = $candidate;
+				break;
+			}
+		}
+		if ( ! $unit && ! empty( $units ) ) {
+			$unit = $units[0];
+			$aid  = (int) $unit->ID;
+		}
+
+		$bookings          = $aid ? CalendarPage::bookings_for_month( array( $aid ), $from, $to ) : array();
+		$spans             = $bookings[ $aid ] ?? array();
+		$channel_stays     = CalendarPage::channel_stays_by_date( $spans );
+		$channel_map       = Importer::color_map();
+		$reservation_color = Settings::reservation_color();
+		$base              = $aid ? (float) get_post_meta( $aid, '_rh_base_price', true ) : 0.0;
+		$rules             = $aid ? PricingEngine::rules_for( $aid, $from, $rules_to ) : array();
+		$day_prices        = $aid ? CalendarRates::map_for( $aid, $from, $to ) : array();
+		$reserved          = $aid ? Ledger::range_map( $aid, $from, $to ) : array();
+		$page_url          = admin_url( 'admin.php?page=rentbyhosting-month-calendar&accommodation_id=' . $aid );
+		?>
+		<div class="wrap rh-admin rh-month-calendar-page">
+			<h1><?php esc_html_e( 'Month Calendar', 'rentbyhosting' ); ?></h1>
+			<?php if ( 'feeds_synced' === $updated ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'All inbound feeds synced.', 'rentbyhosting' ); ?></p></div>
+			<?php endif; ?>
+			<p class="description"><?php esc_html_e( 'View one condo unit at a time. Click a date to select it, or hold Shift to select a range. Set the nightly price in the panel on the right. Prices stay in sync with the Calendar screen.', 'rentbyhosting' ); ?></p>
+
+			<form method="get" class="rh-inline rh-month-cal-unit">
+				<input type="hidden" name="page" value="rentbyhosting-month-calendar" />
+				<input type="hidden" name="month" value="<?php echo esc_attr( $month ); ?>" />
+				<label>
+					<?php esc_html_e( 'Condo unit', 'rentbyhosting' ); ?>
+					<select name="accommodation_id" onchange="this.form.submit()">
+						<?php foreach ( $units as $type ) : ?>
+							<option value="<?php echo (int) $type->ID; ?>" <?php selected( $aid, $type->ID ); ?>><?php echo esc_html( $type->post_title ); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</label>
+			</form>
+
+			<?php if ( ! $aid ) : ?>
+				<p><?php esc_html_e( 'Add a condo unit to start using the Month Calendar.', 'rentbyhosting' ); ?></p>
+			<?php else : ?>
+				<div class="rh-cal-toolbar">
+					<a class="button rh-month-cal-prev" href="<?php echo esc_url( $page_url . '&month=' . $prev ); ?>" data-month="<?php echo esc_attr( $prev ); ?>">&larr;</a>
+					<strong class="rh-cal-month"><?php echo esc_html( wp_date( 'F Y', $month_dt->getTimestamp() ) ); ?></strong>
+					<a class="button rh-month-cal-next" href="<?php echo esc_url( $page_url . '&month=' . $next ); ?>" data-month="<?php echo esc_attr( $next ); ?>">&rarr;</a>
+					<a class="button rh-month-cal-today" href="<?php echo esc_url( $page_url . '&month=' . wp_date( 'Y-m' ) . '&today=1' ); ?>" data-month="<?php echo esc_attr( wp_date( 'Y-m' ) ); ?>" data-date="<?php echo esc_attr( $today ); ?>"><?php esc_html_e( 'Today', 'rentbyhosting' ); ?></a>
+					<form method="post" class="rh-cal-sync">
+						<?php wp_nonce_field( 'rh_month_calendar' ); ?>
+						<input type="hidden" name="rh_month_calendar_action" value="sync_all" />
+						<input type="hidden" name="accommodation_id" value="<?php echo (int) $aid; ?>" />
+						<input type="hidden" name="month" value="<?php echo esc_attr( $month ); ?>" />
+						<button type="submit" class="button"><?php esc_html_e( 'Sync All Feeds', 'rentbyhosting' ); ?></button>
+					</form>
+				</div>
+
+				<div class="rh-month-cal-layout">
+					<div class="rh-month-cal-scroll" id="rh-month-calendar" data-unit="<?php echo (int) $aid; ?>" data-month="<?php echo esc_attr( $month ); ?>">
+						<?php
+						$cursor = $range_start;
+						while ( $cursor <= $range_end ) :
+							$ym         = $cursor->format( 'Y-m' );
+							$month_end  = $cursor->modify( 'last day of this month' );
+							$first_dow  = (int) $cursor->format( 'w' );
+							?>
+							<section class="rh-month-cal-month" data-month="<?php echo esc_attr( $ym ); ?>" data-label="<?php echo esc_attr( wp_date( 'F Y', $cursor->getTimestamp() ) ); ?>">
+								<h2><?php echo esc_html( wp_date( 'F Y', $cursor->getTimestamp() ) ); ?></h2>
+								<div class="rh-month-cal-weekdays">
+									<?php foreach ( $weekdays as $weekday ) : ?>
+										<span><?php echo esc_html( $weekday ); ?></span>
+									<?php endforeach; ?>
+								</div>
+								<div class="rh-month-cal-grid">
+									<?php for ( $pad = 0; $pad < $first_dow; $pad++ ) : ?>
+										<div class="rh-month-day is-empty" aria-hidden="true"></div>
+									<?php endfor; ?>
+									<?php
+									$day = $cursor;
+									while ( $day <= $month_end ) :
+										$date         = $day->format( 'Y-m-d' );
+										$price        = (float) round( PricingEngine::price_for_night( $date, $base, $rules, $day_prices ), 0 );
+										$is_reserved  = isset( $reserved[ $date ] );
+										$channel_stay = $channel_stays[ $date ] ?? null;
+										$cls          = array( 'rh-month-day' );
+										if ( $date === $today ) {
+											$cls[] = 'is-today';
+										}
+										if ( $is_reserved ) {
+											$cls[] = 'is-reserved';
+										}
+										if ( $channel_stay ) {
+											$cls[] = 'is-channel';
+										}
+										$bar_color = '';
+										if ( $channel_stay && ! empty( $channel_stay['color'] ) ) {
+											$bar_color = (string) $channel_stay['color'];
+										} elseif ( $is_reserved ) {
+											$bar_color = $reservation_color;
+										}
+										?>
+										<button
+											type="button"
+											class="<?php echo esc_attr( implode( ' ', $cls ) ); ?>"
+											data-date="<?php echo esc_attr( $date ); ?>"
+											data-price="<?php echo esc_attr( (string) $price ); ?>"
+											data-reserved="<?php echo $is_reserved ? '1' : '0'; ?>"
+											<?php echo $channel_stay ? CalendarPage::channel_data_attrs( $channel_stay ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+										>
+											<span class="rh-month-dom"><?php echo (int) $day->format( 'j' ); ?></span>
+											<span class="rh-month-price"><?php echo esc_html( Settings::format_money( $price, 0 ) ); ?></span>
+											<?php if ( $is_reserved ) : ?>
+												<span class="rh-month-status"><?php esc_html_e( 'Reserved', 'rentbyhosting' ); ?></span>
+											<?php endif; ?>
+											<?php if ( $bar_color ) : ?>
+												<span class="rh-month-feed" style="background:<?php echo esc_attr( $bar_color ); ?>"></span>
+											<?php endif; ?>
+										</button>
+										<?php
+										$day = $day->modify( '+1 day' );
+									endwhile;
+									?>
+								</div>
+							</section>
+							<?php
+							$cursor = $month_end->modify( '+1 day' );
+						endwhile;
+						?>
+					</div>
+
+					<aside class="rh-month-cal-panel">
+						<h2><?php esc_html_e( 'Set price', 'rentbyhosting' ); ?></h2>
+						<p class="rh-month-cal-selected"><?php esc_html_e( 'Select one or more dates on the calendar.', 'rentbyhosting' ); ?></p>
+						<label>
+							<?php esc_html_e( 'Price', 'rentbyhosting' ); ?>
+							<input type="number" min="0" step="1" class="rh-month-cal-price rh-rate-input" />
+						</label>
+						<p class="rh-rate-error rh-month-cal-error" hidden></p>
+						<button type="button" class="button button-primary rh-month-cal-submit"><?php esc_html_e( 'Submit', 'rentbyhosting' ); ?></button>
+					</aside>
+				</div>
+
+				<p class="description rh-cal-legend">
+					<span class="rh-swatch is-booked" style="background:<?php echo esc_attr( $reservation_color ); ?>"></span> <?php esc_html_e( 'Confirmed / direct', 'rentbyhosting' ); ?>
+					<?php if ( empty( $channel_map ) ) : ?>
+						<span class="rh-swatch is-channel"></span> <?php esc_html_e( 'Synced channel', 'rentbyhosting' ); ?>
+					<?php else : ?>
+						<?php foreach ( $channel_map as $source ) : ?>
+							<?php
+							$legend = $source['label'] !== '' ? $source['label'] : __( 'Synced channel', 'rentbyhosting' );
+							?>
+							<span class="rh-swatch" style="background:<?php echo esc_attr( $source['color'] ); ?>"></span> <?php echo esc_html( $legend ); ?>
+						<?php endforeach; ?>
+					<?php endif; ?>
+					<span class="rh-swatch is-hold" style="background:<?php echo esc_attr( $reservation_color ); ?>"></span> <?php esc_html_e( 'Pending hold', 'rentbyhosting' ); ?>
+				</p>
+
+				<div class="rh-rate-modal" id="rh-channel-modal" hidden>
+					<div class="rh-rate-dialog" role="dialog" aria-modal="true" aria-labelledby="rh-channel-title">
+						<h2 id="rh-channel-title"><?php esc_html_e( 'Reservation details', 'rentbyhosting' ); ?></h2>
+						<dl class="rh-channel-details">
+							<div>
+								<dt><?php esc_html_e( 'Condo unit', 'rentbyhosting' ); ?></dt>
+								<dd class="rh-channel-unit"><?php echo esc_html( get_the_title( $unit ) ); ?></dd>
+							</div>
+							<div>
+								<dt><?php esc_html_e( 'Channel', 'rentbyhosting' ); ?></dt>
+								<dd class="rh-channel-source"></dd>
+							</div>
+							<div>
+								<dt><?php esc_html_e( 'Reservation', 'rentbyhosting' ); ?></dt>
+								<dd class="rh-channel-label"></dd>
+							</div>
+							<div>
+								<dt><?php esc_html_e( 'Stay', 'rentbyhosting' ); ?></dt>
+								<dd class="rh-channel-stay"></dd>
+							</div>
+							<div>
+								<dt><?php esc_html_e( 'Nights', 'rentbyhosting' ); ?></dt>
+								<dd class="rh-channel-nights"></dd>
+							</div>
+							<div class="rh-channel-uid-row">
+								<dt><?php esc_html_e( 'External ID', 'rentbyhosting' ); ?></dt>
+								<dd class="rh-channel-uid"></dd>
+							</div>
+						</dl>
+						<div class="rh-rate-actions">
+							<button type="button" class="button button-primary rh-channel-close"><?php esc_html_e( 'OK', 'rentbyhosting' ); ?></button>
+						</div>
+					</div>
+				</div>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+}

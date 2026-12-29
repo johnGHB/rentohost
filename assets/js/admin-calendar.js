@@ -592,13 +592,6 @@
 			modal.querySelector('.rh-rate-range').textContent = from === to ? from : from + ' → ' + to;
 			var rawPrice = startCell ? parseFloat(startCell.getAttribute('data-price')) : NaN;
 			modal.querySelector('.rh-rate-price').value = isNaN(rawPrice) ? '' : String(Math.round(rawPrice));
-			modal.querySelector('.rh-rate-flat-rate').checked = false;
-			if (modal.querySelector('.rh-rate-repeat-yearly')) {
-				modal.querySelector('.rh-rate-repeat-yearly').checked = true;
-			}
-			if (modal.querySelector('.rh-rate-priority')) {
-				modal.querySelector('.rh-rate-priority').value = '100';
-			}
 			modal.querySelector('.rh-rate-error').hidden = true;
 			modal.querySelector('.rh-rate-price').focus();
 		}
@@ -609,26 +602,12 @@
 			clearSelection();
 		}
 
-		function dateCoveredBySaved(date, data) {
-			if (!data.repeat_yearly) {
-				return date >= data.start_date && date <= data.end_date;
-			}
-			if (date < data.start_date) {
-				return false;
-			}
-			var nightMd = date.slice(5);
-			var startMd = String(data.start_date).slice(5);
-			var endMd = String(data.end_date).slice(5);
-			if (startMd <= endMd) {
-				return nightMd >= startMd && nightMd <= endMd;
-			}
-			return nightMd >= startMd || nightMd <= endMd;
-		}
-
 		function applySaved(data) {
+			var dates = Array.isArray(data.dates) ? data.dates : [];
 			cellsFor(String(data.unit_id)).forEach(function (cell) {
 				var date = cell.getAttribute('data-date');
-				if (dateCoveredBySaved(date, data)) {
+				var covered = dates.length ? dates.indexOf(date) !== -1 : (date >= data.start_date && date <= data.end_date);
+				if (covered) {
 					cell.setAttribute('data-price', String(data.price));
 					var label = cell.querySelector('.rh-airbnb-price');
 					if (label) {
@@ -765,17 +744,6 @@
 				error.textContent = (cfg.i18n && cfg.i18n.price) || 'Enter a rate of 0 or more.';
 				return;
 			}
-			var priorityInput = modal.querySelector('.rh-rate-priority');
-			var priority = priorityInput ? parseFloat(priorityInput.value) : 100;
-			if (isNaN(priority) || priority < 0 || priority > 100) {
-				error.hidden = false;
-				error.textContent = (cfg.i18n && cfg.i18n.priority) || 'Enter a priority from 0 to 100 in steps of 10.';
-				return;
-			}
-			priority = Math.max(0, Math.min(100, Math.round(priority / 10) * 10));
-			if (priorityInput) {
-				priorityInput.value = String(priority);
-			}
 			var body = new URLSearchParams();
 			body.set('action', 'rh_set_calendar_rate');
 			body.set('nonce', cfg.nonce || '');
@@ -783,9 +751,6 @@
 			body.set('start_date', pending.start);
 			body.set('end_date', pending.end);
 			body.set('price', String(price));
-			body.set('flat_rate', modal.querySelector('.rh-rate-flat-rate').checked ? '1' : '0');
-			body.set('repeat_yearly', modal.querySelector('.rh-rate-repeat-yearly') && modal.querySelector('.rh-rate-repeat-yearly').checked ? '1' : '0');
-			body.set('priority', String(priority));
 			fetch(cfg.ajax || window.ajaxurl, {
 				method: 'POST',
 				credentials: 'same-origin',

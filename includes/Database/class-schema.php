@@ -181,6 +181,18 @@ class Schema {
 			KEY thread_created (thread_id, created_at)
 		) {$charset};";
 
+		$calendar_rates = "CREATE TABLE {$prefix}rh_calendar_rates (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			unit_id bigint(20) unsigned NOT NULL,
+			stay_date date NOT NULL,
+			price decimal(12,2) NOT NULL DEFAULT 0.00,
+			priority int(11) NOT NULL DEFAULT 100,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY unit_date (unit_id, stay_date),
+			KEY stay_date (stay_date)
+		) {$charset};";
+
 		$ical = "CREATE TABLE {$prefix}rh_ical_sources (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			unit_id bigint(20) unsigned NOT NULL,
@@ -203,8 +215,10 @@ class Schema {
 		dbDelta( $items );
 		dbDelta( $threads );
 		dbDelta( $messages );
+		dbDelta( $calendar_rates );
 		dbDelta( $ical );
 		self::allow_multiple_guest_threads();
+		\RentByHosting\Pricing\CalendarRates::migrate_from_rules();
 
 		update_option( 'rh_db_version', RENTBYHOSTING_DB_VERSION );
 	}

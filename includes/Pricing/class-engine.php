@@ -49,16 +49,17 @@ class Engine {
 			$base = 0;
 		}
 
-		$rules   = self::rules_for( $accommodation_id, $check_in, $check_out );
-		$nightly = array();
-		$subtotal = 0.0;
+		$rules      = self::rules_for( $accommodation_id, $check_in, $check_out );
+		$day_prices = CalendarRates::map_for( $accommodation_id, $nights[0], $nights[ count( $nights ) - 1 ] );
+		$nightly    = array();
+		$subtotal   = 0.0;
 		$flat_nights = 0;
 		$taxable_stay = 0.0;
 
 		foreach ( $nights as $night ) {
-			$rule     = self::rule_for_night( $night, $rules );
-			$price    = $rule ? (float) $rule['price'] : $base;
-			$is_flat  = $rule && ! empty( $rule['flat_rate'] );
+			$resolved = self::resolve_night( $night, $base, $rules, $day_prices );
+			$price    = $resolved['price'];
+			$is_flat  = $resolved['flat_rate'];
 			$nightly[] = array(
 				'date'      => $night,
 				'price'     => round( $price, 2 ),
@@ -209,12 +210,42 @@ class Engine {
 	 *
 	 * @param string $night Date.
 	 * @param float  $base  Base rate.
-	 * @param array  $rules Rules.
+	 * @param array  $rules      Rules.
+	 * @param array  $day_prices Calendar day prices keyed by date.
 	 * @return float
 	 */
-	public static function price_for_night( string $night, float $base, array $rules ): float {
-		$rule = self::rule_for_night( $night, $rules );
-		return $rule ? (float) $rule['price'] : $base;
+	public static function price_for_night( string $night, float $base, array $rules, array $day_prices = array() ): float {
+		$resolved = self::resolve_night( $night, $base, $rules, $day_prices );
+		return $resolved['price'];
+	}
+
+	/**
+	 * Resolve the nightly price from the unit rate, pricing rules, and calendar day prices.
+	 *
+	 * @param string $night      Date.
+	 * @param float  $base       Base rate.
+	 * @param array  $rules      Pricing rules.
+	 * @param array  $day_prices Calendar day prices keyed by date.
+	 * @return array{price:float,flat_rate:bool}
+	 */
+	public static function resolve_night( string $night, float $base, array $rules, array $day_prices = array() ): array {
+		$rule     = self::rule_for_night( $night, $rules );
+		$price    = $rule ? (float) $rule['price'] : $base;
+		$is_flat  = (bool) ( $rule && ! empty( $rule['flat_rate'] ) );
+		$priority = $rule ? (int) ( $rule['priority'] ?? 0 ) : -1;
+
+		if ( isset( $day_prices[ $night ] ) ) {
+			$day_priority = (int) ( $day_prices[ $night ]['priority'] ?? CalendarRates::PRIORITY );
+			if ( $day_priority >= $priority ) {
+				$price   = (float) $day_prices[ $night ]['price'];
+				$is_flat = false;
+			}
+		}
+
+		return array(
+			'price'     => $price,
+			'flat_rate' => $is_flat,
+		);
 	}
 
 	/**

@@ -33,6 +33,7 @@ class Admin {
 		add_action( 'admin_init', array( FeesPage::class, 'handle' ) );
 		add_action( 'admin_init', array( ChannelsPage::class, 'handle' ) );
 		add_action( 'admin_init', array( CalendarPage::class, 'handle' ) );
+		add_action( 'admin_init', array( MonthCalendarPage::class, 'handle' ) );
 		add_action( 'wp_ajax_rh_set_calendar_rate', array( CalendarPage::class, 'ajax_set_rate' ) );
 		add_action( 'add_meta_boxes', array( MetaBoxes::class, 'register' ), 20 );
 		add_action( 'save_post_' . CondoUnit::SLUG, array( MetaBoxes::class, 'save_condo' ) );
@@ -59,6 +60,7 @@ class Admin {
 
 		add_submenu_page( 'rentbyhosting', __( 'Dashboard', 'rentbyhosting' ), __( 'Dashboard', 'rentbyhosting' ), 'manage_options', 'rentbyhosting', array( Dashboard::class, 'render' ) );
 		add_submenu_page( 'rentbyhosting', __( 'Calendar', 'rentbyhosting' ), __( 'Calendar', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-calendar', array( CalendarPage::class, 'render' ) );
+		add_submenu_page( 'rentbyhosting', __( 'Month Calendar', 'rentbyhosting' ), __( 'Month Calendar', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-month-calendar', array( MonthCalendarPage::class, 'render' ) );
 		add_submenu_page( 'rentbyhosting', __( 'Reservations', 'rentbyhosting' ), __( 'Reservations', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-reservations', array( ReservationsPage::class, 'render' ) );
 		add_submenu_page( 'rentbyhosting', __( 'Add Reservations', 'rentbyhosting' ), __( 'Add Reservations', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-add-reservation', array( ReservationsPage::class, 'render_add' ) );
 		add_submenu_page( 'rentbyhosting', __( 'Pricing', 'rentbyhosting' ), __( 'Pricing', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-pricing', array( PricingPage::class, 'render' ) );
@@ -124,7 +126,7 @@ class Admin {
 		wp_enqueue_script( 'rh-number-steppers', RENTBYHOSTING_URL . 'assets/js/number-steppers.js', array(), RENTBYHOSTING_VERSION, true );
 		wp_enqueue_script( 'rh-admin', RENTBYHOSTING_URL . 'assets/js/admin.js', array( 'jquery', 'rh-number-steppers' ), RENTBYHOSTING_VERSION, true );
 
-		if ( false !== strpos( $hook, 'rentbyhosting-pricing' ) || false !== strpos( $hook, 'rentbyhosting-calendar' ) ) {
+		if ( false !== strpos( $hook, 'rentbyhosting-pricing' ) || false !== strpos( $hook, 'rentbyhosting-calendar' ) || false !== strpos( $hook, 'rentbyhosting-month-calendar' ) ) {
 			$reserved = array();
 			if ( false !== strpos( $hook, 'rentbyhosting-pricing' ) ) {
 				$units = CondoUnit::all();
@@ -171,12 +173,15 @@ class Admin {
 					'i18n'    => array(
 						'saveError' => __( 'Could not save the rate.', 'rentbyhosting' ),
 						'price'     => __( 'Enter a rate of 0 or more.', 'rentbyhosting' ),
-						'priority'  => __( 'Enter a priority from 0 to 100 in steps of 10.', 'rentbyhosting' ),
 						'reserved'  => __( 'These dates are already reserved. Rates cannot be changed for reserved dates.', 'rentbyhosting' ),
 						'details'   => __( 'Reservation details', 'rentbyhosting' ),
+						'select'    => __( 'Select one or more dates on the calendar.', 'rentbyhosting' ),
 					),
 				)
 			);
+			if ( false !== strpos( $hook, 'rentbyhosting-month-calendar' ) ) {
+				wp_enqueue_script( 'rh-admin-month-calendar', RENTBYHOSTING_URL . 'assets/js/admin-month-calendar.js', array( 'rh-admin-calendar' ), RENTBYHOSTING_VERSION, true );
+			}
 		}
 
 		wp_localize_script(

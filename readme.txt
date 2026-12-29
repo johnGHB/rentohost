@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.141
+Stable tag: 1.3.142
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -18,7 +18,7 @@ RentByHosting manages each condo unit as a bookable listing.
 * Check availability on each condo page, continuing into quote and checkout
 * Published condo units appear on the homepage navigation
 * Airbnb-style multi-unit calendar for direct and synced channel stays, with a Settings color for reservations made in this application
-* Set a flat nightly rate from the Calendar screen by clicking a date or dragging a range
+* Set a nightly rate from the Calendar or Month Calendar screen; those day prices stay in sync and do not create Pricing rules
 * Date-range and weekday dynamic pricing
 * Base tax from Settings plus per-unit state, county, and city rates on each reservation, starting at 6%, 6%, and 1%
 * Mandatory fees and optional add-ons
@@ -64,6 +64,9 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.142 =
+* Add a Month Calendar submenu, keep Calendar and Month Calendar day prices in sync, and stop writing those prices as Pricing rules
 
 = 1.3.141 =
 * Sort Pricing screen rules by label, then by priority

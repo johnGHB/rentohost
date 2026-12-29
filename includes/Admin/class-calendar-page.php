@@ -13,8 +13,8 @@ use RentByHosting\Availability\Ledger;
 use RentByHosting\Booking\Store;
 use RentByHosting\Channel\Importer;
 use RentByHosting\PostTypes\CondoUnit;
+use RentByHosting\Pricing\CalendarRates;
 use RentByHosting\Pricing\Engine as PricingEngine;
-use RentByHosting\Pricing\Repository;
 use RentByHosting\Settings;
 
 /**
@@ -34,51 +34,44 @@ class CalendarPage {
 		$unit_id = (int) ( $_POST['unit_id'] ?? 0 );
 		$start   = sanitize_text_field( wp_unslash( $_POST['start_date'] ?? '' ) );
 		$end     = sanitize_text_field( wp_unslash( $_POST['end_date'] ?? '' ) );
-		$price     = round( (float) ( $_POST['price'] ?? 0 ), 0 );
-		$flat_rate     = empty( $_POST['flat_rate'] ) ? 0 : 1;
-		$repeat_yearly = array_key_exists( 'repeat_yearly', $_POST ) ? ( empty( $_POST['repeat_yearly'] ) ? 0 : 1 ) : 1;
-		$priority      = Repository::sanitize_priority( array_key_exists( 'priority', $_POST ) ? $_POST['priority'] : 100, 100 );
+		$price   = round( (float) ( $_POST['price'] ?? 0 ), 0 );
+		$posted  = isset( $_POST['dates'] ) ? (array) wp_unslash( $_POST['dates'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$dates   = array();
+		foreach ( $posted as $date ) {
+			$date = sanitize_text_field( (string) $date );
+			if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) {
+				$dates[] = $date;
+			}
+		}
 
 		$unit = get_post( $unit_id );
 		if ( ! $unit || CondoUnit::SLUG !== $unit->post_type ) {
 			wp_send_json_error( array( 'message' => __( 'Unknown condo unit.', 'rentbyhosting' ) ), 400 );
 		}
-		if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $start ) || ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $end ) ) {
-			wp_send_json_error( array( 'message' => __( 'Choose a valid date range.', 'rentbyhosting' ) ), 400 );
+		if ( empty( $dates ) ) {
+			if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $start ) || ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $end ) ) {
+				wp_send_json_error( array( 'message' => __( 'Choose a valid date range.', 'rentbyhosting' ) ), 400 );
+			}
+			if ( $end < $start ) {
+				$swap  = $start;
+				$start = $end;
+				$end   = $swap;
+			}
+			$dates = CalendarRates::dates_in_range( $start, $end );
+		} else {
+			sort( $dates );
+			$start = $dates[0];
+			$end   = $dates[ count( $dates ) - 1 ];
 		}
-		if ( $end < $start ) {
-			$swap  = $start;
-			$start = $end;
-			$end   = $swap;
+		if ( empty( $dates ) ) {
+			wp_send_json_error( array( 'message' => __( 'Choose a valid date range.', 'rentbyhosting' ) ), 400 );
 		}
 		if ( $price < 0 ) {
 			wp_send_json_error( array( 'message' => __( 'Enter a rate of 0 or more.', 'rentbyhosting' ) ), 400 );
 		}
-		if ( array_key_exists( 'priority', $_POST ) && ( ! is_numeric( $_POST['priority'] ) || (float) $_POST['priority'] < 0 || (float) $_POST['priority'] > 100 ) ) {
-			wp_send_json_error( array( 'message' => __( 'Enter a priority from 0 to 100 in steps of 10.', 'rentbyhosting' ) ), 400 );
-		}
 
-		$rule_id = Repository::insert_rule(
-			array(
-				'accommodation_id' => $unit_id,
-				'rule_type'        => 'range',
-				'label'            => sprintf(
-					/* translators: 1: start date, 2: end date */
-					__( 'Calendar rate %1$s to %2$s', 'rentbyhosting' ),
-					$start,
-					$end
-				),
-				'start_date'       => $start,
-				'end_date'         => $end,
-				'days_of_week'     => 127,
-				'price'            => $price,
-				'flat_rate'        => $flat_rate,
-				'repeat_yearly'    => $repeat_yearly,
-				'priority'         => $priority,
-			)
-		);
-
-		if ( ! $rule_id ) {
+		$saved = CalendarRates::set_dates( $unit_id, $dates, $price, CalendarRates::PRIORITY );
+		if ( ! $saved ) {
 			wp_send_json_error( array( 'message' => __( 'Could not save the rate.', 'rentbyhosting' ) ), 500 );
 		}
 
@@ -87,10 +80,9 @@ class CalendarPage {
 				'unit_id'    => $unit_id,
 				'start_date' => $start,
 				'end_date'   => $end,
+				'dates'      => array_values( array_unique( $dates ) ),
 				'price'      => $price,
-				'flat_rate'     => $flat_rate,
-				'repeat_yearly' => $repeat_yearly,
-				'priority'      => $priority,
+				'priority'   => CalendarRates::PRIORITY,
 				'formatted'  => Settings::format_money( $price, 0 ),
 			)
 		);
@@ -185,7 +177,7 @@ class CalendarPage {
 			<?php if ( 'feeds_synced' === $updated ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'All inbound feeds synced.', 'rentbyhosting' ); ?></p></div>
 			<?php endif; ?>
-			<p class="description"><?php esc_html_e( 'Direct reservations and synced channel stays for each condo unit. Click a date or drag a range on one unit to set a nightly rate, including reserved future dates. Drag to the left or right edge of the screen to scroll between months.', 'rentbyhosting' ); ?></p>
+			<p class="description"><?php esc_html_e( 'Direct reservations and synced channel stays for each condo unit. Click a date or drag a range on one unit to set a nightly rate, including reserved future dates. Calendar rates stay in sync with the Month Calendar and do not create Pricing rules. Drag to the left or right edge of the screen to scroll between months.', 'rentbyhosting' ); ?></p>
 
 			<div class="rh-cal-toolbar">
 				<a class="button rh-cal-prev" href="<?php echo esc_url( admin_url( 'admin.php?page=rentbyhosting-calendar&month=' . $prev ) ); ?>">&larr;</a>
@@ -252,13 +244,14 @@ class CalendarPage {
 								<div class="rh-airbnb-track">
 									<div class="rh-airbnb-gridlines">
 										<?php
-										$base     = (float) get_post_meta( $uid, '_rh_base_price', true );
-										$rules    = PricingEngine::rules_for( $uid, $from, $rules_to );
-										$reserved = Ledger::range_map( $uid, $from, $to );
+										$base       = (float) get_post_meta( $uid, '_rh_base_price', true );
+										$rules      = PricingEngine::rules_for( $uid, $from, $rules_to );
+										$day_prices = CalendarRates::map_for( $uid, $from, $to );
+										$reserved   = Ledger::range_map( $uid, $from, $to );
 										?>
 										<?php foreach ( $dates as $date ) : ?>
 											<?php
-											$price        = (float) round( PricingEngine::price_for_night( $date, $base, $rules ), 0 );
+											$price        = (float) round( PricingEngine::price_for_night( $date, $base, $rules, $day_prices ), 0 );
 											$channel_stay = $channel_stays[ $date ] ?? null;
 											$cls          = array( 'rh-airbnb-cell' );
 											if ( $date === $today ) {
@@ -356,18 +349,6 @@ class CalendarPage {
 							<?php esc_html_e( 'Nightly price', 'rentbyhosting' ); ?>
 							<input type="number" min="0" step="1" class="rh-rate-price rh-rate-input" />
 						</label>
-						<label class="rh-rate-flat">
-							<input type="checkbox" class="rh-rate-flat-rate" value="1" />
-							<?php esc_html_e( 'Flat Rate', 'rentbyhosting' ); ?>
-						</label>
-						<label class="rh-rate-flat">
-							<input type="checkbox" class="rh-rate-repeat-yearly" value="1" checked />
-							<?php esc_html_e( 'Recurs every year', 'rentbyhosting' ); ?>
-						</label>
-						<label>
-							<?php esc_html_e( 'Priority', 'rentbyhosting' ); ?>
-							<input type="number" min="0" max="100" step="10" class="rh-rate-priority rh-rate-input" value="100" />
-						</label>
 						<p class="rh-rate-error" hidden></p>
 						<div class="rh-rate-actions">
 							<button type="button" class="button rh-rate-cancel"><?php esc_html_e( 'Cancel', 'rentbyhosting' ); ?></button>
@@ -433,7 +414,7 @@ class CalendarPage {
 	 * @param string $to       Month end.
 	 * @return array<int, array<int, array<string, mixed>>>
 	 */
-	private static function bookings_for_month( array $unit_ids, string $from, string $to ): array {
+	public static function bookings_for_month( array $unit_ids, string $from, string $to ): array {
 		$by_unit = array();
 		foreach ( $unit_ids as $id ) {
 			$by_unit[ (int) $id ] = array();
@@ -506,7 +487,7 @@ class CalendarPage {
 	 * @param array<int, array<string, mixed>> $spans Unit booking spans.
 	 * @return array<string, array<string, mixed>>
 	 */
-	private static function channel_stays_by_date( array $spans ): array {
+	public static function channel_stays_by_date( array $spans ): array {
 		$map = array();
 		foreach ( $spans as $span ) {
 			if ( empty( $span['channel'] ) ) {
@@ -531,7 +512,7 @@ class CalendarPage {
 	 * @param array<string, mixed> $span Channel stay.
 	 * @return string
 	 */
-	private static function channel_data_attrs( array $span ): string {
+	public static function channel_data_attrs( array $span ): string {
 		return sprintf(
 			'data-channel="1" data-channel-source="%s" data-channel-label="%s" data-check-in="%s" data-check-out="%s" data-nights="%s" data-uid="%s"',
 			esc_attr( (string) ( $span['channel_label'] ?? '' ) ),

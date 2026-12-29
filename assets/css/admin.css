@@ -926,3 +926,127 @@
 	background: #f6f7f7;
 	color: #646970;
 }
+.rh-month-cal-unit {
+	margin: 12px 0 0;
+}
+.rh-month-cal-layout {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 260px;
+	gap: 20px;
+	align-items: start;
+}
+.rh-month-cal-scroll {
+	max-height: calc(100vh - 240px);
+	overflow-y: auto;
+	scroll-behavior: smooth;
+	padding-right: 6px;
+}
+.rh-month-cal-month {
+	margin: 0 0 28px;
+	background: #fff;
+	border: 1px solid #e6e6e6;
+	border-radius: 8px;
+	padding: 16px 16px 18px;
+}
+.rh-month-cal-month h2 {
+	margin: 0 0 12px;
+	text-align: center;
+	font-size: 20px;
+}
+.rh-month-cal-weekdays,
+.rh-month-cal-grid {
+	display: grid;
+	grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.rh-month-cal-weekdays span {
+	padding: 6px 4px;
+	text-align: center;
+	font-weight: 600;
+	color: #50575e;
+}
+.rh-month-day {
+	position: relative;
+	min-height: 118px;
+	margin: 0;
+	padding: 10px 6px 16px;
+	border: 1px solid #ececec;
+	background: #fff;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: flex-start;
+	cursor: pointer;
+	user-select: none;
+	box-sizing: border-box;
+}
+.rh-month-day.is-empty {
+	background: #fafafa;
+	cursor: default;
+}
+.rh-month-day.is-today {
+	background: rgba(27, 54, 93, 0.04);
+}
+.rh-month-day.is-selected {
+	background: rgba(27, 54, 93, 0.16);
+}
+.rh-month-day.is-reserved {
+	background: #f7f4ef;
+}
+.rh-month-dom {
+	font-size: 16px;
+	font-weight: 600;
+	line-height: 1.2;
+}
+.rh-month-price {
+	margin-top: 10px;
+	font-size: 13px;
+	font-weight: 600;
+	color: #1b365d;
+	text-align: center;
+}
+.rh-month-status {
+	margin-top: 6px;
+	font-size: 11px;
+	color: #6b4f2a;
+}
+.rh-month-feed {
+	position: absolute;
+	left: 8px;
+	right: 8px;
+	bottom: 6px;
+	height: 6px;
+	border-radius: 999px;
+}
+.rh-month-cal-panel {
+	background: #fff;
+	border: 1px solid #e6e6e6;
+	border-radius: 8px;
+	padding: 16px;
+	position: sticky;
+	top: 46px;
+}
+.rh-month-cal-panel h2 {
+	margin: 0 0 10px;
+	font-size: 16px;
+}
+.rh-month-cal-panel label {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin: 12px 0;
+}
+.rh-month-cal-panel .rh-number-stepper {
+	width: 100%;
+}
+.rh-month-cal-selected {
+	margin: 0;
+	color: #50575e;
+}
+@media (max-width: 960px) {
+	.rh-month-cal-layout {
+		grid-template-columns: 1fr;
+	}
+	.rh-month-cal-panel {
+		position: static;
+	}
+}

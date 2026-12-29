@@ -121,6 +121,7 @@ class MonthCalendarPage {
 			<?php endif; ?>
 			<p class="description"><?php esc_html_e( 'View one condo unit at a time. Click dates to select them individually, or hold Shift to select a range. The price on the right applies to every selected date. Prices stay in sync with the Calendar screen.', 'rentbyhosting' ); ?></p>
 
+			<h2 class="rh-month-cal-heading"><?php esc_html_e( 'Monthly Calendar', 'rentbyhosting' ); ?></h2>
 			<form method="get" class="rh-inline rh-month-cal-unit">
 				<input type="hidden" name="page" value="rentbyhosting-month-calendar" />
 				<input type="hidden" name="month" value="<?php echo esc_attr( $month ); ?>" />

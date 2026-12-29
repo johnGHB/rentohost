@@ -84,7 +84,7 @@ class PricingPage {
 		);
 		?>
 		<div class="wrap rh-admin">
-			<h1><?php esc_html_e( 'Dynamic Pricing', 'rentbyhosting' ); ?></h1>
+			<h1><?php esc_html_e( 'Pricing Rules', 'rentbyhosting' ); ?></h1>
 			<div class="rh-pricing-toolbar">
 				<form method="get" class="rh-inline">
 					<input type="hidden" name="page" value="rentbyhosting-pricing" />

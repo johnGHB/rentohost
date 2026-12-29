@@ -926,8 +926,11 @@
 	background: #f6f7f7;
 	color: #646970;
 }
+.rh-month-cal-heading {
+	margin: 18px 0 8px;
+}
 .rh-month-cal-unit {
-	margin: 12px 0 0;
+	margin: 0;
 }
 .rh-month-cal-layout {
 	display: grid;

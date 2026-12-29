@@ -119,7 +119,7 @@ class MonthCalendarPage {
 			<?php if ( 'feeds_synced' === $updated ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'All inbound feeds synced.', 'rentbyhosting' ); ?></p></div>
 			<?php endif; ?>
-			<p class="description"><?php esc_html_e( 'View one condo unit at a time. Click dates to select them individually, or hold Shift to select a range. The price on the right applies to every selected date. Prices stay in sync with the Calendar screen.', 'rentbyhosting' ); ?></p>
+			<p class="description"><?php esc_html_e( 'View one condo unit at a time. Click dates to select them individually, or hold Shift to select a range. The price on the right applies to every selected date. Prices stay in sync with the Unit Calendar screen.', 'rentbyhosting' ); ?></p>
 
 			<h2 class="rh-month-cal-heading"><?php esc_html_e( 'Monthly Calendar', 'rentbyhosting' ); ?></h2>
 			<form method="get" class="rh-inline rh-month-cal-unit">

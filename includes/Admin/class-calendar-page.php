@@ -173,7 +173,7 @@ class CalendarPage {
 		$updated           = sanitize_key( wp_unslash( $_GET['rh_updated'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		?>
 		<div class="wrap rh-admin rh-calendar-page">
-			<h1><?php esc_html_e( 'Calendar', 'rentbyhosting' ); ?></h1>
+			<h1><?php esc_html_e( 'Unit Calendar', 'rentbyhosting' ); ?></h1>
 			<?php if ( 'feeds_synced' === $updated ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'All inbound feeds synced.', 'rentbyhosting' ); ?></p></div>
 			<?php endif; ?>

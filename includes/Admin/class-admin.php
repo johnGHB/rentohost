@@ -59,7 +59,7 @@ class Admin {
 		);
 
 		add_submenu_page( 'rentbyhosting', __( 'Dashboard', 'rentbyhosting' ), __( 'Dashboard', 'rentbyhosting' ), 'manage_options', 'rentbyhosting', array( Dashboard::class, 'render' ) );
-		add_submenu_page( 'rentbyhosting', __( 'Calendar', 'rentbyhosting' ), __( 'Calendar', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-calendar', array( CalendarPage::class, 'render' ) );
+		add_submenu_page( 'rentbyhosting', __( 'Unit Calendar', 'rentbyhosting' ), __( 'Unit Calendar', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-calendar', array( CalendarPage::class, 'render' ) );
 		add_submenu_page( 'rentbyhosting', __( 'Month Calendar', 'rentbyhosting' ), __( 'Month Calendar', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-month-calendar', array( MonthCalendarPage::class, 'render' ) );
 		add_submenu_page( 'rentbyhosting', __( 'Reservations', 'rentbyhosting' ), __( 'Reservations', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-reservations', array( ReservationsPage::class, 'render' ) );
 		add_submenu_page( 'rentbyhosting', __( 'Add Reservations', 'rentbyhosting' ), __( 'Add Reservations', 'rentbyhosting' ), 'manage_options', 'rentbyhosting-add-reservation', array( ReservationsPage::class, 'render_add' ) );
@@ -149,7 +149,7 @@ class Admin {
 					'prev'     => __( 'Previous month', 'rentbyhosting' ),
 					'next'     => __( 'Next month', 'rentbyhosting' ),
 					'today'    => __( 'Today', 'rentbyhosting' ),
-					'help'     => __( 'Click a start date and an end date on the calendar to fill the rule below. The Calendar screen shows live inventory.', 'rentbyhosting' ),
+					'help'     => __( 'Click a start date and an end date on the calendar to fill the rule below. The Unit Calendar screen shows live inventory.', 'rentbyhosting' ),
 					'reserved' => array_values( $reserved ),
 					'weekdays' => array(
 						__( 'Sun', 'rentbyhosting' ),

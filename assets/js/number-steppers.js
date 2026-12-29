@@ -85,7 +85,7 @@
 			return;
 		}
 		var step = parseFloat(input.step);
-		if (!step || step <= 1) {
+		if (!step || step === 1) {
 			return;
 		}
 		var value = parseFloat(input.value);
@@ -100,7 +100,8 @@
 		if (input.max !== '' && snapped > parseFloat(input.max)) {
 			snapped = parseFloat(input.max);
 		}
-		input.value = String(snapped);
+		var decimals = (String(step).split('.')[1] || '').length;
+		input.value = String(Number(snapped.toFixed(decimals)));
 	}
 
 	function preventNegative(input) {

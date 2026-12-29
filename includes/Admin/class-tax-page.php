@@ -36,11 +36,11 @@ class TaxPage {
 				continue;
 			}
 			$row = $posted[ $unit->ID ];
-			update_post_meta( $unit->ID, '_rh_tax_state', Settings::clamp_tax_rate( $row['tax_state'] ?? 0 ) );
-			update_post_meta( $unit->ID, '_rh_tax_county', Settings::clamp_tax_rate( $row['tax_county'] ?? 0 ) );
-			update_post_meta( $unit->ID, '_rh_tax_city', Settings::clamp_tax_rate( $row['tax_city'] ?? 0 ) );
-			update_post_meta( $unit->ID, '_rh_tax_property', Settings::clamp_tax_rate( $row['tax_property'] ?? 0 ) );
-			update_post_meta( $unit->ID, '_rh_tax_lodging', Settings::clamp_tax_rate( $row['tax_lodging'] ?? 0 ) );
+			update_post_meta( $unit->ID, '_rh_tax_state', self::snap_tax_rate( $row['tax_state'] ?? 0 ) );
+			update_post_meta( $unit->ID, '_rh_tax_county', self::snap_tax_rate( $row['tax_county'] ?? 0 ) );
+			update_post_meta( $unit->ID, '_rh_tax_city', self::snap_tax_rate( $row['tax_city'] ?? 0 ) );
+			update_post_meta( $unit->ID, '_rh_tax_property', self::snap_tax_rate( $row['tax_property'] ?? 0 ) );
+			update_post_meta( $unit->ID, '_rh_tax_lodging', self::snap_tax_rate( $row['tax_lodging'] ?? 0 ) );
 		}
 
 		add_settings_error( 'rh_taxes', 'saved', __( 'Tax rates saved.', 'rentbyhosting' ), 'updated' );
@@ -87,7 +87,7 @@ class TaxPage {
 							<?php foreach ( $units as $unit ) : ?>
 								<?php
 								$rates    = Settings::tax_rates( (int) $unit->ID );
-								$combined = $base + $rates['state'] + $rates['county'] + $rates['city'] + $rates['property'] + $rates['lodging'];
+								$combined = self::snap_tax_rate( $base + $rates['state'] + $rates['county'] + $rates['city'] + $rates['property'] + $rates['lodging'] );
 								?>
 								<tr>
 									<td>
@@ -96,12 +96,12 @@ class TaxPage {
 											<span class="description"><?php echo esc_html( ucfirst( $unit->post_status ) ); ?></span>
 										<?php endif; ?>
 									</td>
-									<td><input type="number" step="1" min="0" max="100" name="rh_units[<?php echo (int) $unit->ID; ?>][tax_state]" value="<?php echo esc_attr( $rates['state'] ); ?>" /></td>
-									<td><input type="number" step="1" min="0" max="100" name="rh_units[<?php echo (int) $unit->ID; ?>][tax_county]" value="<?php echo esc_attr( $rates['county'] ); ?>" /></td>
-									<td><input type="number" step="1" min="0" max="100" name="rh_units[<?php echo (int) $unit->ID; ?>][tax_city]" value="<?php echo esc_attr( $rates['city'] ); ?>" /></td>
-									<td><input type="number" step="1" min="0" max="100" name="rh_units[<?php echo (int) $unit->ID; ?>][tax_property]" value="<?php echo esc_attr( $rates['property'] ); ?>" /></td>
-									<td><input type="number" step="1" min="0" max="100" name="rh_units[<?php echo (int) $unit->ID; ?>][tax_lodging]" value="<?php echo esc_attr( $rates['lodging'] ); ?>" /></td>
-									<td><?php echo esc_html( number_format_i18n( $combined, 0 ) ); ?>%</td>
+									<td><input type="number" step="0.5" min="0" max="100" name="rh_units[<?php echo (int) $unit->ID; ?>][tax_state]" value="<?php echo esc_attr( self::format_input_rate( $rates['state'] ) ); ?>" /></td>
+									<td><input type="number" step="0.5" min="0" max="100" name="rh_units[<?php echo (int) $unit->ID; ?>][tax_county]" value="<?php echo esc_attr( self::format_input_rate( $rates['county'] ) ); ?>" /></td>
+									<td><input type="number" step="0.5" min="0" max="100" name="rh_units[<?php echo (int) $unit->ID; ?>][tax_city]" value="<?php echo esc_attr( self::format_input_rate( $rates['city'] ) ); ?>" /></td>
+									<td><input type="number" step="0.5" min="0" max="100" name="rh_units[<?php echo (int) $unit->ID; ?>][tax_property]" value="<?php echo esc_attr( self::format_input_rate( $rates['property'] ) ); ?>" /></td>
+									<td><input type="number" step="0.5" min="0" max="100" name="rh_units[<?php echo (int) $unit->ID; ?>][tax_lodging]" value="<?php echo esc_attr( self::format_input_rate( $rates['lodging'] ) ); ?>" /></td>
+									<td><?php echo esc_html( self::format_rate( $combined ) ); ?>%</td>
 								</tr>
 							<?php endforeach; ?>
 						</tbody>
@@ -111,5 +111,39 @@ class TaxPage {
 			<?php endif; ?>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Keep a tax rate on a whole number or a 0.5 increment.
+	 *
+	 * @param mixed $value Raw rate.
+	 */
+	private static function snap_tax_rate( $value ): float {
+		$rate = Settings::clamp_tax_rate( $value );
+		return round( $rate * 2 ) / 2;
+	}
+
+	/**
+	 * Show a tax rate as a whole number or with one decimal for 0.5 increments.
+	 *
+	 * @param float $rate Tax rate.
+	 */
+	private static function format_rate( float $rate ): string {
+		$rate     = self::snap_tax_rate( $rate );
+		$decimals = abs( $rate - round( $rate ) ) < 0.001 ? 0 : 1;
+		return number_format_i18n( $rate, $decimals );
+	}
+
+	/**
+	 * Format a tax rate for a number input using a period decimal.
+	 *
+	 * @param float $rate Tax rate.
+	 */
+	private static function format_input_rate( float $rate ): string {
+		$rate = self::snap_tax_rate( $rate );
+		if ( abs( $rate - round( $rate ) ) < 0.001 ) {
+			return (string) (int) round( $rate );
+		}
+		return number_format( $rate, 1, '.', '' );
 	}
 }

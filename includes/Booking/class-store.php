@@ -47,8 +47,10 @@ class Store {
 				'guest_phone'      => $data['guest_phone'] ?? '',
 				'guest_notes'      => $data['guest_notes'] ?? '',
 				'subtotal'         => (float) $data['subtotal'],
-				'coupon_code'      => sanitize_text_field( (string) ( $data['coupon_code'] ?? '' ) ),
-				'coupon_discount'  => (float) ( $data['coupon_discount'] ?? 0 ),
+				'coupon_code'         => sanitize_text_field( (string) ( $data['coupon_code'] ?? '' ) ),
+				'coupon_discount'     => (float) ( $data['coupon_discount'] ?? 0 ),
+				'promotion_percent'   => (float) ( $data['promotion_percent'] ?? 0 ),
+				'promotion_discount'  => (float) ( $data['promotion_discount'] ?? 0 ),
 				'fees_total'       => (float) $data['fees_total'],
 				'tax_total'        => (float) $data['tax_total'],
 				'tax_base'         => (float) ( $data['tax_base'] ?? 0 ),
@@ -588,7 +590,7 @@ class Store {
 		$row['accommodation_id']    = (int) $row['accommodation_id'];
 		$row['unit_id']             = $row['unit_id'] ? (int) $row['unit_id'] : null;
 		$row['user_id']             = isset( $row['user_id'] ) ? (int) $row['user_id'] : 0;
-		foreach ( array( 'subtotal', 'coupon_discount', 'fees_total', 'tax_total', 'tax_base', 'tax_state', 'tax_county', 'tax_city', 'tax_property', 'tax_lodging', 'tax_base_rate', 'tax_state_rate', 'tax_county_rate', 'tax_city_rate', 'tax_property_rate', 'tax_lodging_rate', 'grand_total', 'amount_due', 'amount_paid', 'cancel_percent', 'cancel_base', 'cancel_refund', 'satisfaction_refund' ) as $money ) {
+		foreach ( array( 'subtotal', 'coupon_discount', 'promotion_percent', 'promotion_discount', 'fees_total', 'tax_total', 'tax_base', 'tax_state', 'tax_county', 'tax_city', 'tax_property', 'tax_lodging', 'tax_base_rate', 'tax_state_rate', 'tax_county_rate', 'tax_city_rate', 'tax_property_rate', 'tax_lodging_rate', 'grand_total', 'amount_due', 'amount_paid', 'cancel_percent', 'cancel_base', 'cancel_refund', 'satisfaction_refund' ) as $money ) {
 			$row[ $money ] = isset( $row[ $money ] ) ? (float) $row[ $money ] : 0.0;
 		}
 		$row['coupon_code'] = (string) ( $row['coupon_code'] ?? '' );

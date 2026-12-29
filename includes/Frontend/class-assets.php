@@ -68,6 +68,7 @@ class Assets {
 				|| has_shortcode( $post->post_content, 'rbh_image_text' )
 				|| has_shortcode( $post->post_content, 'rbh_contact' )
 				|| has_shortcode( $post->post_content, 'rbh_messages' )
+				|| has_shortcode( $post->post_content, 'rbh_promotion' )
 				|| has_block( 'rentbyhosting/search-wizard', $post )
 				|| has_block( 'rentbyhosting/confirmation', $post )
 				|| has_block( 'rentbyhosting/text-image', $post )
@@ -170,6 +171,7 @@ class Assets {
 					),
 					'subtotal'    => __( 'Stay subtotal', 'rentbyhosting' ),
 					'coupon'      => __( 'Coupon', 'rentbyhosting' ),
+					'promotion'   => __( 'Special Promotion', 'rentbyhosting' ),
 					'couponCode'  => __( 'Coupon code', 'rentbyhosting' ),
 					'applyCoupon' => __( 'Apply', 'rentbyhosting' ),
 					'fees'        => __( 'Fees', 'rentbyhosting' ),

@@ -56,6 +56,20 @@ class Settings {
 	}
 
 	/**
+	 * Special Promotion discount percent from Settings.
+	 */
+	public static function promotion_percent(): int {
+		return max( 0, min( 100, (int) self::get( 'promotion_percent', 0 ) ) );
+	}
+
+	/**
+	 * Special Promotion banner message, or an empty string when it should stay hidden.
+	 */
+	public static function promotion_message(): string {
+		return trim( (string) self::get( 'promotion_message', '' ) );
+	}
+
+	/**
 	 * Persist settings.
 	 *
 	 * @param array<string, mixed> $settings Settings map.

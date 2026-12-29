@@ -281,6 +281,13 @@
 	function totalsList(quote) {
 		var html = '<ul class="rh-totals">';
 		html += '<li><span>' + rhApp.i18n.subtotal + '</span><span>' + money(quote.subtotal) + '</span></li>';
+		if (Number(quote.promotion_discount) > 0) {
+			var promoLabel = rhApp.i18n.promotion || 'Special Promotion';
+			if (Number(quote.promotion_percent) > 0) {
+				promoLabel += ' ' + String(quote.promotion_percent) + '%';
+			}
+			html += '<li><span>' + escapeHtml(promoLabel) + '</span><span>-' + money(quote.promotion_discount) + '</span></li>';
+		}
 		if (Number(quote.coupon_discount) > 0) {
 			var couponLabel = (rhApp.i18n.coupon || 'Coupon') + (quote.coupon_code ? ' ' + quote.coupon_code : '');
 			html += '<li><span>' + escapeHtml(couponLabel) + '</span><span>-' + money(quote.coupon_discount) + '</span></li>';
@@ -1522,6 +1529,8 @@
 				subtotal: row.subtotal,
 				coupon_code: row.coupon_code,
 				coupon_discount: row.coupon_discount,
+				promotion_percent: row.promotion_percent,
+				promotion_discount: row.promotion_discount,
 				fees: row.fees,
 				fees_total: row.fees_total,
 				taxes: row.taxes,

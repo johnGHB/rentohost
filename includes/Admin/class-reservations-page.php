@@ -457,6 +457,9 @@ class ReservationsPage {
 				<tr><th><?php esc_html_e( 'Condo unit', 'rentbyhosting' ); ?></th><td><?php echo esc_html( $row['accommodation_title'] ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Notes', 'rentbyhosting' ); ?></th><td><?php echo nl2br( esc_html( (string) $row['guest_notes'] ) ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Subtotal', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['subtotal'] ) ); ?></td></tr>
+				<?php if ( ! empty( $row['promotion_discount'] ) ) : ?>
+					<tr><th><?php echo esc_html( sprintf( /* translators: %s: promotion percent */ __( 'Special Promotion %s%%', 'rentbyhosting' ), rtrim( rtrim( number_format_i18n( (float) ( $row['promotion_percent'] ?? 0 ), 2 ), '0' ), '.' ) ) ); ?></th><td><?php echo esc_html( '-' . Settings::format_money( (float) $row['promotion_discount'] ) ); ?></td></tr>
+				<?php endif; ?>
 				<?php if ( ! empty( $row['coupon_discount'] ) ) : ?>
 					<tr><th><?php echo esc_html( sprintf( /* translators: %s: coupon code */ __( 'Coupon %s', 'rentbyhosting' ), (string) ( $row['coupon_code'] ?? '' ) ) ); ?></th><td><?php echo esc_html( '-' . Settings::format_money( (float) $row['coupon_discount'] ) ); ?></td></tr>
 				<?php endif; ?>

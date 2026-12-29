@@ -347,6 +347,18 @@
 	align-items: center;
 	gap: 8px 12px;
 }
+.rh-admin .rh-promotion-fields {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+}
+.rh-admin .rh-promotion-fields select {
+	min-width: 5.5em;
+}
+.rh-admin .rh-promotion-fields input[type="text"] {
+	min-width: min(100%, 22rem);
+}
 .rh-admin .rh-admin-email-field .description {
 	margin: 0;
 }

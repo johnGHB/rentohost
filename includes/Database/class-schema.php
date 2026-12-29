@@ -101,6 +101,8 @@ class Schema {
 			subtotal decimal(12,2) NOT NULL DEFAULT 0.00,
 			coupon_code varchar(40) NOT NULL DEFAULT '',
 			coupon_discount decimal(12,2) NOT NULL DEFAULT 0.00,
+			promotion_percent decimal(8,4) NOT NULL DEFAULT 0.0000,
+			promotion_discount decimal(12,2) NOT NULL DEFAULT 0.00,
 			fees_total decimal(12,2) NOT NULL DEFAULT 0.00,
 			tax_total decimal(12,2) NOT NULL DEFAULT 0.00,
 			tax_base decimal(12,2) NOT NULL DEFAULT 0.00,

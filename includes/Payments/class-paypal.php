@@ -139,8 +139,10 @@ class PayPal {
 
 		return array(
 			'subtotal'        => (float) $reservation['subtotal'],
-			'coupon_code'     => (string) ( $reservation['coupon_code'] ?? '' ),
-			'coupon_discount' => (float) ( $reservation['coupon_discount'] ?? 0 ),
+			'coupon_code'         => (string) ( $reservation['coupon_code'] ?? '' ),
+			'coupon_discount'     => (float) ( $reservation['coupon_discount'] ?? 0 ),
+			'promotion_percent'   => (float) ( $reservation['promotion_percent'] ?? 0 ),
+			'promotion_discount'  => (float) ( $reservation['promotion_discount'] ?? 0 ),
 			'fees'            => $fees,
 			'fees_total'      => (float) $reservation['fees_total'],
 			'taxes'           => $reservation['taxes'] ?? array(),

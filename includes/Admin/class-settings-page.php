@@ -47,6 +47,8 @@ class SettingsPage {
 			'unconfirmed_account_days' => 'intval',
 			'min_nights'        => 'intval',
 			'max_nights'        => 'intval',
+			'promotion_percent' => 'intval',
+			'promotion_message' => 'sanitize_text_field',
 			'admin_email'       => array( Settings::class, 'sanitize_email_list' ),
 			'from_name'         => 'sanitize_text_field',
 			'from_email'        => 'sanitize_email',
@@ -79,6 +81,8 @@ class SettingsPage {
 		$current['paypal_fee_percent']           = self::snap_fee_percent( $current['paypal_fee_percent'] ?? 3 );
 		$current['stripe_fee_percent']           = self::snap_fee_percent( $current['stripe_fee_percent'] ?? 3 );
 		$current['venmo_fee_percent']            = self::snap_fee_percent( $current['venmo_fee_percent'] ?? 3 );
+		$current['promotion_percent'] = max( 0, min( 100, (int) ( $current['promotion_percent'] ?? 0 ) ) );
+		$current['promotion_message'] = sanitize_text_field( (string) ( $current['promotion_message'] ?? '' ) );
 		$current['min_nights'] = max( 1, (int) ( $current['min_nights'] ?? 1 ) );
 		$current['max_nights'] = max( 0, (int) ( $current['max_nights'] ?? 180 ) );
 		$current['max_reservation_time'] = Dates::sanitize_reservation_time( (string) ( $posted['max_reservation_time'] ?? ( $current['max_reservation_time'] ?? '1y' ) ) );
@@ -165,6 +169,20 @@ class SettingsPage {
 					<tr>
 						<th><?php esc_html_e( 'Default minimum nights', 'rentbyhosting' ); ?></th>
 						<td><input type="number" min="1" step="1" name="rh[min_nights]" value="<?php echo esc_attr( $s['min_nights'] ); ?>" /></td>
+					</tr>
+					<tr>
+						<th><?php esc_html_e( 'Special Promotion', 'rentbyhosting' ); ?></th>
+						<td>
+							<span class="rh-promotion-fields">
+								<select name="rh[promotion_percent]">
+									<?php for ( $percent = 0; $percent <= 100; $percent++ ) : ?>
+										<option value="<?php echo esc_attr( (string) $percent ); ?>" <?php selected( (int) ( $s['promotion_percent'] ?? 0 ), $percent ); ?>><?php echo esc_html( $percent . '%' ); ?></option>
+									<?php endfor; ?>
+								</select>
+								<input class="regular-text" type="text" name="rh[promotion_message]" value="<?php echo esc_attr( (string) ( $s['promotion_message'] ?? '' ) ); ?>" placeholder="<?php esc_attr_e( 'Promo message', 'rentbyhosting' ); ?>" />
+							</span>
+							<p class="description"><?php esc_html_e( 'The percent discounts the stay subtotal at checkout. The message is shown by the [rbh_promotion] shortcode only when it is not blank.', 'rentbyhosting' ); ?></p>
+						</td>
 					</tr>
 					<tr>
 						<th><?php esc_html_e( 'Max Reservation Nights', 'rentbyhosting' ); ?></th>

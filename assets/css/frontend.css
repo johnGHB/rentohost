@@ -31,6 +31,35 @@
 	50% { background: #0057d9; }
 }
 
+.rh-promotion-banner {
+	display: block;
+	box-sizing: border-box;
+	width: 100vw;
+	max-width: 100vw;
+	margin: 0 calc(50% - 50vw) 16px;
+	padding: 14px 20px;
+	text-align: center;
+	font-weight: 700;
+	font-size: 1.15rem;
+	line-height: 1.35;
+	color: #fff;
+	animation: rh-promotion-colors 5s linear infinite;
+}
+@keyframes rh-promotion-colors {
+	0% { background: #d00000; }
+	20% { background: #c05600; }
+	40% { background: #1f7a3a; }
+	60% { background: #0057d9; }
+	80% { background: #6b21a8; }
+	100% { background: #d00000; }
+}
+@media (prefers-reduced-motion: reduce) {
+	.rh-promotion-banner {
+		animation: none;
+		background: #d00000;
+	}
+}
+
 /* RentByHosting front-end — style-isolated under .rh-app */
 .rh-app {
 	--rh-navy: #1b365d;

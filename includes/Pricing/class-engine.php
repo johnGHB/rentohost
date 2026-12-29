@@ -95,17 +95,25 @@ class Engine {
 		if ( is_wp_error( $coupon ) ) {
 			return $coupon;
 		}
-		$discount = $coupon ? (float) $coupon['discount'] : 0.0;
-		$grand    = round( $pretax + $tax_total - $discount, 2 );
+		$discount         = $coupon ? (float) $coupon['discount'] : 0.0;
+		$promo_percent    = Settings::promotion_percent();
+		$promo_discount   = $promo_percent > 0 ? round( $subtotal * ( $promo_percent / 100 ), 2 ) : 0.0;
+		$stay             = round( $subtotal, 2 );
+		if ( $promo_discount + $discount > $stay ) {
+			$discount = max( 0, round( $stay - $promo_discount, 2 ) );
+		}
+		$grand = round( max( 0, $pretax + $tax_total - $promo_discount - $discount ), 2 );
 		$due      = self::amount_due( $grand );
 
 		return array(
 			'nights'          => count( $nights ),
 			'nightly'         => $nightly,
 			'subtotal'        => round( $subtotal, 2 ),
-			'coupon_code'     => $coupon ? (string) $coupon['code'] : '',
-			'coupon_discount' => $discount,
-			'coupon_percent'  => $coupon ? (float) $coupon['percent'] : 0.0,
+			'coupon_code'         => $coupon ? (string) $coupon['code'] : '',
+			'coupon_discount'     => $discount,
+			'coupon_percent'      => $coupon ? (float) $coupon['percent'] : 0.0,
+			'promotion_percent'   => $promo_percent,
+			'promotion_discount'  => $promo_discount,
 			'fees'            => $fee_lines,
 			'fees_total'      => round( $fees_total, 2 ),
 			'taxes'           => $taxes,

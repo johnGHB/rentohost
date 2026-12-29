@@ -14,6 +14,18 @@ $taxes = isset( $reservation['taxes'] ) && is_array( $reservation['taxes'] ) ? $
 <p>
 	<?php esc_html_e( 'Stay subtotal:', 'rentbyhosting' ); ?>
 	<?php echo esc_html( \RentByHosting\Settings::format_money( (float) ( $reservation['subtotal'] ?? 0 ) ) ); ?><br />
+	<?php if ( ! empty( $reservation['promotion_discount'] ) ) : ?>
+		<?php
+		echo esc_html(
+			sprintf(
+				/* translators: %s: promotion percent */
+				__( 'Special Promotion %s%%:', 'rentbyhosting' ),
+				rtrim( rtrim( number_format_i18n( (float) ( $reservation['promotion_percent'] ?? 0 ), 2 ), '0' ), '.' )
+			)
+		);
+		?>
+		<?php echo esc_html( '-' . \RentByHosting\Settings::format_money( (float) $reservation['promotion_discount'] ) ); ?><br />
+	<?php endif; ?>
 	<?php if ( ! empty( $reservation['coupon_discount'] ) ) : ?>
 		<?php
 		echo esc_html(

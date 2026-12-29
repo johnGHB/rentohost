@@ -134,7 +134,7 @@ class MonthCalendarPage {
 		$reserved_to       = $range_end->modify( '+1 day' )->format( 'Y-m-d' );
 		$reserved          = $aid ? Ledger::range_map( $aid, $reserved_from, $reserved_to ) : array();
 		$min_nights        = max( 1, (int) Settings::get( 'min_nights', 1 ) );
-		$short_gaps        = self::short_gap_dates( $reserved, $from, $to, $min_nights );
+		$short_gaps        = GapOverrides::short_gap_dates( $reserved, $from, $to, $min_nights );
 		$gap_overrides     = $aid ? GapOverrides::map_for( $aid, $from, $to ) : array();
 		$page_url          = admin_url( 'admin.php?page=rentbyhosting-month-calendar&accommodation_id=' . $aid );
 		?>
@@ -401,7 +401,8 @@ class MonthCalendarPage {
 			wp_send_json_error( array( 'message' => __( 'Select one or more gap days on the calendar.', 'rentbyhosting' ) ), 400 );
 		}
 
-		$gaps  = self::short_gaps_for_unit( $unit_id, $dates[0], $dates[ count( $dates ) - 1 ] );
+		$min_nights = max( 1, (int) Settings::get( 'min_nights', 1 ) );
+		$gaps       = GapOverrides::short_gaps_for_unit( $unit_id, $dates[0], $dates[ count( $dates ) - 1 ], $min_nights );
 		$allow = array();
 		foreach ( $dates as $date ) {
 			if ( isset( $gaps[ $date ] ) ) {
@@ -424,80 +425,5 @@ class MonthCalendarPage {
 				'enabled' => $enabled ? 1 : 0,
 			)
 		);
-	}
-
-	/**
-	 * Short reservation-gap dates for a unit around a selected range.
-	 *
-	 * @param int    $unit_id Unit ID.
-	 * @param string $from    Inclusive start Y-m-d.
-	 * @param string $to      Inclusive end Y-m-d.
-	 * @return array<string, true>
-	 */
-	private static function short_gaps_for_unit( int $unit_id, string $from, string $to ): array {
-		$min_nights = max( 1, (int) Settings::get( 'min_nights', 1 ) );
-		$start      = \DateTimeImmutable::createFromFormat( 'Y-m-d', $from );
-		$end        = \DateTimeImmutable::createFromFormat( 'Y-m-d', $to );
-		if ( ! $start || ! $end ) {
-			return array();
-		}
-
-		$pad           = max( 1, $min_nights );
-		$range_from    = $start->modify( '-' . $pad . ' days' )->format( 'Y-m-d' );
-		$range_to      = $end->modify( '+' . $pad . ' days' )->format( 'Y-m-d' );
-		$reserved_from = $start->modify( '-' . ( $pad + 1 ) . ' days' )->format( 'Y-m-d' );
-		$reserved_to   = $end->modify( '+' . ( $pad + 1 ) . ' days' )->format( 'Y-m-d' );
-		$reserved      = Ledger::range_map( $unit_id, $reserved_from, $reserved_to );
-
-		return self::short_gap_dates( $reserved, $range_from, $range_to, $min_nights );
-	}
-
-	/**
-	 * Unreserved dates that sit between two reserved stays and are shorter than the default minimum nights.
-	 *
-	 * @param array<string, mixed> $reserved   Occupied stay dates, including the day before $from and the day after $to.
-	 * @param string               $from       Inclusive start Y-m-d.
-	 * @param string               $to         Inclusive end Y-m-d.
-	 * @param int                  $min_nights Default minimum nights from Settings.
-	 * @return array<string, true>
-	 */
-	private static function short_gap_dates( array $reserved, string $from, string $to, int $min_nights ): array {
-		if ( $min_nights <= 1 ) {
-			return array();
-		}
-
-		$start = \DateTimeImmutable::createFromFormat( 'Y-m-d', $from );
-		$end   = \DateTimeImmutable::createFromFormat( 'Y-m-d', $to );
-		if ( ! $start || ! $end || $end < $start ) {
-			return array();
-		}
-
-		$gaps   = array();
-		$cursor = $start->setTime( 0, 0, 0 );
-		$end    = $end->setTime( 0, 0, 0 );
-
-		while ( $cursor <= $end ) {
-			if ( isset( $reserved[ $cursor->format( 'Y-m-d' ) ] ) ) {
-				$cursor = $cursor->modify( '+1 day' );
-				continue;
-			}
-
-			$run_start = $cursor;
-			$run       = array();
-			while ( $cursor <= $end && ! isset( $reserved[ $cursor->format( 'Y-m-d' ) ] ) ) {
-				$run[]  = $cursor->format( 'Y-m-d' );
-				$cursor = $cursor->modify( '+1 day' );
-			}
-
-			$before = $run_start->modify( '-1 day' )->format( 'Y-m-d' );
-			$after  = $cursor->format( 'Y-m-d' );
-			if ( isset( $reserved[ $before ] ) && isset( $reserved[ $after ] ) && count( $run ) < $min_nights ) {
-				foreach ( $run as $gap_date ) {
-					$gaps[ $gap_date ] = true;
-				}
-			}
-		}
-
-		return $gaps;
 	}
 }

@@ -1071,6 +1071,17 @@
 		return false;
 	}
 
+	function stayHasGapDay(gapDays, checkIn, checkOut) {
+		var cursor = checkIn;
+		while (cursor && checkOut && cursor < checkOut) {
+			if (gapDays[cursor]) {
+				return true;
+			}
+			cursor = addDays(cursor, 1);
+		}
+		return false;
+	}
+
 	function initAvailabilityCalendars(root) {
 		var wrap = qs(root, '[data-rh-availability]');
 		var form = qs(root, '.rh-search-form');
@@ -1105,6 +1116,7 @@
 
 	function renderAvailabilityCalendar(root, form, cal, unit, todayValue, weekdays, i18n) {
 		var reserved = reservedMap(unit.reserved);
+		var gapDays = reservedMap(unit.gap_days);
 		var today = parseYmd(todayValue) || startOfDay(new Date());
 		var view = new Date(today.getFullYear(), today.getMonth(), 1);
 		var rangeStart = form.check_in.value || '';
@@ -1183,6 +1195,8 @@
 				}
 				if (reserved[key]) {
 					classes.push('is-reserved');
+				} else if (gapDays[key] && date >= today && (!maxDate || key <= maxDate)) {
+					classes.push('is-gap-day');
 				} else if (date >= today && (!maxDate || key <= maxDate)) {
 					classes.push('is-available');
 				}
@@ -1216,7 +1230,8 @@
 			html += renderMonth(next.getFullYear(), next.getMonth());
 			html += '</div>';
 			html += '<p class="rh-cal-legend"><span><i class="rh-cal-swatch is-available"></i>' + (i18n.available || 'Available') + '</span>';
-			html += '<span><i class="rh-cal-swatch is-reserved"></i>' + (i18n.reserved || 'Reserved or blocked') + '</span></p>';
+			html += '<span><i class="rh-cal-swatch is-reserved"></i>' + (i18n.reserved || 'Reserved or blocked') + '</span>';
+			html += '<span><i class="rh-cal-swatch is-gap-day"></i>' + (i18n.gapDay || 'Gap day') + '</span></p>';
 			html += '<p class="rh-cal-help">' + (i18n.calHelp || 'Click a check-in date and a check-out date on the calendar.') + '</p>';
 			cal.innerHTML = html;
 
@@ -1250,6 +1265,10 @@
 					showAlert(root, i18n.calReserved || 'Those dates include a reserved or blocked night.');
 					return;
 				}
+				if (gapDays[date]) {
+					showAlert(root, minNightsMessage(root, date, addDays(date, 1)) || (i18n.calGapDay || 'Those dates include a gap day that cannot be reserved.'));
+					return;
+				}
 				horizonError = maxDateMessage(root, date, addDays(date, 1));
 				if (horizonError) {
 					showAlert(root, horizonError);
@@ -1270,6 +1289,10 @@
 					showAlert(root, i18n.calReserved || 'Those dates include a reserved or blocked night.');
 					return;
 				}
+				if (gapDays[date]) {
+					showAlert(root, minNightsMessage(root, date, addDays(date, 1)) || (i18n.calGapDay || 'Those dates include a gap day that cannot be reserved.'));
+					return;
+				}
 				horizonError = maxDateMessage(root, date, addDays(date, 1));
 				if (horizonError) {
 					showAlert(root, horizonError);
@@ -1288,6 +1311,10 @@
 			}
 			if (stayHasReservedNight(reserved, checkIn, checkOut)) {
 				showAlert(root, i18n.calReserved || 'Those dates include a reserved or blocked night.');
+				return;
+			}
+			if (stayHasGapDay(gapDays, checkIn, checkOut)) {
+				showAlert(root, minNightsMessage(root, checkIn, checkOut) || (i18n.calGapDay || 'Those dates include a gap day that cannot be reserved.'));
 				return;
 			}
 			rangeEnd = checkOut;

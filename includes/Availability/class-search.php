@@ -130,7 +130,8 @@ class Search {
 			$to   = $swap;
 		}
 
-		$units = array();
+		$units      = array();
+		$min_nights = max( 1, (int) Settings::get( 'min_nights', 1 ) );
 		foreach ( CondoUnit::query_published() as $unit ) {
 			$id = (int) $unit->ID;
 			if ( $condo_id && $id !== $condo_id ) {
@@ -139,12 +140,21 @@ class Search {
 			if ( ! $condo_id && ! CondoUnit::is_active( $id ) ) {
 				continue;
 			}
+			$overrides = GapOverrides::map_for( $id, $from, $to );
+			$gap_days  = array();
+			foreach ( GapOverrides::short_gaps_for_unit( $id, $from, $to, $min_nights ) as $gap_date => $flag ) {
+				unset( $flag );
+				if ( empty( $overrides[ $gap_date ] ) ) {
+					$gap_days[] = $gap_date;
+				}
+			}
 			$units[] = array(
 				'id'            => $id,
 				'title'         => CondoUnit::title_line( $id ),
 				'name'          => get_the_title( $unit ),
 				'reserved'      => array_keys( Ledger::range_map( $id, $from, $to ) ),
 				'gap_overrides' => GapOverrides::dates_for( $id ),
+				'gap_days'      => $gap_days,
 			);
 		}
 

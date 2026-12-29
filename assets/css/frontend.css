@@ -365,6 +365,15 @@
 	background: #e75480;
 	color: #fff;
 }
+.rh-pricing-grid td.is-gap-day,
+.rh-pricing-grid td.is-gap-day.is-selected {
+	background: #d4d4d4;
+	color: #3c434a;
+}
+.rh-pricing-grid td.is-gap-day.is-today span {
+	background: #3c434a;
+	color: #fff;
+}
 .rh-pricing-grid td.is-reserved.is-today span {
 	background: #fff;
 	color: #e75480;
@@ -385,7 +394,13 @@
 .rh-pricing-grid td.is-reserved.is-range-start:hover,
 .rh-pricing-grid td.is-reserved.is-range-end:hover,
 .rh-pricing-grid td.is-reserved.is-range-start:active,
-.rh-pricing-grid td.is-reserved.is-range-end:active {
+.rh-pricing-grid td.is-reserved.is-range-end:active,
+.rh-pricing-grid td.is-gap-day.is-range-start,
+.rh-pricing-grid td.is-gap-day.is-range-end,
+.rh-pricing-grid td.is-gap-day.is-range-start:hover,
+.rh-pricing-grid td.is-gap-day.is-range-end:hover,
+.rh-pricing-grid td.is-gap-day.is-range-start:active,
+.rh-pricing-grid td.is-gap-day.is-range-end:active {
 	background: #1b365d;
 	color: #fff;
 	font-weight: 600;
@@ -399,6 +414,10 @@
 	.rh-pricing-grid td.is-reserved:hover {
 		background: #e75480;
 		color: #fff;
+	}
+	.rh-pricing-grid td.is-gap-day:hover {
+		background: #d4d4d4;
+		color: #3c434a;
 	}
 }
 .rh-pricing-grid td.is-range-start span,
@@ -429,6 +448,7 @@
 }
 .rh-cal-swatch.is-available { background: #2f9e44; }
 .rh-cal-swatch.is-reserved { background: #e75480; }
+.rh-cal-swatch.is-gap-day { background: #d4d4d4; }
 .rh-cal-help {
 	margin: 8px 0 0;
 	font-size: 0.85rem;

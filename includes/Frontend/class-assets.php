@@ -155,8 +155,10 @@ class Assets {
 					'today'       => __( 'Today', 'rentbyhosting' ),
 					'available'   => __( 'Available', 'rentbyhosting' ),
 					'reserved'    => __( 'Reserved or blocked', 'rentbyhosting' ),
+					'gapDay'      => __( 'Gap day', 'rentbyhosting' ),
 					'calHelp'     => __( 'Click a check-in date and a check-out date on the calendar.', 'rentbyhosting' ),
 					'calReserved' => __( 'Those dates include a reserved or blocked night.', 'rentbyhosting' ),
+					'calGapDay'   => __( 'Those dates include a gap day that cannot be reserved.', 'rentbyhosting' ),
 					'weekdays'    => array(
 						__( 'Sun', 'rentbyhosting' ),
 						__( 'Mon', 'rentbyhosting' ),

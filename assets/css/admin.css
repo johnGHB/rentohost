@@ -929,8 +929,21 @@
 .rh-month-cal-heading {
 	margin: 18px 0 8px;
 }
+.rh-month-cal-unit-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	margin: 0 0 12px;
+}
 .rh-month-cal-unit {
 	margin: 0;
+}
+.rh-admin #rh-month-cal-import-modal .rh-rate-dialog {
+	width: min(420px, 100%);
+}
+.rh-admin #rh-month-cal-import-modal select {
+	width: 100%;
 }
 .rh-month-cal-layout {
 	display: grid;

@@ -108,6 +108,76 @@ class CalendarRates {
 	}
 
 	/**
+	 * Replace every calendar day price on a unit with those from another unit.
+	 *
+	 * @param int $unit_id        Destination unit.
+	 * @param int $source_unit_id Source unit.
+	 * @return bool
+	 */
+	public static function replace_from_unit( int $unit_id, int $source_unit_id ): bool {
+		global $wpdb;
+		if ( $unit_id <= 0 || $source_unit_id <= 0 || $unit_id === $source_unit_id ) {
+			return false;
+		}
+
+		$table       = Schema::table( 'calendar_rates' );
+		$source_rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT stay_date, price, priority FROM {$table} WHERE unit_id = %d",
+				$source_unit_id
+			),
+			ARRAY_A
+		) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$target_rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT stay_date FROM {$table} WHERE unit_id = %d",
+				$unit_id
+			),
+			ARRAY_A
+		) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		$copied_dates = array();
+		$copied       = true;
+		foreach ( $source_rows as $row ) {
+			$date = (string) ( $row['stay_date'] ?? '' );
+			if ( ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) {
+				continue;
+			}
+			$saved = self::set_dates(
+				$unit_id,
+				array( $date ),
+				(float) ( $row['price'] ?? 0 ),
+				(int) ( $row['priority'] ?? self::PRIORITY )
+			);
+			if ( $saved ) {
+				$copied_dates[ $date ] = true;
+			} else {
+				$copied = false;
+			}
+		}
+
+		foreach ( $target_rows as $row ) {
+			$date = (string) ( $row['stay_date'] ?? '' );
+			if ( '' === $date || isset( $copied_dates[ $date ] ) ) {
+				continue;
+			}
+			$deleted = $wpdb->delete(
+				$table,
+				array(
+					'unit_id'   => $unit_id,
+					'stay_date' => $date,
+				),
+				array( '%d', '%s' )
+			);
+			if ( false === $deleted ) {
+				$copied = false;
+			}
+		}
+
+		return $copied;
+	}
+
+	/**
 	 * Expand an inclusive date range into stay dates.
 	 *
 	 * @param string $start Start date.

@@ -15,6 +15,9 @@
 	var clear = document.querySelector('.rh-month-cal-clear');
 	var monthLabel = document.querySelector('.rh-month-calendar-page .rh-cal-month');
 	var channelModal = document.getElementById('rh-channel-modal');
+	var importButton = document.getElementById('rh-month-cal-import');
+	var importModal = document.getElementById('rh-month-cal-import-modal');
+	var importCancel = document.getElementById('rh-month-cal-import-cancel');
 	var selected = [];
 	var anchor = '';
 	var unitId = cal.getAttribute('data-unit') || '';
@@ -249,6 +252,9 @@
 		if (channelModal && ev.target.closest('#rh-channel-modal')) {
 			return;
 		}
+		if (importModal && ev.target.closest('#rh-month-cal-import-modal')) {
+			return;
+		}
 		if (ev.target.closest('.rh-month-cal-today')) {
 			return;
 		}
@@ -361,6 +367,26 @@
 					error.textContent = err.message;
 				}
 			});
+		});
+	}
+
+	if (importButton && importModal) {
+		importButton.addEventListener('click', function () {
+			importModal.hidden = false;
+			var select = importModal.querySelector('select[name="source_unit_id"]');
+			if (select) {
+				select.focus();
+			}
+		});
+		if (importCancel) {
+			importCancel.addEventListener('click', function () {
+				importModal.hidden = true;
+			});
+		}
+		importModal.addEventListener('click', function (ev) {
+			if (ev.target === importModal) {
+				importModal.hidden = true;
+			}
 		});
 	}
 

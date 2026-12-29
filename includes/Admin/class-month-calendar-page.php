@@ -22,29 +22,47 @@ use RentByHosting\Settings;
 class MonthCalendarPage {
 
 	/**
-	 * Sync every inbound channel feed from the Month Calendar screen.
+	 * Handle Month Calendar feed sync and calendar price import.
 	 */
 	public static function handle(): void {
 		if ( empty( $_POST['rh_month_calendar_action'] ) || ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
 		check_admin_referer( 'rh_month_calendar' );
-		$action = sanitize_key( wp_unslash( $_POST['rh_month_calendar_action'] ) );
-		if ( 'sync_all' !== $action ) {
-			return;
-		}
-
-		Importer::sync_all();
-
+		$action  = sanitize_key( wp_unslash( $_POST['rh_month_calendar_action'] ) );
 		$unit_id = (int) ( $_POST['accommodation_id'] ?? 0 );
 		$month   = sanitize_text_field( wp_unslash( $_POST['month'] ?? wp_date( 'Y-m' ) ) );
 		if ( ! preg_match( '/^\d{4}-\d{2}$/', $month ) ) {
 			$month = wp_date( 'Y-m' );
 		}
 
+		if ( 'sync_all' === $action ) {
+			Importer::sync_all();
+			self::redirect_unit( $unit_id, $month, 'feeds_synced' );
+		}
+
+		if ( 'import' === $action ) {
+			$source_id = (int) ( $_POST['source_unit_id'] ?? 0 );
+			$unit      = get_post( $unit_id );
+			$source    = get_post( $source_id );
+			if ( $unit && CondoUnit::SLUG === $unit->post_type && $source && CondoUnit::SLUG === $source->post_type && $source_id !== $unit_id ) {
+				CalendarRates::replace_from_unit( $unit_id, $source_id );
+			}
+			self::redirect_unit( $unit_id, $month, 'prices_imported' );
+		}
+	}
+
+	/**
+	 * Return to the Month Calendar for a condo unit.
+	 *
+	 * @param int    $unit_id Unit ID.
+	 * @param string $month   Visible month.
+	 * @param string $updated Status flag.
+	 */
+	private static function redirect_unit( int $unit_id, string $month, string $updated ): void {
 		wp_safe_redirect(
 			admin_url(
-				'admin.php?page=rentbyhosting-month-calendar&accommodation_id=' . $unit_id . '&month=' . rawurlencode( $month ) . '&rh_updated=feeds_synced'
+				'admin.php?page=rentbyhosting-month-calendar&accommodation_id=' . $unit_id . '&month=' . rawurlencode( $month ) . '&rh_updated=' . rawurlencode( $updated )
 			)
 		);
 		exit;
@@ -119,21 +137,29 @@ class MonthCalendarPage {
 			<?php if ( 'feeds_synced' === $updated ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'All inbound feeds synced.', 'rentbyhosting' ); ?></p></div>
 			<?php endif; ?>
+			<?php if ( 'prices_imported' === $updated ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Calendar prices imported.', 'rentbyhosting' ); ?></p></div>
+			<?php endif; ?>
 			<p class="description"><?php esc_html_e( 'View one condo unit at a time. Click dates to select them individually, or hold Shift to select a range. The price on the right applies to every selected date. Prices stay in sync with the Unit Calendar screen.', 'rentbyhosting' ); ?></p>
 
 			<h2 class="rh-month-cal-heading"><?php esc_html_e( 'Monthly Calendar', 'rentbyhosting' ); ?></h2>
-			<form method="get" class="rh-inline rh-month-cal-unit">
-				<input type="hidden" name="page" value="rentbyhosting-month-calendar" />
-				<input type="hidden" name="month" value="<?php echo esc_attr( $month ); ?>" />
-				<label>
-					<?php esc_html_e( 'Condo unit', 'rentbyhosting' ); ?>
-					<select name="accommodation_id" onchange="this.form.submit()">
-						<?php foreach ( $units as $type ) : ?>
-							<option value="<?php echo (int) $type->ID; ?>" <?php selected( $aid, $type->ID ); ?>><?php echo esc_html( $type->post_title ); ?></option>
-						<?php endforeach; ?>
-					</select>
-				</label>
-			</form>
+			<div class="rh-month-cal-unit-row">
+				<form method="get" class="rh-inline rh-month-cal-unit">
+					<input type="hidden" name="page" value="rentbyhosting-month-calendar" />
+					<input type="hidden" name="month" value="<?php echo esc_attr( $month ); ?>" />
+					<label>
+						<?php esc_html_e( 'Condo Unit', 'rentbyhosting' ); ?>
+						<select name="accommodation_id" onchange="this.form.submit()">
+							<?php foreach ( $units as $type ) : ?>
+								<option value="<?php echo (int) $type->ID; ?>" <?php selected( $aid, $type->ID ); ?>><?php echo esc_html( $type->post_title ); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</label>
+				</form>
+				<?php if ( $aid ) : ?>
+					<button type="button" class="button" id="rh-month-cal-import"><?php esc_html_e( 'Import', 'rentbyhosting' ); ?></button>
+				<?php endif; ?>
+			</div>
 
 			<?php if ( ! $aid ) : ?>
 				<p><?php esc_html_e( 'Add a condo unit to start using the Month Calendar.', 'rentbyhosting' ); ?></p>
@@ -254,6 +280,35 @@ class MonthCalendarPage {
 					<?php endif; ?>
 					<span class="rh-swatch is-hold" style="background:<?php echo esc_attr( $reservation_color ); ?>"></span> <?php esc_html_e( 'Pending hold', 'rentbyhosting' ); ?>
 				</p>
+
+				<div class="rh-rate-modal" id="rh-month-cal-import-modal" hidden>
+					<div class="rh-rate-dialog" role="dialog" aria-modal="true" aria-labelledby="rh-month-cal-import-title">
+						<h2 id="rh-month-cal-import-title"><?php esc_html_e( 'Import', 'rentbyhosting' ); ?></h2>
+						<p><?php esc_html_e( 'Select a condo unit to copy all of its calendar prices onto the current unit. This replaces the current unit\'s calendar prices.', 'rentbyhosting' ); ?></p>
+						<form method="post">
+							<?php wp_nonce_field( 'rh_month_calendar' ); ?>
+							<input type="hidden" name="rh_month_calendar_action" value="import" />
+							<input type="hidden" name="accommodation_id" value="<?php echo (int) $aid; ?>" />
+							<input type="hidden" name="month" value="<?php echo esc_attr( $month ); ?>" />
+							<label>
+								<?php esc_html_e( 'Copy from', 'rentbyhosting' ); ?>
+								<select name="source_unit_id" required>
+									<option value=""><?php esc_html_e( 'Select a condo unit', 'rentbyhosting' ); ?></option>
+									<?php foreach ( $units as $type ) : ?>
+										<?php if ( (int) $type->ID === $aid ) : ?>
+											<?php continue; ?>
+										<?php endif; ?>
+										<option value="<?php echo (int) $type->ID; ?>"><?php echo esc_html( $type->post_title ); ?></option>
+									<?php endforeach; ?>
+								</select>
+							</label>
+							<div class="rh-rate-actions">
+								<button type="button" class="button" id="rh-month-cal-import-cancel"><?php esc_html_e( 'Cancel', 'rentbyhosting' ); ?></button>
+								<button type="submit" class="button button-primary"><?php esc_html_e( 'Import', 'rentbyhosting' ); ?></button>
+							</div>
+						</form>
+					</div>
+				</div>
 
 				<div class="rh-rate-modal" id="rh-channel-modal" hidden>
 					<div class="rh-rate-dialog" role="dialog" aria-modal="true" aria-labelledby="rh-channel-title">

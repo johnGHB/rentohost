@@ -9,6 +9,7 @@ namespace RentByHosting\REST;
 
 defined( 'ABSPATH' ) || exit;
 
+use RentByHosting\Availability\GapOverrides;
 use RentByHosting\Availability\Search;
 use RentByHosting\Booking\Engine as BookingEngine;
 use RentByHosting\Booking\Store;
@@ -332,11 +333,13 @@ class Controller {
 		if ( $occupancy_error ) {
 			return new \WP_Error( 'rh_occupancy', $occupancy_error, array( 'status' => 400 ) );
 		}
-		$min   = CondoUnit::min_nights( $id );
-		$max   = max( 0, (int) \RentByHosting\Settings::get( 'max_nights', 180 ) );
-		$valid = \RentByHosting\Support\Dates::validate_stay(
-			sanitize_text_field( $params['check_in'] ?? '' ),
-			sanitize_text_field( $params['check_out'] ?? '' ),
+		$check_in  = sanitize_text_field( $params['check_in'] ?? '' );
+		$check_out = sanitize_text_field( $params['check_out'] ?? '' );
+		$min       = GapOverrides::effective_min_nights( $id, $check_in, $check_out, CondoUnit::min_nights( $id ) );
+		$max       = max( 0, (int) \RentByHosting\Settings::get( 'max_nights', 180 ) );
+		$valid     = \RentByHosting\Support\Dates::validate_stay(
+			$check_in,
+			$check_out,
 			$min,
 			$max,
 			\RentByHosting\Settings::max_reservation_date()

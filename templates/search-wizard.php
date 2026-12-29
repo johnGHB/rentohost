@@ -15,11 +15,13 @@ $max_nights = max( 0, (int) \RentByHosting\Settings::get( 'max_nights', 180 ) );
 $max_date   = \RentByHosting\Settings::max_reservation_date();
 $min_nights = $condo_id ? \RentByHosting\PostTypes\CondoUnit::min_nights( $condo_id ) : max( 1, (int) \RentByHosting\Settings::get( 'min_nights', 1 ) );
 $calendar_units = array();
+$gap_overrides  = array();
 if ( $condo_id ) {
 	$calendar_units[] = array(
 		'id'    => $condo_id,
 		'title' => \RentByHosting\PostTypes\CondoUnit::title_line( $condo_id ),
 	);
+	$gap_overrides[ $condo_id ] = \RentByHosting\Availability\GapOverrides::dates_for( $condo_id );
 } else {
 	foreach ( \RentByHosting\PostTypes\CondoUnit::query_published() as $unit ) {
 		if ( ! \RentByHosting\PostTypes\CondoUnit::is_active( (int) $unit->ID ) ) {
@@ -29,10 +31,11 @@ if ( $condo_id ) {
 			'id'    => (int) $unit->ID,
 			'title' => \RentByHosting\PostTypes\CondoUnit::title_line( (int) $unit->ID ),
 		);
+		$gap_overrides[ (int) $unit->ID ] = \RentByHosting\Availability\GapOverrides::dates_for( (int) $unit->ID );
 	}
 }
 ?>
-<div class="rh-app" data-rh-wizard="search" data-condo-id="<?php echo (int) $condo_id; ?>" data-min-nights="<?php echo (int) $min_nights; ?>" data-max-nights="<?php echo (int) $max_nights; ?>" data-max-date="<?php echo esc_attr( $max_date ); ?>"<?php echo $condo_id ? ' data-max-adults="' . (int) $limits['adults'] . '" data-max-children="' . (int) $limits['children'] . '" data-max-guests="' . (int) $limits['guests'] . '"' : ''; ?>>
+<div class="rh-app" data-rh-wizard="search" data-condo-id="<?php echo (int) $condo_id; ?>" data-min-nights="<?php echo (int) $min_nights; ?>" data-max-nights="<?php echo (int) $max_nights; ?>" data-max-date="<?php echo esc_attr( $max_date ); ?>" data-gap-overrides="<?php echo esc_attr( wp_json_encode( $gap_overrides ) ); ?>"<?php echo $condo_id ? ' data-max-adults="' . (int) $limits['adults'] . '" data-max-children="' . (int) $limits['children'] . '" data-max-guests="' . (int) $limits['guests'] . '"' : ''; ?>>
 	<form class="rh-search-form" novalidate>
 		<div class="rh-field">
 			<label for="rh-check-in"><?php esc_html_e( 'Check-in', 'rentbyhosting' ); ?></label>

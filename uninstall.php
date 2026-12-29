@@ -13,6 +13,7 @@ $tables = array(
 	$wpdb->prefix . 'rh_ledger',
 	$wpdb->prefix . 'rh_pricing_rules',
 	$wpdb->prefix . 'rh_calendar_rates',
+	$wpdb->prefix . 'rh_gap_overrides',
 	$wpdb->prefix . 'rh_fees',
 	$wpdb->prefix . 'rh_reservations',
 	$wpdb->prefix . 'rh_reservation_items',

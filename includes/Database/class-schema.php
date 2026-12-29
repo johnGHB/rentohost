@@ -193,6 +193,16 @@ class Schema {
 			KEY stay_date (stay_date)
 		) {$charset};";
 
+		$gap_overrides = "CREATE TABLE {$prefix}rh_gap_overrides (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			unit_id bigint(20) unsigned NOT NULL,
+			stay_date date NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY unit_date (unit_id, stay_date),
+			KEY stay_date (stay_date)
+		) {$charset};";
+
 		$ical = "CREATE TABLE {$prefix}rh_ical_sources (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			unit_id bigint(20) unsigned NOT NULL,
@@ -216,6 +226,7 @@ class Schema {
 		dbDelta( $threads );
 		dbDelta( $messages );
 		dbDelta( $calendar_rates );
+		dbDelta( $gap_overrides );
 		dbDelta( $ical );
 		self::allow_multiple_guest_threads();
 		\RentByHosting\Pricing\CalendarRates::migrate_from_rules();

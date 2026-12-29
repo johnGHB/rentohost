@@ -13,6 +13,8 @@
 	var error = document.querySelector('.rh-month-cal-error');
 	var submit = document.querySelector('.rh-month-cal-submit');
 	var clear = document.querySelector('.rh-month-cal-clear');
+	var overrideWrap = document.querySelector('.rh-month-cal-override');
+	var overrideToggle = document.querySelector('.rh-month-cal-override-toggle');
 	var monthLabel = document.querySelector('.rh-month-calendar-page .rh-cal-month');
 	var channelModal = document.getElementById('rh-channel-modal');
 	var importButton = document.getElementById('rh-month-cal-import');
@@ -50,22 +52,69 @@
 		days().forEach(function (day) {
 			day.classList.toggle('is-selected', selected.indexOf(day.getAttribute('data-date')) !== -1);
 		});
-		if (!selectedLabel) {
+		if (selectedLabel) {
+			if (!selected.length) {
+				selectedLabel.textContent = (cfg.i18n && cfg.i18n.select) || 'Select one or more dates on the calendar.';
+			} else if (selected.length === 1) {
+				selectedLabel.textContent = selected[0];
+			} else if (isContiguous(selected)) {
+				selectedLabel.textContent = selected[0] + ' → ' + selected[selected.length - 1] + ' (' + selected.length + ' dates)';
+			} else {
+				selectedLabel.textContent = selected.length + ' dates selected';
+			}
+		}
+		syncOverrideToggle();
+	}
+
+	function selectedGapDays() {
+		return selected.map(function (date) {
+			return cal.querySelector('.rh-month-day[data-date="' + date + '"]');
+		}).filter(function (day) {
+			return day && day.getAttribute('data-short-gap') === '1';
+		});
+	}
+
+	function syncOverrideToggle() {
+		if (!overrideWrap || !overrideToggle) {
 			return;
 		}
-		if (!selected.length) {
-			selectedLabel.textContent = (cfg.i18n && cfg.i18n.select) || 'Select one or more dates on the calendar.';
+		var gaps = selectedGapDays();
+		if (!gaps.length) {
+			overrideWrap.hidden = true;
+			overrideToggle.setAttribute('aria-pressed', 'false');
 			return;
 		}
-		if (selected.length === 1) {
-			selectedLabel.textContent = selected[0];
+		var allOn = gaps.every(function (day) {
+			return day.getAttribute('data-override') === '1';
+		});
+		overrideWrap.hidden = false;
+		overrideToggle.setAttribute('aria-pressed', allOn ? 'true' : 'false');
+	}
+
+	function setGapOverrideLabel(day, enabled) {
+		if (!day) {
 			return;
 		}
-		if (isContiguous(selected)) {
-			selectedLabel.textContent = selected[0] + ' → ' + selected[selected.length - 1] + ' (' + selected.length + ' dates)';
+		day.setAttribute('data-override', enabled ? '1' : '0');
+		day.classList.toggle('is-gap-override', enabled);
+		var label = day.querySelector('.rh-month-override');
+		if (enabled) {
+			if (!label) {
+				label = document.createElement('span');
+				label.className = 'rh-month-override';
+				label.textContent = 'Override Gap Day';
+				var price = day.querySelector('.rh-month-price');
+				if (price && price.nextSibling) {
+					day.insertBefore(label, price.nextSibling);
+				} else {
+					day.appendChild(label);
+				}
+			}
 			return;
 		}
-		selectedLabel.textContent = selected.length + ' dates selected';
+		if (label) {
+			label.remove();
+		}
 	}
 
 	function isContiguous(dates) {
@@ -305,6 +354,50 @@
 			if (error) {
 				error.hidden = true;
 			}
+		});
+	}
+
+	if (overrideToggle) {
+		overrideToggle.addEventListener('click', function () {
+			var gaps = selectedGapDays();
+			if (!gaps.length) {
+				return;
+			}
+			var enable = overrideToggle.getAttribute('aria-pressed') !== 'true';
+			var body = new URLSearchParams();
+			body.set('action', 'rh_set_gap_override');
+			body.set('nonce', cfg.nonce || '');
+			body.set('unit_id', unitId);
+			body.set('enabled', enable ? '1' : '0');
+			gaps.forEach(function (day) {
+				body.append('dates[]', day.getAttribute('data-date'));
+			});
+			fetch(cfg.ajax || window.ajaxurl, {
+				method: 'POST',
+				credentials: 'same-origin',
+				headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+				body: body.toString()
+			}).then(function (res) {
+				return res.json();
+			}).then(function (payload) {
+				if (!payload || !payload.success) {
+					var message = (payload && payload.data && payload.data.message) || ((cfg.i18n && cfg.i18n.overrideError) || 'Could not save the gap day override.');
+					throw new Error(message);
+				}
+				var data = payload.data || {};
+				(data.dates || []).forEach(function (date) {
+					setGapOverrideLabel(cal.querySelector('.rh-month-day[data-date="' + date + '"]'), !!Number(data.enabled));
+				});
+				if (error) {
+					error.hidden = true;
+				}
+				syncOverrideToggle();
+			}).catch(function (err) {
+				if (error) {
+					error.hidden = false;
+					error.textContent = err.message;
+				}
+			});
 		});
 	}
 

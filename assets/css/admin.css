@@ -1027,6 +1027,13 @@
 	color: #1b365d;
 	text-align: center;
 }
+.rh-month-override {
+	margin-top: 6px;
+	font-size: 10px;
+	line-height: 1.2;
+	color: #50575e;
+	text-align: center;
+}
 .rh-month-status {
 	margin-top: 6px;
 	font-size: 11px;
@@ -1070,6 +1077,14 @@
 	gap: 8px;
 	align-items: center;
 	margin: 0;
+}
+.rh-month-cal-override {
+	margin: 10px 0 0;
+}
+.rh-month-cal-override-toggle[aria-pressed="true"] {
+	background: #1b365d;
+	border-color: #1b365d;
+	color: #fff;
 }
 @media (max-width: 960px) {
 	.rh-month-cal-layout {

@@ -924,6 +924,66 @@
 		return minNightsMessage(root, checkIn, checkOut, item) || maxNightsMessage(root, checkIn, checkOut) || maxDateMessage(root, checkIn, checkOut);
 	}
 
+	function gapOverrideMap(root, item) {
+		var map = {};
+		var dates = [];
+		if (item && item.gap_overrides) {
+			dates = item.gap_overrides;
+		} else {
+			var raw = {};
+			try {
+				raw = JSON.parse((root && root.getAttribute('data-gap-overrides')) || '{}') || {};
+			} catch (err) {
+				raw = {};
+			}
+			var condoId = (item && item.id) || (root && root.getAttribute('data-condo-id')) || '';
+			if (condoId && raw[condoId]) {
+				dates = raw[condoId];
+			} else if (condoId && raw[String(condoId)]) {
+				dates = raw[String(condoId)];
+			} else {
+				Object.keys(raw).forEach(function (id) {
+					(raw[id] || []).forEach(function (date) {
+						map[date] = map[date] || [];
+						map[date].push(String(id));
+					});
+				});
+				return map;
+			}
+		}
+		(dates || []).forEach(function (date) {
+			map[date] = true;
+		});
+		return map;
+	}
+
+	function stayCoveredByGapOverride(root, checkIn, checkOut, item) {
+		var nights = [];
+		var cursor = checkIn;
+		while (cursor && checkOut && cursor < checkOut) {
+			nights.push(cursor);
+			cursor = addDays(cursor, 1);
+		}
+		if (!nights.length) {
+			return false;
+		}
+		var condoId = (item && item.id) || (root && root.getAttribute('data-condo-id')) || '';
+		var overrides = gapOverrideMap(root, item);
+		if (condoId) {
+			return nights.every(function (night) {
+				return !!overrides[night];
+			});
+		}
+		var units = null;
+		nights.forEach(function (night) {
+			var ids = overrides[night] || [];
+			units = units === null ? ids.slice() : units.filter(function (id) {
+				return ids.indexOf(id) !== -1;
+			});
+		});
+		return !!(units && units.length);
+	}
+
 	function minNightsMessage(root, checkIn, checkOut, item) {
 		var minNights = Number((item && item.min_nights) || root.getAttribute('data-min-nights') || 0);
 		if (minNights <= 0) {
@@ -931,6 +991,9 @@
 		}
 		var nights = stayNights(checkIn, checkOut);
 		if (nights > 0 && nights < minNights) {
+			if (stayCoveredByGapOverride(root, checkIn, checkOut, item)) {
+				return '';
+			}
 			var i18n = (window.rhApp && rhApp.i18n) || {};
 			return (i18n.minNights || 'This stay requires at least %d night(s).').replace('%d', String(minNights));
 		}
@@ -1023,9 +1086,14 @@
 		}
 		request(query).then(function (payload) {
 			var units = {};
+			var overrides = {};
 			(payload.units || []).forEach(function (unit) {
 				units[String(unit.id)] = unit;
+				overrides[String(unit.id)] = unit.gap_overrides || [];
 			});
+			if (root) {
+				root.setAttribute('data-gap-overrides', JSON.stringify(overrides));
+			}
 			wrap.querySelectorAll('.rh-availability-cal').forEach(function (cal) {
 				var unit = units[cal.getAttribute('data-condo-id')] || {};
 				renderAvailabilityCalendar(root, form, cal, unit, payload.today, weekdays, i18n);

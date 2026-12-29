@@ -35,6 +35,7 @@ class Admin {
 		add_action( 'admin_init', array( CalendarPage::class, 'handle' ) );
 		add_action( 'admin_init', array( MonthCalendarPage::class, 'handle' ) );
 		add_action( 'wp_ajax_rh_set_calendar_rate', array( CalendarPage::class, 'ajax_set_rate' ) );
+		add_action( 'wp_ajax_rh_set_gap_override', array( MonthCalendarPage::class, 'ajax_set_override' ) );
 		add_action( 'add_meta_boxes', array( MetaBoxes::class, 'register' ), 20 );
 		add_action( 'save_post_' . CondoUnit::SLUG, array( MetaBoxes::class, 'save_condo' ) );
 		add_filter( 'manage_' . CondoUnit::SLUG . '_posts_columns', array( __CLASS__, 'condo_columns' ) );
@@ -176,6 +177,7 @@ class Admin {
 						'reserved'  => __( 'These dates are already reserved. Rates cannot be changed for reserved dates.', 'rentbyhosting' ),
 						'details'   => __( 'Reservation details', 'rentbyhosting' ),
 						'select'    => __( 'Select one or more dates on the calendar.', 'rentbyhosting' ),
+						'overrideError' => __( 'Could not save the gap day override.', 'rentbyhosting' ),
 					),
 				)
 			);

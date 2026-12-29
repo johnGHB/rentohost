@@ -30,9 +30,8 @@ class Search {
 	 * @return array|\WP_Error
 	 */
 	public static function query( string $check_in, string $check_out, int $adults = 1, int $children = 0, int $condo_id = 0 ) {
-		$min   = (int) Settings::get( 'min_nights', 1 );
 		$max   = max( 0, (int) Settings::get( 'max_nights', 180 ) );
-		$valid = Dates::validate_stay( $check_in, $check_out, $min, $max, Settings::max_reservation_date() );
+		$valid = Dates::validate_stay( $check_in, $check_out, 1, $max, Settings::max_reservation_date() );
 		if ( is_wp_error( $valid ) ) {
 			return $valid;
 		}
@@ -59,7 +58,7 @@ class Search {
 				continue;
 			}
 
-			$unit_min = CondoUnit::min_nights( (int) $unit->ID );
+			$unit_min = GapOverrides::effective_min_nights( (int) $unit->ID, $check_in, $check_out, CondoUnit::min_nights( (int) $unit->ID ) );
 			$nights   = count( Dates::nights( $check_in, $check_out ) );
 			if ( $nights < $unit_min ) {
 				if ( $condo_id ) {
@@ -99,7 +98,8 @@ class Search {
 				'max_adults'      => $limits['adults'],
 				'max_children'    => $limits['children'],
 				'max_guests'      => $limits['guests'],
-				'min_nights'      => $unit_min,
+				'min_nights'      => CondoUnit::min_nights( (int) $unit->ID ),
+				'gap_overrides'   => GapOverrides::dates_for( (int) $unit->ID ),
 				'available_units' => count( $available ),
 				'quote'           => $quote,
 			);
@@ -140,10 +140,11 @@ class Search {
 				continue;
 			}
 			$units[] = array(
-				'id'       => $id,
-				'title'    => CondoUnit::title_line( $id ),
-				'name'     => get_the_title( $unit ),
-				'reserved' => array_keys( Ledger::range_map( $id, $from, $to ) ),
+				'id'            => $id,
+				'title'         => CondoUnit::title_line( $id ),
+				'name'          => get_the_title( $unit ),
+				'reserved'      => array_keys( Ledger::range_map( $id, $from, $to ) ),
+				'gap_overrides' => GapOverrides::dates_for( $id ),
 			);
 		}
 

@@ -9,6 +9,7 @@ namespace RentByHosting\Admin;
 
 defined( 'ABSPATH' ) || exit;
 
+use RentByHosting\Availability\GapOverrides;
 use RentByHosting\Availability\Ledger;
 use RentByHosting\Channel\Importer;
 use RentByHosting\PostTypes\CondoUnit;
@@ -134,6 +135,7 @@ class MonthCalendarPage {
 		$reserved          = $aid ? Ledger::range_map( $aid, $reserved_from, $reserved_to ) : array();
 		$min_nights        = max( 1, (int) Settings::get( 'min_nights', 1 ) );
 		$short_gaps        = self::short_gap_dates( $reserved, $from, $to, $min_nights );
+		$gap_overrides     = $aid ? GapOverrides::map_for( $aid, $from, $to ) : array();
 		$page_url          = admin_url( 'admin.php?page=rentbyhosting-month-calendar&accommodation_id=' . $aid );
 		?>
 		<div class="wrap rh-admin rh-month-calendar-page">
@@ -209,6 +211,7 @@ class MonthCalendarPage {
 										$price        = (float) round( PricingEngine::price_for_night( $date, $base, $rules, $day_prices ), 0 );
 										$is_reserved  = isset( $reserved[ $date ] );
 										$is_short_gap = isset( $short_gaps[ $date ] );
+										$is_override  = $is_short_gap && isset( $gap_overrides[ $date ] );
 										$channel_stay = $channel_stays[ $date ] ?? null;
 										$cls          = array( 'rh-month-day' );
 										if ( $date === $today ) {
@@ -219,6 +222,9 @@ class MonthCalendarPage {
 										}
 										if ( $is_short_gap ) {
 											$cls[] = 'is-short-gap';
+										}
+										if ( $is_override ) {
+											$cls[] = 'is-gap-override';
 										}
 										if ( $channel_stay ) {
 											$cls[] = 'is-channel';
@@ -236,10 +242,15 @@ class MonthCalendarPage {
 											data-date="<?php echo esc_attr( $date ); ?>"
 											data-price="<?php echo esc_attr( (string) $price ); ?>"
 											data-reserved="<?php echo $is_reserved ? '1' : '0'; ?>"
+											data-short-gap="<?php echo $is_short_gap ? '1' : '0'; ?>"
+											data-override="<?php echo $is_override ? '1' : '0'; ?>"
 											<?php echo $channel_stay ? CalendarPage::channel_data_attrs( $channel_stay ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 										>
 											<span class="rh-month-dom"><?php echo (int) $day->format( 'j' ); ?></span>
 											<span class="rh-month-price"><?php echo esc_html( Settings::format_money( $price, 0 ) ); ?></span>
+											<?php if ( $is_override ) : ?>
+												<span class="rh-month-override"><?php esc_html_e( 'Override Gap Day', 'rentbyhosting' ); ?></span>
+											<?php endif; ?>
 											<?php if ( $is_reserved ) : ?>
 												<span class="rh-month-status"><?php esc_html_e( 'Reserved', 'rentbyhosting' ); ?></span>
 											<?php endif; ?>
@@ -270,6 +281,9 @@ class MonthCalendarPage {
 						<p class="rh-month-cal-actions">
 							<button type="button" class="button button-primary rh-month-cal-submit"><?php esc_html_e( 'Submit', 'rentbyhosting' ); ?></button>
 							<button type="button" class="button rh-month-cal-clear"><?php esc_html_e( 'Clear', 'rentbyhosting' ); ?></button>
+						</p>
+						<p class="rh-month-cal-override" hidden>
+							<button type="button" class="button rh-month-cal-override-toggle" aria-pressed="false"><?php esc_html_e( 'Override Gap Day', 'rentbyhosting' ); ?></button>
 						</p>
 					</aside>
 				</div>
@@ -355,6 +369,87 @@ class MonthCalendarPage {
 			<?php endif; ?>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Save gap-day minimum-night overrides for selected Month Calendar dates.
+	 */
+	public static function ajax_set_override(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( array( 'message' => __( 'You cannot change gap day overrides.', 'rentbyhosting' ) ), 403 );
+		}
+		check_ajax_referer( 'rh_calendar_rate', 'nonce' );
+
+		$unit_id = (int) ( $_POST['unit_id'] ?? 0 );
+		$enabled = ! empty( $_POST['enabled'] );
+		$posted  = isset( $_POST['dates'] ) ? (array) wp_unslash( $_POST['dates'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$dates   = array();
+		foreach ( $posted as $date ) {
+			$date = sanitize_text_field( (string) $date );
+			if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $date ) ) {
+				$dates[] = $date;
+			}
+		}
+		$dates = array_values( array_unique( $dates ) );
+		sort( $dates );
+
+		$unit = get_post( $unit_id );
+		if ( ! $unit || CondoUnit::SLUG !== $unit->post_type ) {
+			wp_send_json_error( array( 'message' => __( 'Unknown condo unit.', 'rentbyhosting' ) ), 400 );
+		}
+		if ( empty( $dates ) ) {
+			wp_send_json_error( array( 'message' => __( 'Select one or more gap days on the calendar.', 'rentbyhosting' ) ), 400 );
+		}
+
+		$gaps  = self::short_gaps_for_unit( $unit_id, $dates[0], $dates[ count( $dates ) - 1 ] );
+		$allow = array();
+		foreach ( $dates as $date ) {
+			if ( isset( $gaps[ $date ] ) ) {
+				$allow[] = $date;
+			}
+		}
+		if ( empty( $allow ) ) {
+			wp_send_json_error( array( 'message' => __( 'Select one or more gap days on the calendar.', 'rentbyhosting' ) ), 400 );
+		}
+
+		$saved = GapOverrides::set_dates( $unit_id, $allow, $enabled );
+		if ( ! $saved ) {
+			wp_send_json_error( array( 'message' => __( 'Could not save the gap day override.', 'rentbyhosting' ) ), 500 );
+		}
+
+		wp_send_json_success(
+			array(
+				'unit_id' => $unit_id,
+				'dates'   => $allow,
+				'enabled' => $enabled ? 1 : 0,
+			)
+		);
+	}
+
+	/**
+	 * Short reservation-gap dates for a unit around a selected range.
+	 *
+	 * @param int    $unit_id Unit ID.
+	 * @param string $from    Inclusive start Y-m-d.
+	 * @param string $to      Inclusive end Y-m-d.
+	 * @return array<string, true>
+	 */
+	private static function short_gaps_for_unit( int $unit_id, string $from, string $to ): array {
+		$min_nights = max( 1, (int) Settings::get( 'min_nights', 1 ) );
+		$start      = \DateTimeImmutable::createFromFormat( 'Y-m-d', $from );
+		$end        = \DateTimeImmutable::createFromFormat( 'Y-m-d', $to );
+		if ( ! $start || ! $end ) {
+			return array();
+		}
+
+		$pad           = max( 1, $min_nights );
+		$range_from    = $start->modify( '-' . $pad . ' days' )->format( 'Y-m-d' );
+		$range_to      = $end->modify( '+' . $pad . ' days' )->format( 'Y-m-d' );
+		$reserved_from = $start->modify( '-' . ( $pad + 1 ) . ' days' )->format( 'Y-m-d' );
+		$reserved_to   = $end->modify( '+' . ( $pad + 1 ) . ' days' )->format( 'Y-m-d' );
+		$reserved      = Ledger::range_map( $unit_id, $reserved_from, $reserved_to );
+
+		return self::short_gap_dates( $reserved, $range_from, $range_to, $min_nights );
 	}
 
 	/**

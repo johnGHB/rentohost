@@ -28,14 +28,18 @@ class FeesPage {
 		check_admin_referer( 'rh_fees' );
 		$action      = sanitize_key( wp_unslash( $_POST['rh_fee_action'] ) );
 		$calculation = sanitize_key( wp_unslash( $_POST['calculation'] ?? 'fixed' ) );
-		if ( ! in_array( $calculation, array( 'fixed', 'per_night', 'per_person', 'per_night_person' ), true ) ) {
+		if ( ! in_array( $calculation, array( 'fixed', 'per_night', 'per_person', 'per_night_person', 'percent_per_stay' ), true ) ) {
 			$calculation = 'fixed';
+		}
+		$amount = (float) ( $_POST['amount'] ?? 0 );
+		if ( 'percent_per_stay' === $calculation ) {
+			$amount = max( 0, min( 100, $amount ) );
 		}
 		$data = array(
 			'accommodation_id' => (int) ( $_POST['accommodation_id'] ?? 0 ),
 			'name'             => sanitize_text_field( wp_unslash( $_POST['name'] ?? '' ) ),
 			'description'      => sanitize_textarea_field( wp_unslash( $_POST['description'] ?? '' ) ),
-			'amount'           => (float) ( $_POST['amount'] ?? 0 ),
+			'amount'           => $amount,
 			'calculation'      => $calculation,
 			'required'         => empty( $_POST['required'] ) ? 0 : 1,
 			'active'           => empty( $_POST['active'] ) ? 0 : 1,
@@ -108,7 +112,9 @@ class FeesPage {
 						<option value="per_night" <?php selected( $calc, 'per_night' ); ?>><?php esc_html_e( 'Per night', 'rentbyhosting' ); ?></option>
 						<option value="per_person" <?php selected( $calc, 'per_person' ); ?>><?php esc_html_e( 'Per person', 'rentbyhosting' ); ?></option>
 						<option value="per_night_person" <?php selected( $calc, 'per_night_person' ); ?>><?php esc_html_e( 'Per person / night', 'rentbyhosting' ); ?></option>
+						<option value="percent_per_stay" <?php selected( $calc, 'percent_per_stay' ); ?>><?php esc_html_e( 'Percent per stay', 'rentbyhosting' ); ?></option>
 					</select>
+					<p class="description"><?php esc_html_e( 'Percent per stay charges this amount as a percent of the nightly rate subtotal.', 'rentbyhosting' ); ?></p>
 				</p>
 				<p class="rh-fee-required">
 					<label><input type="checkbox" name="required" value="1" <?php checked( ! empty( $editing['required'] ) ); ?> /> <?php esc_html_e( 'Mandatory', 'rentbyhosting' ); ?></label>
@@ -141,8 +147,8 @@ class FeesPage {
 						<tr>
 							<td><?php echo esc_html( $fee['name'] ); ?></td>
 							<td><?php echo (int) $fee['accommodation_id'] ? esc_html( get_the_title( (int) $fee['accommodation_id'] ) ) : esc_html__( 'All units', 'rentbyhosting' ); ?></td>
-							<td><?php echo esc_html( Settings::format_money( (float) $fee['amount'] ) ); ?></td>
-							<td><?php echo esc_html( $fee['calculation'] ); ?></td>
+							<td><?php echo esc_html( self::amount_label( $fee ) ); ?></td>
+							<td><?php echo esc_html( self::calculation_label( (string) $fee['calculation'] ) ); ?></td>
 							<td><?php echo ! empty( $fee['required'] ) ? esc_html__( 'Mandatory', 'rentbyhosting' ) : esc_html__( 'Optional add-on', 'rentbyhosting' ); ?></td>
 							<td class="rh-rule-actions">
 								<a
@@ -162,5 +168,34 @@ class FeesPage {
 			</table>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Readable calculation label.
+	 *
+	 * @param string $calculation Stored calculation key.
+	 */
+	private static function calculation_label( string $calculation ): string {
+		$labels = array(
+			'fixed'            => __( 'Fixed per stay', 'rentbyhosting' ),
+			'per_night'        => __( 'Per night', 'rentbyhosting' ),
+			'per_person'       => __( 'Per person', 'rentbyhosting' ),
+			'per_night_person' => __( 'Per person / night', 'rentbyhosting' ),
+			'percent_per_stay' => __( 'Percent per stay', 'rentbyhosting' ),
+		);
+		return $labels[ $calculation ] ?? $calculation;
+	}
+
+	/**
+	 * Amount shown in the fees table.
+	 *
+	 * @param array<string, mixed> $fee Fee row.
+	 */
+	private static function amount_label( array $fee ): string {
+		$amount = (float) ( $fee['amount'] ?? 0 );
+		if ( 'percent_per_stay' === (string) ( $fee['calculation'] ?? '' ) ) {
+			return rtrim( rtrim( number_format( $amount, 2, '.', '' ), '0' ), '.' ) . '%';
+		}
+		return Settings::format_money( $amount );
 	}
 }

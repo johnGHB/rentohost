@@ -55,10 +55,12 @@ class Store {
 				'tax_state'        => (float) ( $data['tax_state'] ?? 0 ),
 				'tax_county'       => (float) ( $data['tax_county'] ?? 0 ),
 				'tax_city'         => (float) ( $data['tax_city'] ?? 0 ),
+				'tax_property'     => (float) ( $data['tax_property'] ?? 0 ),
 				'tax_base_rate'    => (float) ( $data['tax_base_rate'] ?? 0 ),
 				'tax_state_rate'   => (float) ( $data['tax_state_rate'] ?? 0 ),
 				'tax_county_rate'  => (float) ( $data['tax_county_rate'] ?? 0 ),
 				'tax_city_rate'    => (float) ( $data['tax_city_rate'] ?? 0 ),
+				'tax_property_rate'=> (float) ( $data['tax_property_rate'] ?? 0 ),
 				'grand_total'      => (float) $data['grand_total'],
 				'amount_due'       => (float) $data['amount_due'],
 				'amount_paid'      => (float) ( $data['amount_paid'] ?? 0 ),
@@ -584,7 +586,7 @@ class Store {
 		$row['accommodation_id']    = (int) $row['accommodation_id'];
 		$row['unit_id']             = $row['unit_id'] ? (int) $row['unit_id'] : null;
 		$row['user_id']             = isset( $row['user_id'] ) ? (int) $row['user_id'] : 0;
-		foreach ( array( 'subtotal', 'coupon_discount', 'fees_total', 'tax_total', 'tax_base', 'tax_state', 'tax_county', 'tax_city', 'tax_base_rate', 'tax_state_rate', 'tax_county_rate', 'tax_city_rate', 'grand_total', 'amount_due', 'amount_paid', 'cancel_percent', 'cancel_base', 'cancel_refund', 'satisfaction_refund' ) as $money ) {
+		foreach ( array( 'subtotal', 'coupon_discount', 'fees_total', 'tax_total', 'tax_base', 'tax_state', 'tax_county', 'tax_city', 'tax_property', 'tax_base_rate', 'tax_state_rate', 'tax_county_rate', 'tax_city_rate', 'tax_property_rate', 'grand_total', 'amount_due', 'amount_paid', 'cancel_percent', 'cancel_base', 'cancel_refund', 'satisfaction_refund' ) as $money ) {
 			$row[ $money ] = isset( $row[ $money ] ) ? (float) $row[ $money ] : 0.0;
 		}
 		$row['coupon_code'] = (string) ( $row['coupon_code'] ?? '' );
@@ -607,7 +609,8 @@ class Store {
 			'base'   => __( 'Base tax', 'rentbyhosting' ),
 			'state'  => __( 'State tax', 'rentbyhosting' ),
 			'county' => __( 'County tax', 'rentbyhosting' ),
-			'city'   => __( 'City tax', 'rentbyhosting' ),
+			'city'     => __( 'City tax', 'rentbyhosting' ),
+			'property' => __( 'Property tax', 'rentbyhosting' ),
 		);
 		$lines         = array();
 		$has_breakdown = false;

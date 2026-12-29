@@ -74,7 +74,7 @@ class Engine {
 
 		$all_flat   = $flat_nights > 0 && $flat_nights === count( $nights );
 		$guests     = $adults + $children;
-		$fee_lines  = $all_flat ? array() : self::fee_lines( $accommodation_id, $nights, $guests, $extra_fee_ids );
+		$fee_lines  = $all_flat ? array() : self::fee_lines( $accommodation_id, $nights, $guests, $extra_fee_ids, $subtotal );
 		$fees_total = 0.0;
 		foreach ( $fee_lines as $line ) {
 			$fees_total += $line['amount'];
@@ -118,7 +118,7 @@ class Engine {
 	}
 
 	/**
-	 * Base, state, county, and city tax lines for a taxable amount.
+	 * Base, state, county, city, and property tax lines for a taxable amount.
 	 *
 	 * @param float $taxable Stay subtotal plus fees.
 	 * @param int   $unit_id Condo unit ID.
@@ -130,7 +130,8 @@ class Engine {
 			'base'   => __( 'Base tax', 'rentbyhosting' ),
 			'state'  => __( 'State tax', 'rentbyhosting' ),
 			'county' => __( 'County tax', 'rentbyhosting' ),
-			'city'   => __( 'City tax', 'rentbyhosting' ),
+			'city'     => __( 'City tax', 'rentbyhosting' ),
+			'property' => __( 'Property tax', 'rentbyhosting' ),
 		);
 		$lines  = array();
 
@@ -274,9 +275,10 @@ class Engine {
 	 * @param array  $nights           Nights.
 	 * @param int    $guests           Guest count.
 	 * @param int[]  $extra_fee_ids    Optional selected add-ons.
+	 * @param float  $stay_subtotal    Nightly rate subtotal.
 	 * @return array<int, array<string, mixed>>
 	 */
-	public static function fee_lines( int $accommodation_id, array $nights, int $guests, array $extra_fee_ids ): array {
+	public static function fee_lines( int $accommodation_id, array $nights, int $guests, array $extra_fee_ids, float $stay_subtotal = 0.0 ): array {
 		$fees     = Repository::fees_for( $accommodation_id );
 		$selected = array_map( 'intval', $extra_fee_ids );
 		$night_n  = count( $nights );
@@ -288,7 +290,7 @@ class Engine {
 			if ( ! $required && ! in_array( $id, $selected, true ) ) {
 				continue;
 			}
-			$amount = self::calculate_fee( (float) $fee['amount'], (string) $fee['calculation'], $night_n, $guests );
+			$amount = self::calculate_fee( (float) $fee['amount'], (string) $fee['calculation'], $night_n, $guests, $stay_subtotal );
 			$lines[] = array(
 				'fee_id'      => $id,
 				'name'        => $fee['name'],
@@ -344,9 +346,10 @@ class Engine {
 	 * @param string $calculation  Mode.
 	 * @param int    $nights       Night count.
 	 * @param int    $guests       Guest count.
+	 * @param float  $stay_subtotal Nightly rate subtotal.
 	 * @return float
 	 */
-	public static function calculate_fee( float $amount, string $calculation, int $nights, int $guests ): float {
+	public static function calculate_fee( float $amount, string $calculation, int $nights, int $guests, float $stay_subtotal = 0.0 ): float {
 		switch ( $calculation ) {
 			case 'per_night':
 				return $amount * $nights;
@@ -354,6 +357,9 @@ class Engine {
 				return $amount * $guests;
 			case 'per_night_person':
 				return $amount * $nights * $guests;
+			case 'percent_per_stay':
+				$percent = max( 0, min( 100, $amount ) );
+				return $stay_subtotal * ( $percent / 100 );
 			default:
 				return $amount;
 		}

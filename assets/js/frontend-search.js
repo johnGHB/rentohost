@@ -194,7 +194,8 @@
 				base: rhApp.i18n.taxBase,
 				state: rhApp.i18n.taxState,
 				county: rhApp.i18n.taxCounty,
-				city: rhApp.i18n.taxCity
+				city: rhApp.i18n.taxCity,
+				property: rhApp.i18n.taxProperty
 			};
 			var label = labels[line.key] || line.label || rhApp.i18n.tax;
 			if (Number(line.rate) > 0) {
@@ -217,7 +218,8 @@
 			fixed: rhApp.i18n.feeFixed || 'Fixed per stay',
 			per_night: rhApp.i18n.feePerNight || 'Per night',
 			per_person: rhApp.i18n.feePerPerson || 'Per person',
-			per_night_person: rhApp.i18n.feePerNightPerson || 'Per person / night'
+			per_night_person: rhApp.i18n.feePerNightPerson || 'Per person / night',
+			percent_per_stay: rhApp.i18n.feePercentPerStay || 'Percent per stay'
 		};
 		return labels[calculation] || calculation || labels.fixed;
 	}
@@ -256,7 +258,7 @@
 		return html;
 	}
 
-	function calculatedFeeAmount(fee, stay, nights) {
+	function calculatedFeeAmount(fee, stay, nights, staySubtotal) {
 		var amount = Number(fee.amount || 0);
 		var guests = Number(stay.adults || 0) + Number(stay.children || 0);
 		if (fee.calculation === 'per_night') {
@@ -267,6 +269,10 @@
 		}
 		if (fee.calculation === 'per_night_person') {
 			return amount * nights * guests;
+		}
+		if (fee.calculation === 'percent_per_stay') {
+			var percent = Math.max(0, Math.min(100, amount));
+			return Math.round(Number(staySubtotal || 0) * (percent / 100) * 100) / 100;
 		}
 		return amount;
 	}
@@ -304,7 +310,7 @@
 			}
 		}).then(function (data) {
 			(data.optional_fees || []).forEach(function (fee) {
-				var detail = feeMeta(fee) + ' · ' + money(calculatedFeeAmount(fee, stay, Number(data.quote.nights || 1)));
+				var detail = feeMeta(fee) + ' · ' + money(calculatedFeeAmount(fee, stay, Number(data.quote.nights || 1), Number(data.quote.subtotal || 0)));
 				if (fee.description) {
 					detail += ' · ' + fee.description;
 				}

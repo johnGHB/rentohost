@@ -66,7 +66,7 @@ class PricingPage {
 			return;
 		}
 		$types    = CondoUnit::all();
-		$aid      = isset( $_GET['accommodation_id'] ) ? (int) $_GET['accommodation_id'] : ( $types[0]->ID ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$aid      = UnitMemory::resolve( $types, UnitMemory::PRICING );
 		$rules    = $aid ? self::sorted_rules( Repository::rules( $aid ) ) : array();
 		$edit_id  = isset( $_GET['edit_rule'] ) ? (int) $_GET['edit_rule'] : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$editing  = $edit_id ? Repository::get_rule( $edit_id ) : null;

@@ -130,7 +130,7 @@ class Admin {
 			$reserved = array();
 			if ( false !== strpos( $hook, 'rentbyhosting-pricing' ) ) {
 				$units = CondoUnit::all();
-				$aid   = isset( $_GET['accommodation_id'] ) ? (int) $_GET['accommodation_id'] : (int) ( $units[0]->ID ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				$aid   = UnitMemory::resolve( $units, UnitMemory::PRICING );
 				if ( $aid ) {
 					$reserved = array_keys(
 						Ledger::range_map(

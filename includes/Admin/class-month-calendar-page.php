@@ -59,7 +59,7 @@ class MonthCalendarPage {
 		}
 
 		$units = CondoUnit::all();
-		$aid   = isset( $_GET['accommodation_id'] ) ? (int) $_GET['accommodation_id'] : (int) ( $units[0]->ID ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$aid   = UnitMemory::resolve( $units, UnitMemory::MONTH_CALENDAR );
 		$month = sanitize_text_field( wp_unslash( $_GET['month'] ?? wp_date( 'Y-m' ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		if ( ! preg_match( '/^\d{4}-\d{2}$/', $month ) ) {
 			$month = wp_date( 'Y-m' );

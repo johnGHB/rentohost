@@ -103,12 +103,30 @@
 		return cal.querySelector('.rh-month-cal-month[data-month="' + month + '"]');
 	}
 
-	function scrollToMonth(month) {
+	function scrollWithinCalendar(el, align, smooth) {
+		if (!el) {
+			return;
+		}
+		var calRect = cal.getBoundingClientRect();
+		var elRect = el.getBoundingClientRect();
+		var next = cal.scrollTop + (elRect.top - calRect.top);
+		if (align === 'center') {
+			next -= (cal.clientHeight - elRect.height) / 2;
+		}
+		next = Math.max(0, next);
+		if (smooth) {
+			cal.scrollTo({ top: next, behavior: 'smooth' });
+		} else {
+			cal.scrollTop = next;
+		}
+	}
+
+	function scrollToMonth(month, smooth) {
 		var section = monthSection(month);
 		if (!section) {
 			return false;
 		}
-		section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+		scrollWithinCalendar(section, 'start', smooth !== false);
 		if (monthLabel) {
 			monthLabel.textContent = section.getAttribute('data-label') || monthLabel.textContent;
 		}
@@ -217,6 +235,25 @@
 		selectDates(next, date);
 	});
 
+	document.addEventListener('click', function (ev) {
+		if (!selected.length) {
+			return;
+		}
+		if (ev.target.closest('#rh-month-calendar')) {
+			return;
+		}
+		if (ev.target.closest('.rh-month-cal-panel')) {
+			return;
+		}
+		if (channelModal && ev.target.closest('#rh-channel-modal')) {
+			return;
+		}
+		if (ev.target.closest('.rh-month-cal-today')) {
+			return;
+		}
+		selectDates([], '');
+	});
+
 	cal.addEventListener('scroll', function () {
 		if (!monthLabel) {
 			return;
@@ -233,7 +270,7 @@
 				var today = link.getAttribute('data-date') || '';
 				var day = today ? cal.querySelector('.rh-month-day[data-date="' + today + '"]') : null;
 				if (day) {
-					day.scrollIntoView({ behavior: 'smooth', block: 'center' });
+					scrollWithinCalendar(day, 'center', true);
 					selectDates([today], today);
 					ev.preventDefault();
 				} else if (scrollToMonth(link.getAttribute('data-month') || '')) {
@@ -305,6 +342,7 @@
 				if (error) {
 					error.hidden = true;
 				}
+				selectDates([], '');
 			}).catch(function (err) {
 				if (error) {
 					error.hidden = false;
@@ -323,13 +361,14 @@
 		});
 	}
 
+	window.scrollTo(0, 0);
 	if (window.location.search.indexOf('today=1') !== -1) {
 		var todayDay = cal.querySelector('.rh-month-day.is-today');
 		if (todayDay) {
-			todayDay.scrollIntoView({ behavior: 'smooth', block: 'center' });
+			scrollWithinCalendar(todayDay, 'center', false);
 		}
 	} else {
-		scrollToMonth(cal.getAttribute('data-month') || '');
+		scrollToMonth(cal.getAttribute('data-month') || '', false);
 	}
 	}
 

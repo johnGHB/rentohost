@@ -1045,6 +1045,12 @@
 	margin: 0;
 	color: #50575e;
 }
+.rh-month-cal-actions {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	margin: 0;
+}
 @media (max-width: 960px) {
 	.rh-month-cal-layout {
 		grid-template-columns: 1fr;

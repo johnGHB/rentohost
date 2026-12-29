@@ -12,6 +12,7 @@
 	var selectedLabel = document.querySelector('.rh-month-cal-selected');
 	var error = document.querySelector('.rh-month-cal-error');
 	var submit = document.querySelector('.rh-month-cal-submit');
+	var clear = document.querySelector('.rh-month-cal-clear');
 	var monthLabel = document.querySelector('.rh-month-calendar-page .rh-cal-month');
 	var channelModal = document.getElementById('rh-channel-modal');
 	var selected = [];
@@ -289,6 +290,17 @@
 			}
 		});
 	});
+
+	if (clear) {
+		clear.addEventListener('click', function () {
+			if (panelPrice) {
+				panelPrice.value = '';
+			}
+			if (error) {
+				error.hidden = true;
+			}
+		});
+	}
 
 	if (submit) {
 		submit.addEventListener('click', function () {

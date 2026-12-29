@@ -233,7 +233,10 @@ class MonthCalendarPage {
 							<input type="number" min="0" step="1" class="rh-month-cal-price rh-rate-input" />
 						</label>
 						<p class="rh-rate-error rh-month-cal-error" hidden></p>
-						<button type="button" class="button button-primary rh-month-cal-submit"><?php esc_html_e( 'Submit', 'rentbyhosting' ); ?></button>
+						<p class="rh-month-cal-actions">
+							<button type="button" class="button button-primary rh-month-cal-submit"><?php esc_html_e( 'Submit', 'rentbyhosting' ); ?></button>
+							<button type="button" class="button rh-month-cal-clear"><?php esc_html_e( 'Clear', 'rentbyhosting' ); ?></button>
+						</p>
 					</aside>
 				</div>
 

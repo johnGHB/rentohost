@@ -1002,6 +1002,13 @@
 .rh-month-day.is-today {
 	background: rgba(27, 54, 93, 0.04);
 }
+.rh-month-day.is-short-gap {
+	background: #ececec;
+}
+.rh-month-day.is-short-gap .rh-month-dom,
+.rh-month-day.is-short-gap .rh-month-price {
+	color: #8c8f94;
+}
 .rh-month-day.is-selected {
 	background: rgba(27, 54, 93, 0.16);
 }

@@ -129,7 +129,11 @@ class MonthCalendarPage {
 		$base              = $aid ? (float) get_post_meta( $aid, '_rh_base_price', true ) : 0.0;
 		$rules             = $aid ? PricingEngine::rules_for( $aid, $from, $rules_to ) : array();
 		$day_prices        = $aid ? CalendarRates::map_for( $aid, $from, $to ) : array();
-		$reserved          = $aid ? Ledger::range_map( $aid, $from, $to ) : array();
+		$reserved_from     = $range_start->modify( '-1 day' )->format( 'Y-m-d' );
+		$reserved_to       = $range_end->modify( '+1 day' )->format( 'Y-m-d' );
+		$reserved          = $aid ? Ledger::range_map( $aid, $reserved_from, $reserved_to ) : array();
+		$min_nights        = max( 1, (int) Settings::get( 'min_nights', 1 ) );
+		$short_gaps        = self::short_gap_dates( $reserved, $from, $to, $min_nights );
 		$page_url          = admin_url( 'admin.php?page=rentbyhosting-month-calendar&accommodation_id=' . $aid );
 		?>
 		<div class="wrap rh-admin rh-month-calendar-page">
@@ -204,6 +208,7 @@ class MonthCalendarPage {
 										$date         = $day->format( 'Y-m-d' );
 										$price        = (float) round( PricingEngine::price_for_night( $date, $base, $rules, $day_prices ), 0 );
 										$is_reserved  = isset( $reserved[ $date ] );
+										$is_short_gap = isset( $short_gaps[ $date ] );
 										$channel_stay = $channel_stays[ $date ] ?? null;
 										$cls          = array( 'rh-month-day' );
 										if ( $date === $today ) {
@@ -211,6 +216,9 @@ class MonthCalendarPage {
 										}
 										if ( $is_reserved ) {
 											$cls[] = 'is-reserved';
+										}
+										if ( $is_short_gap ) {
+											$cls[] = 'is-short-gap';
 										}
 										if ( $channel_stay ) {
 											$cls[] = 'is-channel';
@@ -347,5 +355,54 @@ class MonthCalendarPage {
 			<?php endif; ?>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Unreserved dates that sit between two reserved stays and are shorter than the default minimum nights.
+	 *
+	 * @param array<string, mixed> $reserved   Occupied stay dates, including the day before $from and the day after $to.
+	 * @param string               $from       Inclusive start Y-m-d.
+	 * @param string               $to         Inclusive end Y-m-d.
+	 * @param int                  $min_nights Default minimum nights from Settings.
+	 * @return array<string, true>
+	 */
+	private static function short_gap_dates( array $reserved, string $from, string $to, int $min_nights ): array {
+		if ( $min_nights <= 1 ) {
+			return array();
+		}
+
+		$start = \DateTimeImmutable::createFromFormat( 'Y-m-d', $from );
+		$end   = \DateTimeImmutable::createFromFormat( 'Y-m-d', $to );
+		if ( ! $start || ! $end || $end < $start ) {
+			return array();
+		}
+
+		$gaps   = array();
+		$cursor = $start->setTime( 0, 0, 0 );
+		$end    = $end->setTime( 0, 0, 0 );
+
+		while ( $cursor <= $end ) {
+			if ( isset( $reserved[ $cursor->format( 'Y-m-d' ) ] ) ) {
+				$cursor = $cursor->modify( '+1 day' );
+				continue;
+			}
+
+			$run_start = $cursor;
+			$run       = array();
+			while ( $cursor <= $end && ! isset( $reserved[ $cursor->format( 'Y-m-d' ) ] ) ) {
+				$run[]  = $cursor->format( 'Y-m-d' );
+				$cursor = $cursor->modify( '+1 day' );
+			}
+
+			$before = $run_start->modify( '-1 day' )->format( 'Y-m-d' );
+			$after  = $cursor->format( 'Y-m-d' );
+			if ( isset( $reserved[ $before ] ) && isset( $reserved[ $after ] ) && count( $run ) < $min_nights ) {
+				foreach ( $run as $gap_date ) {
+					$gaps[ $gap_date ] = true;
+				}
+			}
+		}
+
+		return $gaps;
 	}
 }

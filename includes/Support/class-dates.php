@@ -76,6 +76,7 @@ class Dates {
 		return array(
 			'3m' => __( '3 months', 'rentbyhosting' ),
 			'6m' => __( '6 months', 'rentbyhosting' ),
+			'9m' => __( '9 months', 'rentbyhosting' ),
 			'1y' => __( '1 year', 'rentbyhosting' ),
 			'2y' => __( '2 years', 'rentbyhosting' ),
 		);
@@ -105,6 +106,7 @@ class Dates {
 		$modify = array(
 			'3m' => '+3 months',
 			'6m' => '+6 months',
+			'9m' => '+9 months',
 			'1y' => '+1 year',
 			'2y' => '+2 years',
 		);

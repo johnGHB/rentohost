@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.154
+Stable tag: 1.3.156
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -64,6 +64,12 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.156 =
+* Show Month Calendar months for 3 years forward from the selected month
+
+= 1.3.155 =
+* Darken Month Calendar gap-day backgrounds while keeping the day prices clearly visible
 
 = 1.3.154 =
 * Add a Month Calendar Override Gap Day toggle so selected short gap days can be reserved below the default minimum nights

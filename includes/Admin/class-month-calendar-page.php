@@ -92,7 +92,7 @@ class MonthCalendarPage {
 		}
 
 		$range_start = $month_dt->modify( '-1 month' );
-		$range_end   = $month_dt->modify( '+11 months' )->modify( 'last day of this month' );
+		$range_end   = $month_dt->modify( '+3 years' )->modify( 'last day of this month' );
 		$from        = $range_start->format( 'Y-m-d' );
 		$to          = $range_end->format( 'Y-m-d' );
 		$rules_to    = $range_end->modify( '+1 day' )->format( 'Y-m-d' );

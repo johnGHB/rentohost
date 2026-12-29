@@ -1003,11 +1003,13 @@
 	background: rgba(27, 54, 93, 0.04);
 }
 .rh-month-day.is-short-gap {
-	background: #ececec;
+	background: #d4d4d4;
 }
-.rh-month-day.is-short-gap .rh-month-dom,
+.rh-month-day.is-short-gap .rh-month-dom {
+	color: #3c434a;
+}
 .rh-month-day.is-short-gap .rh-month-price {
-	color: #8c8f94;
+	color: #1b365d;
 }
 .rh-month-day.is-selected {
 	background: rgba(27, 54, 93, 0.16);

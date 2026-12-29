@@ -76,9 +76,9 @@ class SettingsPage {
 
 		$current['damage_protection_fee']        = max( 0, round( (float) ( $current['damage_protection_fee'] ?? 0 ), 2 ) );
 		$current['damage_protection_coverage']   = max( 0, round( (float) ( $current['damage_protection_coverage'] ?? 0 ), 2 ) );
-		$current['paypal_fee_percent']           = max( 0, min( 100, round( (float) ( $current['paypal_fee_percent'] ?? 3 ), 4 ) ) );
-		$current['stripe_fee_percent']           = max( 0, min( 100, round( (float) ( $current['stripe_fee_percent'] ?? 3 ), 4 ) ) );
-		$current['venmo_fee_percent']            = max( 0, min( 100, round( (float) ( $current['venmo_fee_percent'] ?? 3 ), 4 ) ) );
+		$current['paypal_fee_percent']           = self::snap_fee_percent( $current['paypal_fee_percent'] ?? 3 );
+		$current['stripe_fee_percent']           = self::snap_fee_percent( $current['stripe_fee_percent'] ?? 3 );
+		$current['venmo_fee_percent']            = self::snap_fee_percent( $current['venmo_fee_percent'] ?? 3 );
 		$current['min_nights'] = max( 1, (int) ( $current['min_nights'] ?? 1 ) );
 		$current['max_nights'] = max( 0, (int) ( $current['max_nights'] ?? 180 ) );
 		$current['max_reservation_time'] = Dates::sanitize_reservation_time( (string) ( $posted['max_reservation_time'] ?? ( $current['max_reservation_time'] ?? '1y' ) ) );
@@ -288,7 +288,7 @@ class SettingsPage {
 					<tr>
 						<th><?php esc_html_e( 'Stripe transaction fee (%)', 'rentbyhosting' ); ?></th>
 						<td>
-							<input type="number" step="1" min="0" max="100" name="rh[stripe_fee_percent]" value="<?php echo esc_attr( $s['stripe_fee_percent'] ?? 3 ); ?>" />
+							<input type="number" step="0.5" min="0" max="100" name="rh[stripe_fee_percent]" value="<?php echo esc_attr( self::format_fee_percent( $s['stripe_fee_percent'] ?? 3 ) ); ?>" />
 							<p class="description"><?php esc_html_e( 'Added to the reservation total after the guest chooses Stripe at checkout. Default is 3%.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
@@ -320,7 +320,7 @@ class SettingsPage {
 					<tr>
 						<th><?php esc_html_e( 'PayPal transaction fee (%)', 'rentbyhosting' ); ?></th>
 						<td>
-							<input type="number" step="1" min="0" max="100" name="rh[paypal_fee_percent]" value="<?php echo esc_attr( $s['paypal_fee_percent'] ?? 3 ); ?>" />
+							<input type="number" step="0.5" min="0" max="100" name="rh[paypal_fee_percent]" value="<?php echo esc_attr( self::format_fee_percent( $s['paypal_fee_percent'] ?? 3 ) ); ?>" />
 							<p class="description"><?php esc_html_e( 'Added to the reservation total after the guest chooses PayPal at checkout. Default is 3%.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
@@ -349,7 +349,7 @@ class SettingsPage {
 					<tr>
 						<th><?php esc_html_e( 'Venmo transaction fee (%)', 'rentbyhosting' ); ?></th>
 						<td>
-							<input type="number" step="1" min="0" max="100" name="rh[venmo_fee_percent]" value="<?php echo esc_attr( $s['venmo_fee_percent'] ?? 3 ); ?>" />
+							<input type="number" step="0.5" min="0" max="100" name="rh[venmo_fee_percent]" value="<?php echo esc_attr( self::format_fee_percent( $s['venmo_fee_percent'] ?? 3 ) ); ?>" />
 							<p class="description"><?php esc_html_e( 'Added to the reservation total after the guest chooses Venmo at checkout. Default is 3%.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
@@ -384,5 +384,28 @@ class SettingsPage {
 			</form>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Keep a transaction fee percent on a whole number or a 0.5 increment.
+	 *
+	 * @param mixed $value Raw percent.
+	 */
+	private static function snap_fee_percent( $value ): float {
+		$rate = max( 0, min( 100, (float) $value ) );
+		return round( $rate * 2 ) / 2;
+	}
+
+	/**
+	 * Format a transaction fee percent for a number input using a period decimal.
+	 *
+	 * @param mixed $value Raw percent.
+	 */
+	private static function format_fee_percent( $value ): string {
+		$rate = self::snap_fee_percent( $value );
+		if ( abs( $rate - round( $rate ) ) < 0.001 ) {
+			return (string) (int) round( $rate );
+		}
+		return number_format( $rate, 1, '.', '' );
 	}
 }

@@ -118,7 +118,7 @@ class Engine {
 	}
 
 	/**
-	 * Base, state, county, city, and property tax lines for a taxable amount.
+	 * Base, state, county, city, property, and lodging tax lines for a taxable amount.
 	 *
 	 * @param float $taxable Stay subtotal plus fees.
 	 * @param int   $unit_id Condo unit ID.
@@ -132,6 +132,7 @@ class Engine {
 			'county' => __( 'County tax', 'rentbyhosting' ),
 			'city'     => __( 'City tax', 'rentbyhosting' ),
 			'property' => __( 'Property tax', 'rentbyhosting' ),
+			'lodging'  => __( 'Lodging tax', 'rentbyhosting' ),
 		);
 		$lines  = array();
 

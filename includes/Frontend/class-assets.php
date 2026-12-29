@@ -185,6 +185,7 @@ class Assets {
 					'taxCounty'   => __( 'County tax', 'rentbyhosting' ),
 					'taxCity'     => __( 'City tax', 'rentbyhosting' ),
 					'taxProperty' => __( 'Property tax', 'rentbyhosting' ),
+					'taxLodging'  => __( 'Lodging tax', 'rentbyhosting' ),
 					'total'       => __( 'Total', 'rentbyhosting' ),
 					'due'         => __( 'Due now', 'rentbyhosting' ),
 					'firstName'   => __( 'First name', 'rentbyhosting' ),

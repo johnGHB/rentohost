@@ -80,9 +80,9 @@ class Settings {
 	}
 
 	/**
-	 * Default state, county, city, and property tax percentages for a condo unit.
+	 * Default state, county, city, property, and lodging tax percentages for a condo unit.
 	 *
-	 * @return array{state:float,county:float,city:float,property:float}
+	 * @return array{state:float,county:float,city:float,property:float,lodging:float}
 	 */
 	public static function default_location_taxes(): array {
 		return array(
@@ -90,14 +90,15 @@ class Settings {
 			'county'   => 6.0,
 			'city'     => 1.0,
 			'property' => 0.0,
+			'lodging'  => 0.0,
 		);
 	}
 
 	/**
-	 * Base tax from Settings, plus state, county, city, and property rates for a condo unit.
+	 * Base tax from Settings, plus state, county, city, property, and lodging rates for a condo unit.
 	 *
 	 * @param int $unit_id Condo unit ID. Zero returns the default location rates.
-	 * @return array{base:float,state:float,county:float,city:float,property:float}
+	 * @return array{base:float,state:float,county:float,city:float,property:float,lodging:float}
 	 */
 	public static function tax_rates( int $unit_id = 0 ): array {
 		$defaults = self::default_location_taxes();
@@ -107,13 +108,14 @@ class Settings {
 			'county'   => $defaults['county'],
 			'city'     => $defaults['city'],
 			'property' => $defaults['property'],
+			'lodging'  => $defaults['lodging'],
 		);
 
 		if ( $unit_id <= 0 ) {
 			return $rates;
 		}
 
-		foreach ( array( 'state', 'county', 'city', 'property' ) as $key ) {
+		foreach ( array( 'state', 'county', 'city', 'property', 'lodging' ) as $key ) {
 			$meta_key = '_rh_tax_' . $key;
 			if ( metadata_exists( 'post', $unit_id, $meta_key ) ) {
 				$rates[ $key ] = max( 0, (float) get_post_meta( $unit_id, $meta_key, true ) );

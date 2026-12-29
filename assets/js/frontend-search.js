@@ -195,7 +195,8 @@
 				state: rhApp.i18n.taxState,
 				county: rhApp.i18n.taxCounty,
 				city: rhApp.i18n.taxCity,
-				property: rhApp.i18n.taxProperty
+				property: rhApp.i18n.taxProperty,
+				lodging: rhApp.i18n.taxLodging
 			};
 			var label = labels[line.key] || line.label || rhApp.i18n.tax;
 			if (Number(line.rate) > 0) {

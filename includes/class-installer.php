@@ -103,6 +103,7 @@ class Installer {
 			update_post_meta( (int) $unit->ID, '_rh_tax_county', $rates['county'] );
 			update_post_meta( (int) $unit->ID, '_rh_tax_city', $rates['city'] );
 			update_post_meta( (int) $unit->ID, '_rh_tax_property', $rates['property'] );
+			update_post_meta( (int) $unit->ID, '_rh_tax_lodging', $rates['lodging'] );
 		}
 
 		update_option( 'rh_unit_tax_defaults_ready', 1 );
@@ -115,7 +116,7 @@ class Installer {
 	 * @param array<string, float> $rates   Rates keyed by state, county, and city.
 	 */
 	public static function copy_unit_taxes( int $unit_id, array $rates ): void {
-		foreach ( array( 'state', 'county', 'city', 'property' ) as $key ) {
+		foreach ( array( 'state', 'county', 'city', 'property', 'lodging' ) as $key ) {
 			$meta_key = '_rh_tax_' . $key;
 			if ( ! metadata_exists( 'post', $unit_id, $meta_key ) ) {
 				update_post_meta( $unit_id, $meta_key, \RentByHosting\Settings::clamp_tax_rate( $rates[ $key ] ?? 0 ) );
@@ -134,7 +135,7 @@ class Installer {
 
 		$changed = false;
 		$defaults = \RentByHosting\Settings::default_location_taxes();
-		foreach ( array( 'tax_state' => 'state', 'tax_county' => 'county', 'tax_city' => 'city', 'tax_property' => 'property' ) as $setting => $key ) {
+		foreach ( array( 'tax_state' => 'state', 'tax_county' => 'county', 'tax_city' => 'city', 'tax_property' => 'property', 'tax_lodging' => 'lodging' ) as $setting => $key ) {
 			if ( ! isset( $stored[ $setting ] ) ) {
 				$stored[ $setting ] = $defaults[ $key ];
 				$changed            = true;
@@ -333,6 +334,7 @@ class Installer {
 			'tax_county'             => 6,
 			'tax_city'               => 1,
 			'tax_property'           => 0,
+			'tax_lodging'            => 0,
 			'payment_policy'         => 'full',
 			'deposit_amount'         => 0,
 			'deposit_percent'        => 30,

@@ -252,6 +252,31 @@ class Store {
 	}
 
 	/**
+	 * Confirmed reservations for a unit's iCal export.
+	 *
+	 * @param int    $unit_id Unit ID.
+	 * @param string $from    Earliest night to include.
+	 * @return array<int, array{check_in:string,check_out:string}>
+	 */
+	public static function confirmed_for_export( int $unit_id, string $from ): array {
+		global $wpdb;
+		$table = Schema::table( 'reservations' );
+
+		return $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT check_in, check_out FROM {$table}
+				WHERE unit_id = %d
+				AND status = 'confirmed'
+				AND check_out > %s
+				ORDER BY check_in ASC",
+				$unit_id,
+				$from
+			),
+			ARRAY_A
+		) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
+
+	/**
 	 * Delete a reservation and its fee lines.
 	 *
 	 * @param int $id Reservation ID.

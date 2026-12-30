@@ -9,8 +9,9 @@ namespace RentByHosting\Channel;
 
 defined( 'ABSPATH' ) || exit;
 
-use RentByHosting\Availability\Ledger;
+use RentByHosting\Booking\Store;
 use RentByHosting\PostTypes\CondoUnit;
+use RentByHosting\Support\Dates;
 
 /**
  * Class Exporter
@@ -157,13 +158,20 @@ class Exporter {
 	}
 
 	/**
-	 * Build VCALENDAR body.
+	 * Build VCALENDAR body from confirmed reservations made in RentByHosting.
 	 *
 	 * @param int $unit_id Unit ID.
 	 * @return string
 	 */
 	public static function build( int $unit_id ): string {
-		$blocks = Ledger::export_blocks( $unit_id );
+		$from   = ( new \DateTimeImmutable( 'now', wp_timezone() ) )->modify( '-1 year' )->format( 'Y-m-d' );
+		$blocks = array();
+		foreach ( Store::confirmed_for_export( $unit_id, $from ) as $stay ) {
+			$check_in = max( $from, (string) $stay['check_in'] );
+			foreach ( Dates::nights( $check_in, (string) $stay['check_out'] ) as $night ) {
+				$blocks[] = array( 'stay_date' => $night );
+			}
+		}
 		$ranges = self::collapse_ranges( $blocks );
 		$host   = wp_parse_url( home_url(), PHP_URL_HOST );
 		$title  = get_the_title( $unit_id );

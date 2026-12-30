@@ -131,7 +131,7 @@ class ChannelsPage {
 			</form>
 
 			<h2><?php esc_html_e( 'Outbound export links', 'rentbyhosting' ); ?></h2>
-			<p class="description"><?php esc_html_e( 'Edit opens the iCal URL so you can save a new export link. Delete turns the current export URL off until you create a new one.', 'rentbyhosting' ); ?></p>
+			<p class="description"><?php esc_html_e( 'Exports include only confirmed reservations made in RentByHosting. Edit opens the iCal URL so you can save a new export link. Delete turns the current export URL off until you create a new one.', 'rentbyhosting' ); ?></p>
 			<table class="widefat striped">
 				<thead>
 					<tr>

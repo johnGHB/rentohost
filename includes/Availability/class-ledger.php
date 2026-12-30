@@ -406,30 +406,4 @@ class Ledger {
 			array( '%d', '%s' )
 		);
 	}
-
-	/**
-	 * Booked nights for iCal export.
-	 *
-	 * @param int $unit_id Unit ID.
-	 * @return array<int, array<string, string>>
-	 */
-	public static function export_blocks( int $unit_id ): array {
-		global $wpdb;
-		$table = Schema::table( 'ledger' );
-		$now   = current_time( 'mysql' );
-		$from  = ( new \DateTimeImmutable( 'now', wp_timezone() ) )->modify( '-1 year' )->format( 'Y-m-d' );
-
-		return $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT stay_date, status, reservation_id, source, external_uid
-				FROM {$table}
-				WHERE unit_id = %d AND stay_date >= %s
-				AND status IN ('booked','blocked')
-				ORDER BY stay_date ASC",
-				$unit_id,
-				$from
-			),
-			ARRAY_A
-		) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-	}
 }

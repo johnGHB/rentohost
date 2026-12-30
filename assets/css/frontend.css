@@ -795,6 +795,47 @@
 	object-fit: cover;
 }
 .rh-condo-title { margin-top: 0; }
+.rh-condo-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 16px;
+	margin: 0 0 1rem;
+}
+.rh-condo-head .rh-condo-title { margin: 0; }
+.rh-condo-head .rh-condo-rating {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0 6px;
+	margin: 0;
+	font-size: 1.05rem;
+	line-height: 1.4;
+}
+.rh-condo-stars {
+	position: relative;
+	display: inline-block;
+	color: var(--rh-line);
+	font-size: 1.25rem;
+	white-space: nowrap;
+}
+.rh-condo-stars-fill {
+	position: absolute;
+	top: 0;
+	left: 0;
+	overflow: hidden;
+	color: var(--rh-gold);
+}
+.rh-condo-rating-value { color: var(--rh-ink); }
+.rh-condo-rating-count { color: var(--rh-muted); }
+.rh-sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+}
 .rh-condo-details {
 	margin: 0 0 20px;
 	padding-left: 1.2em;

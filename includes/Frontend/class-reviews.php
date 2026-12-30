@@ -93,6 +93,30 @@ class Reviews {
 	}
 
 	/**
+	 * Average star rating of a condo unit's approved comments. Comments without a rating are left out.
+	 *
+	 * @param int $unit_id Condo unit ID.
+	 * @return array{average:float,count:int}
+	 */
+	public static function average_rating( int $unit_id ): array {
+		$total = 0.0;
+		$count = 0;
+		if ( $unit_id > 0 ) {
+			foreach ( self::query( array( 'unit_id' => $unit_id ) ) as $review ) {
+				if ( (float) $review['rating'] > 0 ) {
+					$total += (float) $review['rating'];
+					++$count;
+				}
+			}
+		}
+
+		return array(
+			'average' => $count ? round( $total / $count, 1 ) : 0.0,
+			'count'   => $count,
+		);
+	}
+
+	/**
 	 * Convert a WordPress comment into a display row.
 	 *
 	 * @param \WP_Comment $comment Comment.

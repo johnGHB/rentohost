@@ -78,8 +78,23 @@ class MetaBoxes {
 			<p>
 				<label><?php esc_html_e( 'Photo gallery (shown below the featured image)', 'rentbyhosting' ); ?></label>
 				<input type="hidden" class="rh-gallery-ids" name="rh_gallery" value="<?php echo esc_attr( implode( ',', $gallery ) ); ?>" />
-				<button type="button" class="button rh-select-gallery"><?php esc_html_e( 'Add or edit gallery', 'rentbyhosting' ); ?></button>
+				<button type="button" class="button rh-add-gallery" data-title="<?php esc_attr_e( 'Add images to gallery', 'rentbyhosting' ); ?>" data-button="<?php esc_attr_e( 'Add to gallery', 'rentbyhosting' ); ?>"><?php esc_html_e( 'Add Media', 'rentbyhosting' ); ?></button>
+				<button type="button" class="button rh-edit-gallery" data-title="<?php esc_attr_e( 'Edit gallery images', 'rentbyhosting' ); ?>" data-button="<?php esc_attr_e( 'Update gallery', 'rentbyhosting' ); ?>"><?php esc_html_e( 'Edit Media', 'rentbyhosting' ); ?></button>
 			</p>
+			<dialog class="rh-gallery-help" aria-labelledby="rh-gallery-help-title">
+				<h2 id="rh-gallery-help-title"><?php esc_html_e( 'Editing gallery media', 'rentbyhosting' ); ?></h2>
+				<p><?php esc_html_e( 'The media window opens with your current gallery images selected. When you click Update gallery, the selected images replace the gallery.', 'rentbyhosting' ); ?></p>
+				<ul>
+					<li><strong><?php esc_html_e( 'Plain click:', 'rentbyhosting' ); ?></strong> <?php esc_html_e( 'Clicking an unselected image clears the current selection and selects only that image. Clicking the most recently clicked selected image deselects it.', 'rentbyhosting' ); ?></li>
+					<li><strong><?php esc_html_e( 'Cmd-click (Mac) or Ctrl-click (Windows):', 'rentbyhosting' ); ?></strong> <?php esc_html_e( 'Adds one image to the selection, or removes it if it is already selected. The rest of the selection stays the same.', 'rentbyhosting' ); ?></li>
+					<li><strong><?php esc_html_e( 'Shift-click:', 'rentbyhosting' ); ?></strong> <?php esc_html_e( 'Selects every image between the last image you clicked and this one. If you have not clicked an image yet, the range starts from the last image in the gallery.', 'rentbyhosting' ); ?></li>
+				</ul>
+				<p><?php esc_html_e( 'Save the condo unit afterward to keep your changes.', 'rentbyhosting' ); ?></p>
+				<div class="rh-rate-actions">
+					<button type="button" class="button rh-gallery-help-cancel"><?php esc_html_e( 'Cancel', 'rentbyhosting' ); ?></button>
+					<button type="button" class="button button-primary rh-gallery-help-continue" autofocus><?php esc_html_e( 'Continue', 'rentbyhosting' ); ?></button>
+				</div>
+			</dialog>
 			<div class="rh-gallery-preview">
 				<?php foreach ( $gallery as $id ) : ?>
 					<?php echo wp_get_attachment_image( $id, 'thumbnail' ); ?>
@@ -276,7 +291,7 @@ class MetaBoxes {
 		update_post_meta( $post_id, '_rh_title_line', sanitize_text_field( wp_unslash( $_POST['rh_title_line'] ?? '' ) ) );
 
 		$gallery = sanitize_text_field( wp_unslash( $_POST['rh_gallery'] ?? '' ) );
-		$ids     = array_values( array_filter( array_map( 'absint', explode( ',', $gallery ) ) ) );
+		$ids     = array_values( array_unique( array_filter( array_map( 'absint', explode( ',', $gallery ) ) ) ) );
 		update_post_meta( $post_id, '_rh_gallery', $ids );
 
 		$details = CondoUnit::sanitize_details( (string) wp_unslash( $_POST['rh_details'] ?? '' ) );

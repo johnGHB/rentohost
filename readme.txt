@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.170
+Stable tag: 1.3.172
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -65,6 +65,12 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.172 =
+* Prevent the same media file from being added more than once to a condo unit gallery
+
+= 1.3.171 =
+* Split the condo unit gallery button into Add Media, which keeps existing images, and Edit Media, which explains how selection works
 
 = 1.3.170 =
 * Add a None option to the Settings Special Promotion Time Period list to turn off the promotion

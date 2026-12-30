@@ -255,7 +255,7 @@ class CondoUnit {
 		if ( ! is_array( $ids ) ) {
 			$ids = array_filter( array_map( 'intval', explode( ',', (string) $ids ) ) );
 		}
-		return array_values( array_filter( array_map( 'intval', $ids ) ) );
+		return array_values( array_unique( array_filter( array_map( 'intval', $ids ) ) ) );
 	}
 
 	/**

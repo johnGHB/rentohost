@@ -922,6 +922,29 @@ span.rh-review-unit {
 	overflow: hidden;
 }
 .rh-comments-list { margin-top: 8px; }
+.rh-reviews-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 16px;
+	margin: 0 0 16px;
+}
+.rh-comments-list .rh-reviews-head h3 { margin: 0; }
+.rh-app .rh-review-filter {
+	width: auto;
+	max-width: 100%;
+	margin: 0;
+	padding: 8px 36px 8px 12px;
+	-webkit-appearance: none;
+	appearance: none;
+	background: var(--rh-white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%231b365d' stroke-width='1.8'/%3E%3C/svg%3E") no-repeat right 12px center / 12px 8px;
+	cursor: pointer;
+}
+.rh-review.is-last {
+	border-bottom: 0;
+	margin-bottom: 0;
+	padding-bottom: 0;
+}
 .rh-post-list {
 	list-style: none;
 	margin: 0;

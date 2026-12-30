@@ -1656,7 +1656,48 @@
 		}
 	}
 
+	function bindReviewFilter(root) {
+		var select = root.querySelector('.rh-review-filter');
+		if (!select) {
+			return;
+		}
+		var items = root.querySelectorAll('.rh-review');
+		var empty = root.querySelector('.rh-review-filter-empty');
+		var limit = parseInt(root.getAttribute('data-rh-review-limit'), 10) || 0;
+		function apply() {
+			var shown = 0;
+			var last = null;
+			items.forEach(function (item) {
+				var match = (!select.value || item.getAttribute('data-rh-unit') === select.value) && (!limit || shown < limit);
+				item.hidden = !match;
+				item.classList.remove('is-last');
+				if (match) {
+					shown++;
+					last = item;
+				}
+			});
+			if (last) {
+				last.classList.add('is-last');
+			}
+			if (empty) {
+				empty.hidden = shown > 0;
+			}
+		}
+		function reset() {
+			select.value = '';
+			apply();
+		}
+		select.addEventListener('change', apply);
+		window.addEventListener('pageshow', function (ev) {
+			if (!ev.persisted) {
+				reset();
+			}
+		});
+		reset();
+	}
+
 	document.addEventListener('DOMContentLoaded', function () {
+		document.querySelectorAll('.rh-comments-list').forEach(bindReviewFilter);
 		if (!window.rhApp) {
 			return;
 		}

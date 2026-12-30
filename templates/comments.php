@@ -10,6 +10,8 @@
  * @var array<string, mixed>|null        $guest    Logged-in guest profile.
  * @var array{type:string,text:string}|null $notice Notice.
  * @var array<int, array<string, mixed>> $reviews  Approved comments.
+ * @var array<string, string>            $filters  Condo units for the review filter.
+ * @var int                              $limit    Number of reviews shown at once, or 0 for all.
  * @var string                           $page_url Current page URL.
  */
 
@@ -88,8 +90,24 @@ defined( 'ABSPATH' ) || exit;
 		</div>
 	</form>
 
-	<div class="rh-comments-list">
-		<h3><?php esc_html_e( 'Guest Reviews', 'rentbyhosting' ); ?></h3>
-		<?php include RENTBYHOSTING_PATH . 'templates/review-list.php'; ?>
-	</div>
+	<?php if ( $filters ) : ?>
+		<div class="rh-comments-list" data-rh-review-limit="<?php echo (int) $limit; ?>">
+			<div class="rh-reviews-head">
+				<h3><?php esc_html_e( 'Guest Reviews', 'rentbyhosting' ); ?></h3>
+				<select class="rh-review-filter" aria-label="<?php esc_attr_e( 'Filter reviews by condo unit', 'rentbyhosting' ); ?>">
+					<option value="" selected><?php esc_html_e( 'All Condo Units', 'rentbyhosting' ); ?></option>
+					<?php foreach ( $filters as $key => $label ) : ?>
+						<option value="<?php echo esc_attr( (string) $key ); ?>"><?php echo esc_html( $label ); ?></option>
+					<?php endforeach; ?>
+				</select>
+			</div>
+			<?php include RENTBYHOSTING_PATH . 'templates/review-list.php'; ?>
+			<p class="rh-muted rh-review-filter-empty" role="status" hidden><?php esc_html_e( 'No reviews for this condo unit yet.', 'rentbyhosting' ); ?></p>
+		</div>
+	<?php else : ?>
+		<div class="rh-comments-list">
+			<h3><?php esc_html_e( 'Guest Reviews', 'rentbyhosting' ); ?></h3>
+			<?php include RENTBYHOSTING_PATH . 'templates/review-list.php'; ?>
+		</div>
+	<?php endif; ?>
 </div>

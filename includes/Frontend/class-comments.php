@@ -84,12 +84,17 @@ class Comments {
 		$units    = self::unit_choices();
 		$guest    = Accounts::current_profile();
 		$notice   = self::notice();
+		$limit    = max( 0, (int) $atts['count'] );
 		$reviews  = Reviews::query(
 			array(
-				'count'   => max( 0, (int) $atts['count'] ),
+				'count'   => $unit_id ? $limit : 0,
 				'unit_id' => $unit_id,
 			)
 		);
+		$filters  = $unit_id ? array() : self::filter_choices( $units, $reviews );
+		if ( ! $filters && $limit ) {
+			$reviews = array_slice( $reviews, 0, $limit );
+		}
 		$page_url = is_singular() ? (string) get_permalink() : home_url( '/' );
 
 		ob_start();
@@ -267,6 +272,30 @@ class Comments {
 			$choices[ (int) $unit->ID ] = CondoUnit::title_line( (int) $unit->ID );
 		}
 		return $choices;
+	}
+
+	/**
+	 * Condo units offered by the review filter, or none when filtering is not useful.
+	 *
+	 * @param array<int, string>               $units   Published condo units.
+	 * @param array<int, array<string, mixed>> $reviews Approved reviews.
+	 * @return array<string, string>
+	 */
+	private static function filter_choices( array $units, array $reviews ): array {
+		if ( ! $reviews ) {
+			return array();
+		}
+		$choices = array();
+		foreach ( $units as $id => $label ) {
+			$choices[ (string) $id ] = (string) $label;
+		}
+		foreach ( $reviews as $review ) {
+			$key = Reviews::filter_key( $review );
+			if ( '' !== $key && ! isset( $choices[ $key ] ) ) {
+				$choices[ $key ] = (string) $review['unit_title'];
+			}
+		}
+		return count( $choices ) > 1 ? $choices : array();
 	}
 
 	/**

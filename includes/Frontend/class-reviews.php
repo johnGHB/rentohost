@@ -125,6 +125,20 @@ class Reviews {
 	}
 
 	/**
+	 * Key that groups a review under its condo unit in the review filter.
+	 *
+	 * @param array<string, mixed> $review Review row.
+	 * @return string
+	 */
+	public static function filter_key( array $review ): string {
+		if ( (int) $review['unit_id'] > 0 ) {
+			return (string) (int) $review['unit_id'];
+		}
+		$title = trim( (string) $review['unit_title'] );
+		return '' !== $title ? 'legacy-' . strtolower( $title ) : '';
+	}
+
+	/**
 	 * Convert a WordPress comment into a display row.
 	 *
 	 * @param \WP_Comment $comment Comment.

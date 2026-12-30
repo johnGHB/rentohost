@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.187
+Stable tag: 1.3.188
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,7 +27,7 @@ RentByHosting manages each condo unit as a bookable listing.
 * Two-way iCal channel manager with a calendar color for each inbound feed, defaulting to pink
 * Stripe Checkout, PayPal Standard, Venmo, and Zelle
 * Guest account shortcode `[rbh_account]` with login, registration, WordPress users, and reservation cancellation
-* Guest reviews shortcode `[rbh_reviews]` for posting reviews saved in the WordPress Comments list and showing approved reviews. Use `[rbh_reviews form="no"]` to show the list without the form
+* Guest reviews shortcode `[rbh_reviews]` for posting reviews saved in the WordPress Comments list and showing approved reviews with a condo unit filter. Use `[rbh_reviews form="no"]` to show the list without the form
 * Post shortcodes `[rbh_posts]` and `[rbh_postshow]` for creating posts and showing published posts from the WordPress Posts list
 * Condo unit shortcode `[rbh_2units]` for a two-column homepage-style grid of picture links and captions
 * Text and image shortcodes `[rbh_text_image]` and `[rbh_image_text]` for homepage-style two-column text and image blocks, with media library image selection
@@ -65,6 +65,9 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.188 =
+* Add a dropdown next to Guest Reviews in [rbh_reviews] to filter reviews by condo unit
 
 = 1.3.187 =
 * Add the [rbh_aboutme] shortcode for a circular host photo in the menu and a host profile card, with About Me settings for the photo, host name, and page

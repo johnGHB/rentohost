@@ -480,7 +480,7 @@ class ReservationsPage {
 				<tr><th><?php esc_html_e( 'Collected / due', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['amount_paid'] ) . ' / ' . Settings::format_money( (float) $row['amount_due'] ) ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Gateway', 'rentbyhosting' ); ?></th><td><?php echo esc_html( $row['gateway'] . ' ' . $row['gateway_ref'] ); ?></td></tr>
 				<?php if ( 'cancelled' === $row['status'] ) : ?>
-					<tr><th><?php esc_html_e( 'Cancelled', 'rentbyhosting' ); ?></th><td><?php echo esc_html( trim( (string) $row['cancelled_at'] . ' · ' . (string) $row['cancelled_by'] ) ); ?></td></tr>
+					<tr><th><?php esc_html_e( 'Cancelled', 'rentbyhosting' ); ?></th><td><?php echo esc_html( trim( (string) $row['cancelled_at'] . ' · ' . ( Cancellation::is_payment_cancel( $row ) ? __( 'payment cancelled', 'rentbyhosting' ) : (string) $row['cancelled_by'] ) ) ); ?></td></tr>
 					<tr><th><?php esc_html_e( 'Return percent', 'rentbyhosting' ); ?></th><td><?php echo esc_html( rtrim( rtrim( number_format_i18n( (float) $row['cancel_percent'], 2 ), '0' ), '.' ) . '%' . ( ! empty( $row['cancel_override'] ) ? ' (' . __( 'admin override', 'rentbyhosting' ) . ')' : '' ) ); ?></td></tr>
 					<tr><th><?php esc_html_e( 'Cancellation amount', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['cancel_base'] ) ); ?></td></tr>
 					<tr><th><?php esc_html_e( 'Refund due', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['cancel_refund'] ) ); ?></td></tr>

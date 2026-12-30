@@ -18,6 +18,20 @@ use RentByHosting\Support\Dates;
 class Cancellation {
 
 	/**
+	 * cancelled_by value for a payment cancelled on the provider's site.
+	 */
+	public const PAYMENT_ACTOR = 'payment';
+
+	/**
+	 * Whether the reservation was cancelled because its payment was cancelled.
+	 *
+	 * @param array $reservation Reservation.
+	 */
+	public static function is_payment_cancel( array $reservation ): bool {
+		return self::PAYMENT_ACTOR === (string) ( $reservation['cancelled_by'] ?? '' );
+	}
+
+	/**
 	 * Default cancellation rules from the plugin examples.
 	 *
 	 * @return array<int, array{percent:float,period:int,unit:string,relative_to:string,condition:string}>

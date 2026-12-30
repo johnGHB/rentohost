@@ -475,7 +475,7 @@
 		root.removeAttribute('data-reservation-code');
 	}
 
-	function discardReservation(code) {
+	function discardReservation(code, paymentCancelled) {
 		if (!code) {
 			return Promise.resolve();
 		}
@@ -484,7 +484,8 @@
 				method: 'POST',
 				body: {
 					nonce: nonce,
-					code: code
+					code: code,
+					payment_cancelled: !!paymentCancelled
 				}
 			});
 		});
@@ -585,8 +586,17 @@
 				abandonedBusy = false;
 				return null;
 			}
-			return discardReservation(pending.code).then(function () {
+			return discardReservation(pending.code, true).then(function () {
 				clearPayAway();
+				if (document.querySelector('.rh-account')) {
+					var accountUrl = new URL(window.location.href);
+					if (accountUrl.searchParams.has('rh_pay')) {
+						accountUrl.searchParams.delete('rh_pay');
+						window.history.replaceState(null, '', accountUrl.toString());
+					}
+					window.location.reload();
+					return;
+				}
 				if (document.querySelector('[data-rh-wizard="search"]')) {
 					showAvailabilityScreens();
 					abandonedBusy = false;
@@ -597,6 +607,9 @@
 					return;
 				}
 				abandonedBusy = false;
+			}, function (err) {
+				clearPayAway();
+				throw err;
 			});
 		}).catch(function () {
 			abandonedBusy = false;

@@ -15,7 +15,7 @@ ob_start();
 <h1 style="font-size:24px;margin:0 0 16px;"><?php esc_html_e( 'Reservation cancelled', 'rentbyhosting' ); ?></h1>
 <p><?php echo esc_html( sprintf( /* translators: %s: guest name */ __( 'Hello %s,', 'rentbyhosting' ), $reservation['guest_name'] ) ); ?></p>
 <p><?php echo esc_html( sprintf( /* translators: %s: code */ __( 'Reservation %s has been cancelled and those dates are available again.', 'rentbyhosting' ), $reservation['code'] ) ); ?></p>
-<?php if ( isset( $reservation['cancel_percent'] ) ) : ?>
+<?php if ( isset( $reservation['cancel_percent'] ) && ! \RentByHosting\Booking\Cancellation::is_payment_cancel( $reservation ) ) : ?>
 	<p>
 		<?php
 		echo esc_html(

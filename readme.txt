@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.179
+Stable tag: 1.3.180
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -65,6 +65,9 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.180 =
+* Mark the reservation cancelled when the guest cancels payment on PayPal, Stripe, or Venmo so it stays on the Accounts page
 
 = 1.3.179 =
 * Capitalize the Recent Reservations heading on the Dashboard screen

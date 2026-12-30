@@ -339,7 +339,7 @@ class Venmo {
 			return new \WP_Error( 'rh_keep', __( 'This reservation cannot be cancelled.', 'rentbyhosting' ) );
 		}
 
-		return BookingEngine::cancel( (int) $row['id'], 'venmo payment unsuccessful', 0, 'admin' );
+		return BookingEngine::cancel_unpaid( (int) $row['id'] );
 	}
 
 	/**

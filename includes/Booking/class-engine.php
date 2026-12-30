@@ -47,7 +47,7 @@ class Engine {
 	}
 
 	/**
-	 * Delete the unpaid reservation after a PayPal or Stripe cancel return.
+	 * Cancel the unpaid reservation after a PayPal or Stripe cancel return.
 	 */
 	public static function handle_payment_cancel(): void {
 		if ( empty( $_GET['rh_cancel'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -56,20 +56,20 @@ class Engine {
 
 		$code  = sanitize_text_field( wp_unslash( $_GET['rh_cancel'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$token = sanitize_text_field( wp_unslash( $_GET['rh_token'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		self::discard_cancelled_payment( $code, $token );
+		self::cancel_returned_payment( $code, $token );
 
 		wp_safe_redirect( remove_query_arg( array( 'rh_cancel', 'rh_token' ) ) );
 		exit;
 	}
 
 	/**
-	 * Delete a pending reservation after a cancelled gateway payment.
+	 * Cancel a pending reservation after a cancelled gateway payment.
 	 *
 	 * @param string $code  Reservation code.
 	 * @param string $token Hold token from the cancel URL.
-	 * @return true|\WP_Error
+	 * @return array|true|\WP_Error
 	 */
-	public static function discard_cancelled_payment( string $code, string $token ) {
+	public static function cancel_returned_payment( string $code, string $token ) {
 		$row = $code ? Store::get_by_code( $code ) : null;
 		if ( ! $row ) {
 			return true;
@@ -83,7 +83,45 @@ class Engine {
 			return new \WP_Error( 'rh_keep', __( 'This reservation cannot be discarded.', 'rentbyhosting' ) );
 		}
 
-		return self::discard_unpaid( (int) $row['id'] );
+		return self::cancel_unpaid( (int) $row['id'] );
+	}
+
+	/**
+	 * Mark an unpaid reservation cancelled after the guest leaves PayPal, Stripe, or Venmo.
+	 *
+	 * @param int $reservation_id Reservation ID.
+	 * @return array|true|\WP_Error
+	 */
+	public static function cancel_unpaid( int $reservation_id ) {
+		$row = Store::get( $reservation_id );
+		if ( ! $row || 'cancelled' === ( $row['status'] ?? '' ) ) {
+			return true;
+		}
+		$gateways = array(
+			'paypal' => 'PayPal',
+			'stripe' => 'Stripe',
+			'venmo'  => 'Venmo',
+		);
+		$gateway  = (string) ( $row['gateway'] ?? '' );
+		if ( 'pending' !== ( $row['status'] ?? '' ) || ! isset( $gateways[ $gateway ] ) ) {
+			return new \WP_Error( 'rh_keep', __( 'This reservation cannot be cancelled.', 'rentbyhosting' ) );
+		}
+
+		Store::mark_cancelled(
+			$reservation_id,
+			array(
+				'cancelled_at' => current_time( 'mysql' ),
+				'cancelled_by' => Cancellation::PAYMENT_ACTOR,
+			)
+		);
+		Ledger::release_reservation( $reservation_id );
+
+		$updated = Store::get( $reservation_id );
+		if ( $updated ) {
+			/* translators: %s: payment provider name */
+			do_action( 'rh_reservation_cancelled', $updated, sprintf( __( 'Payment was cancelled on %s.', 'rentbyhosting' ), $gateways[ $gateway ] ) );
+		}
+		return $updated ? $updated : true;
 	}
 
 	/**

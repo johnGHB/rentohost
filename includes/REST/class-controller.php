@@ -598,7 +598,7 @@ class Controller {
 	}
 
 	/**
-	 * Delete an unpaid pending reservation after Back or Cancel.
+	 * Delete an unpaid pending reservation after Back or Cancel, or cancel it when the guest left a payment site.
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 * @return \WP_REST_Response|\WP_Error
@@ -615,13 +615,14 @@ class Controller {
 			return rest_ensure_response( array( 'deleted' => true ) );
 		}
 
-		$result = BookingEngine::discard_unpaid( (int) $row['id'] );
+		$payment = ! empty( $params['payment_cancelled'] );
+		$result  = $payment ? BookingEngine::cancel_unpaid( (int) $row['id'] ) : BookingEngine::discard_unpaid( (int) $row['id'] );
 		if ( is_wp_error( $result ) ) {
 			$result->add_data( array( 'status' => 400 ) );
 			return $result;
 		}
 
-		return rest_ensure_response( array( 'deleted' => true ) );
+		return rest_ensure_response( $payment ? array( 'cancelled' => true ) : array( 'deleted' => true ) );
 	}
 
 	/**

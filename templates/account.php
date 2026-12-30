@@ -61,7 +61,9 @@ $page_url = is_singular() ? (string) get_permalink() : home_url( '/' );
 							<span><?php echo esc_html( $row['check_in'] . ' → ' . $row['check_out'] ); ?></span>
 							<span><?php echo esc_html( ucfirst( (string) $row['status'] ) ); ?></span>
 							<span><?php echo esc_html( Settings::format_money( (float) $row['grand_total'] ) ); ?></span>
-							<?php if ( 'cancelled' === $row['status'] ) : ?>
+							<?php if ( 'cancelled' === $row['status'] && Cancellation::is_payment_cancel( $row ) ) : ?>
+								<span class="rh-stay-refund rh-muted"><?php esc_html_e( 'Payment cancelled', 'rentbyhosting' ); ?></span>
+							<?php elseif ( 'cancelled' === $row['status'] ) : ?>
 								<span class="rh-stay-refund">
 									<?php
 									echo esc_html(

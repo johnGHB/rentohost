@@ -286,6 +286,7 @@ class Mailer {
 	 */
 	public static function notify_admin( array $reservation, string $subject, string $template = 'admin-new', array $extra = array() ): bool {
 		$emails = Settings::admin_recipients();
+		$extra['for_admin'] = true;
 		return self::send( implode( ', ', $emails ), $subject, self::render( $template, $reservation, $extra ) );
 	}
 

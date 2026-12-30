@@ -169,6 +169,7 @@ class ChannelsPage {
 							</td>
 							<td class="rh-channel-actions">
 								<?php if ( $export_on && $export_url && ! $is_editing ) : ?>
+									<button type="button" class="button rh-copy-link" data-copy="<?php echo esc_attr( $export_url ); ?>" data-copied="<?php esc_attr_e( 'Copied!', 'rentbyhosting' ); ?>" data-failed="<?php esc_attr_e( 'Copy failed', 'rentbyhosting' ); ?>" aria-live="polite"><?php esc_html_e( 'Copy', 'rentbyhosting' ); ?></button>
 									<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=rentbyhosting-channels&edit_export=' . $unit_id ) ); ?>"><?php esc_html_e( 'Edit', 'rentbyhosting' ); ?></a>
 									<form method="post">
 										<?php wp_nonce_field( 'rh_channels' ); ?>

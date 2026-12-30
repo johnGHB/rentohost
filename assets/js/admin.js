@@ -1,6 +1,50 @@
 (function ($) {
 	'use strict';
 	$(function () {
+		function legacyCopy(text) {
+			var field = document.createElement('textarea');
+			var copied = false;
+			field.value = text;
+			field.setAttribute('readonly', '');
+			field.style.position = 'fixed';
+			field.style.top = '0';
+			field.style.opacity = '0';
+			document.body.appendChild(field);
+			field.select();
+			try {
+				copied = document.execCommand('copy');
+			} catch (err) {
+				copied = false;
+			}
+			document.body.removeChild(field);
+			return copied;
+		}
+
+		$('.rh-copy-link').on('click', function () {
+			var button = this;
+			var text = button.getAttribute('data-copy');
+			if (!button.hasAttribute('data-label')) {
+				button.setAttribute('data-label', button.textContent);
+			}
+			function done(copied) {
+				button.textContent = button.getAttribute(copied ? 'data-copied' : 'data-failed');
+				button.focus({ preventScroll: true });
+				clearTimeout(button.rhCopyTimer);
+				button.rhCopyTimer = setTimeout(function () {
+					button.textContent = button.getAttribute('data-label');
+				}, 2000);
+			}
+			if (navigator.clipboard && window.isSecureContext) {
+				navigator.clipboard.writeText(text).then(function () {
+					done(true);
+				}, function () {
+					done(legacyCopy(text));
+				});
+			} else {
+				done(legacyCopy(text));
+			}
+		});
+
 		$('.rh-channel-color-select select').on('change', function () {
 			$(this).siblings('.rh-channel-color-swatch').css('background', this.value);
 		});

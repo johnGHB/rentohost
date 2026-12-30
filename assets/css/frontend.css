@@ -1342,3 +1342,87 @@ span.rh-review-unit {
 	}
 	.rh-checkout { padding: 14px; }
 }
+
+/* About Me host card and profile. */
+.rh-app.rh-aboutme {
+	max-width: 100%;
+	margin: 16px 0;
+	padding: 0;
+}
+.rh-aboutme .rh-aboutme-card {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	padding: 16px 20px;
+	background: var(--rh-white);
+	border: 1px solid var(--rh-line);
+	border-radius: var(--rh-radius);
+	box-shadow: var(--rh-shadow);
+	color: var(--rh-ink);
+	text-decoration: none;
+}
+.rh-aboutme a.rh-aboutme-card:hover,
+.rh-aboutme a.rh-aboutme-card:focus-visible {
+	border-color: var(--rh-navy);
+	color: var(--rh-ink);
+}
+.rh-aboutme .rh-aboutme-photo {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 auto;
+	width: 72px;
+	height: 72px;
+	margin: 0;
+	border-radius: 50%;
+	object-fit: cover;
+}
+.rh-aboutme .rh-aboutme-placeholder {
+	background: var(--rh-navy);
+	color: var(--rh-white);
+	font-size: 28px;
+	font-weight: 600;
+	line-height: 1;
+	text-transform: uppercase;
+}
+.rh-aboutme-placeholder svg {
+	width: 55%;
+	height: 55%;
+}
+.rh-aboutme-copy {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+.rh-aboutme .rh-aboutme-name {
+	margin: 0;
+	color: var(--rh-navy);
+	font-size: 1.2rem;
+	line-height: 1.3;
+}
+.rh-aboutme-rating,
+.rh-aboutme-role { color: var(--rh-muted); }
+.rh-aboutme-rating strong { color: var(--rh-ink); }
+.rh-aboutme-star { color: var(--rh-gold); font-size: 1.15em; }
+.rh-aboutme-profile .rh-aboutme-card {
+	flex-direction: column;
+	gap: 8px;
+	max-width: 360px;
+	margin: 0 auto;
+	padding: 32px 24px;
+	text-align: center;
+}
+.rh-aboutme-profile .rh-aboutme-photo {
+	width: 128px;
+	height: 128px;
+	margin-bottom: 8px;
+	font-size: 48px;
+}
+.rh-aboutme-profile .rh-aboutme-name { font-size: 1.75rem; }
+.rh-aboutme-profile .rh-btn {
+	margin-top: 12px;
+	color: var(--rh-white);
+	text-decoration: none;
+}
+.rh-aboutme-reviews { margin-top: 32px; }

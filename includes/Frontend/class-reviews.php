@@ -99,14 +99,22 @@ class Reviews {
 	 * @return array{average:float,count:int}
 	 */
 	public static function average_rating( int $unit_id ): array {
+		return self::summarize( $unit_id > 0 ? self::query( array( 'unit_id' => $unit_id ) ) : array() );
+	}
+
+	/**
+	 * Average star rating of a list of reviews. Reviews without a rating are left out.
+	 *
+	 * @param array<int, array<string, mixed>> $reviews Review rows.
+	 * @return array{average:float,count:int}
+	 */
+	public static function summarize( array $reviews ): array {
 		$total = 0.0;
 		$count = 0;
-		if ( $unit_id > 0 ) {
-			foreach ( self::query( array( 'unit_id' => $unit_id ) ) as $review ) {
-				if ( (float) $review['rating'] > 0 ) {
-					$total += (float) $review['rating'];
-					++$count;
-				}
+		foreach ( $reviews as $review ) {
+			if ( (float) $review['rating'] > 0 ) {
+				$total += (float) $review['rating'];
+				++$count;
 			}
 		}
 

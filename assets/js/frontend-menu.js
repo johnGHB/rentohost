@@ -90,7 +90,22 @@
 		});
 	}
 
+	function addAboutMeShortcut() {
+		var toggle = document.querySelector('#site-navigation .menu-toggle-wrapper');
+		var link = document.querySelector('#site-navigation .rh-aboutme-nav-inner.is-mobile');
+		link = link ? link.closest('a') : null;
+		if (!toggle || !link || toggle.querySelector('.rh-aboutme-shortcut')) {
+			return;
+		}
+		var shortcut = link.cloneNode(true);
+		shortcut.className = 'rh-aboutme-shortcut';
+		shortcut.querySelector('.rh-aboutme-nav-inner').classList.remove('is-mobile');
+		toggle.classList.add('rh-aboutme-toggle');
+		toggle.appendChild(shortcut);
+	}
+
 	function restoreMessages() {
+		addAboutMeShortcut();
 		document.querySelectorAll('#top-navigation-right, #top-navigation-right-mobile, nav.top-navigation-right ul, #site-navigation ul.nav-menu').forEach(addMessages);
 		pointMessagesLinks();
 		refreshUnread();

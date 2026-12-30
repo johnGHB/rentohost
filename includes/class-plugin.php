@@ -15,6 +15,7 @@ use RentByHosting\Booking\Engine as BookingEngine;
 use RentByHosting\Booking\Reservations;
 use RentByHosting\Channel\Exporter;
 use RentByHosting\Channel\Importer;
+use RentByHosting\Frontend\AboutMe;
 use RentByHosting\Frontend\Accounts;
 use RentByHosting\Frontend\Comments;
 use RentByHosting\Frontend\Contact;
@@ -64,6 +65,7 @@ final class Plugin {
 		CondoUnit::register();
 		Reservations::register();
 		NavMenu::register();
+		AboutMe::register();
 		PendingBanner::register();
 		Admin::register();
 		Controller::register();

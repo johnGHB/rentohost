@@ -1162,3 +1162,17 @@
 		position: static;
 	}
 }
+
+.rh-aboutme-photo-field {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+}
+.rh-aboutme-photo-preview {
+	width: 72px;
+	height: 72px;
+	border-radius: 50%;
+	object-fit: cover;
+}
+.rh-aboutme-photo-field [hidden] { display: none; }

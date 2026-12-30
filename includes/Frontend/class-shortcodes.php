@@ -30,5 +30,6 @@ class Shortcodes {
 		add_shortcode( 'rbh_contact', array( Contact::class, 'render' ) );
 		add_shortcode( 'rbh_messages', array( Messages::class, 'render' ) );
 		add_shortcode( 'rbh_promotion', array( Promotion::class, 'render' ) );
+		add_shortcode( 'rbh_aboutme', array( AboutMe::class, 'render' ) );
 	}
 }

@@ -9,7 +9,9 @@ namespace RentByHosting\Admin;
 
 defined( 'ABSPATH' ) || exit;
 
+use RentByHosting\Frontend\AboutMe;
 use RentByHosting\Frontend\Messages;
+use RentByHosting\Frontend\NavMenu;
 use RentByHosting\Pricing\Promotion;
 use RentByHosting\Settings;
 use RentByHosting\Support\Dates;
@@ -50,6 +52,9 @@ class SettingsPage {
 			'max_nights'        => 'intval',
 			'promotion_percent' => 'intval',
 			'promotion_message' => 'sanitize_text_field',
+			'about_me_photo'    => array( AboutMe::class, 'sanitize_photo' ),
+			'about_me_name'     => 'sanitize_text_field',
+			'about_me_page'     => array( AboutMe::class, 'sanitize_page' ),
 			'admin_email'       => array( Settings::class, 'sanitize_email_list' ),
 			'from_name'         => 'sanitize_text_field',
 			'from_email'        => 'sanitize_email',
@@ -118,6 +123,12 @@ class SettingsPage {
 		}
 
 		Settings::update( $current );
+		foreach ( array( 'about_me_photo', 'about_me_name', 'about_me_page' ) as $key ) {
+			if ( (string) ( $previous[ $key ] ?? '' ) !== (string) ( $current[ $key ] ?? '' ) ) {
+				NavMenu::purge_page_caches();
+				break;
+			}
+		}
 		Messages::delete_old_threads();
 		add_settings_error( 'rh_settings', 'saved', __( 'Settings saved.', 'rentbyhosting' ), 'updated' );
 	}
@@ -269,6 +280,48 @@ class SettingsPage {
 						<td>
 							<input type="color" name="rh[reservation_color]" value="<?php echo esc_attr( Settings::reservation_color() ); ?>" />
 							<p class="description"><?php esc_html_e( 'Used on the calendar for reservations made in this RentByHosting application.', 'rentbyhosting' ); ?></p>
+						</td>
+					</tr>
+				</table>
+
+				<h2><?php esc_html_e( 'About Me', 'rentbyhosting' ); ?></h2>
+				<p class="description"><?php esc_html_e( 'Enter [rbh_aboutme] as the Navigation Label of a menu item under Appearance → Menus to show a circular photo there. Add [rbh_aboutme] to a page to show a host card, or to the About Me page to show the full profile.', 'rentbyhosting' ); ?></p>
+				<table class="form-table">
+					<tr>
+						<th><?php esc_html_e( 'Profile Photo', 'rentbyhosting' ); ?></th>
+						<td>
+							<?php
+							$about_photo = (int) ( $s['about_me_photo'] ?? 0 );
+							$about_src   = $about_photo > 0 ? (string) wp_get_attachment_image_url( $about_photo, 'thumbnail' ) : '';
+							?>
+							<div class="rh-aboutme-photo-field">
+								<input type="hidden" class="rh-aboutme-photo-id" name="rh[about_me_photo]" value="<?php echo esc_attr( (string) ( '' !== $about_src ? $about_photo : 0 ) ); ?>" />
+								<img class="rh-aboutme-photo-preview" alt="" <?php echo '' !== $about_src ? 'src="' . esc_url( $about_src ) . '"' : 'hidden'; ?> />
+								<button type="button" class="button rh-aboutme-photo-select" data-title="<?php esc_attr_e( 'Select Profile Photo', 'rentbyhosting' ); ?>" data-button="<?php esc_attr_e( 'Use This Photo', 'rentbyhosting' ); ?>"><?php esc_html_e( 'Select Photo', 'rentbyhosting' ); ?></button>
+								<button type="button" class="button-link rh-aboutme-photo-remove" <?php echo '' !== $about_src ? '' : 'hidden'; ?>><?php esc_html_e( 'Remove Photo', 'rentbyhosting' ); ?></button>
+							</div>
+							<p class="description"><?php esc_html_e( 'A square photo works best. Without a photo, the first letter of the host name is shown.', 'rentbyhosting' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th><label for="rh-aboutme-name"><?php esc_html_e( 'Host Name', 'rentbyhosting' ); ?></label></th>
+						<td><input class="regular-text" type="text" id="rh-aboutme-name" name="rh[about_me_name]" value="<?php echo esc_attr( (string) ( $s['about_me_name'] ?? '' ) ); ?>" /></td>
+					</tr>
+					<tr>
+						<th><label for="rh-aboutme-page"><?php esc_html_e( 'About Me Page', 'rentbyhosting' ); ?></label></th>
+						<td>
+							<?php
+							wp_dropdown_pages(
+								array(
+									'name'              => 'rh[about_me_page]',
+									'id'                => 'rh-aboutme-page',
+									'selected'          => (int) ( $s['about_me_page'] ?? 0 ),
+									'show_option_none'  => __( 'Use the menu item link', 'rentbyhosting' ),
+									'option_none_value' => '0',
+								)
+							);
+							?>
+							<p class="description"><?php esc_html_e( 'The page that opens when a visitor clicks the photo.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
 				</table>

@@ -102,6 +102,38 @@
 			});
 		}
 
+		$('.rh-aboutme-photo-field').each(function () {
+			var field = $(this);
+			var input = field.find('.rh-aboutme-photo-id');
+			var preview = field.find('.rh-aboutme-photo-preview');
+			var select = field.find('.rh-aboutme-photo-select');
+			var remove = field.find('.rh-aboutme-photo-remove');
+			function setPhoto(id, src) {
+				input.val(id);
+				if (src) {
+					preview.attr('src', src);
+				} else {
+					preview.removeAttr('src');
+				}
+				preview.add(remove).prop('hidden', !src);
+			}
+			select.on('click', function () {
+				if (typeof wp === 'undefined' || !wp.media) {
+					return;
+				}
+				var frame = galleryFrame(select, false);
+				frame.on('select', function () {
+					var att = frame.state().get('selection').first().toJSON();
+					setPhoto(att.id, att.sizes && att.sizes.thumbnail ? att.sizes.thumbnail.url : att.url);
+				});
+				frame.open();
+			});
+			remove.on('click', function () {
+				setPhoto(0, '');
+				select.trigger('focus');
+			});
+		});
+
 		$('.rh-add-gallery').on('click', function (e) {
 			e.preventDefault();
 			var button = $(this);

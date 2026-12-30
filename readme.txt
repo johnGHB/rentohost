@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.185
+Stable tag: 1.3.187
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,6 +33,7 @@ RentByHosting manages each condo unit as a bookable listing.
 * Text and image shortcodes `[rbh_text_image]` and `[rbh_image_text]` for homepage-style two-column text and image blocks, with media library image selection
 * Contact shortcode `[rbh_contact]` for a first name, last name, email, and message form that emails the admin
 * Special promotion shortcode `[rbh_promotion]` for a color-changing banner that shows the Settings promo message
+* About Me shortcode `[rbh_aboutme]` that shows a circular host photo when used as a menu label, a host card on a page, and the full host profile on the About Me page. Use `view="card"` or `view="profile"` to choose, and `count` to set how many recent reviews the profile shows
 * Message board on the Messages page, also available as `[rbh_messages]`, with guest threads, conversation history, photo or video attachments, and an administrator search to start a conversation
 * Cancellation rules on the Cancellations submenu for return percentages if cancelled within or prior to a period since reservation or before check-in
 * Coupon codes on the Coupons submenu with a percent or fixed stay-subtotal discount and a period of time, future expiry date, or date range
@@ -64,6 +65,9 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.187 =
+* Add the [rbh_aboutme] shortcode for a circular host photo in the menu and a host profile card, with About Me settings for the photo, host name, and page
 
 = 1.3.186 =
 * Rename [rbh_comments] to [rbh_reviews], with form="no" to show only the review list

@@ -5,3 +5,92 @@
 #top-navigation-right-mobile .menu-item.rh-messages-nav.is-unread > a {
 	color: #c00 !important;
 }
+
+/* About Me photo in a menu. */
+.menu-item.rh-aboutme-nav > a,
+.menu-item.rh-aboutme-nav > a .menu-text {
+	display: inline-block;
+	vertical-align: middle;
+	line-height: 0;
+}
+.rh-aboutme-nav-inner {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	vertical-align: middle;
+}
+.rh-aboutme-nav-photo {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 auto;
+	box-sizing: border-box;
+	width: 36px;
+	height: 36px;
+	max-width: none;
+	margin: 0;
+	border-radius: 50%;
+	object-fit: cover;
+	vertical-align: middle;
+	transition: box-shadow 0.15s ease;
+}
+a:hover .rh-aboutme-nav-photo,
+a:focus-visible .rh-aboutme-nav-photo,
+.rh-aboutme-nav.current-menu-item .rh-aboutme-nav-photo {
+	box-shadow: 0 0 0 2px #fff, 0 0 0 4px currentColor;
+}
+.rh-aboutme-placeholder {
+	background: #1b365d;
+	color: #fff;
+	font-size: 16px;
+	font-weight: 600;
+	line-height: 1;
+	text-transform: uppercase;
+	overflow: hidden;
+}
+.rh-aboutme-placeholder svg {
+	width: 60%;
+	height: 60%;
+}
+.rh-aboutme-nav-label {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+}
+.rh-aboutme-nav-inner.is-mobile .rh-aboutme-nav-label {
+	position: static;
+	width: auto;
+	height: auto;
+	overflow: visible;
+	clip: auto;
+	line-height: 1.4;
+}
+.main-navigation .menu-item.rh-aboutme-nav > a {
+	display: block;
+	line-height: inherit;
+}
+.menu-toggle-wrapper.rh-aboutme-toggle {
+	position: relative;
+}
+.menu-toggle-wrapper .rh-aboutme-shortcut {
+	position: absolute;
+	top: calc(50% - 0.25em);
+	padding: 0;
+	right: 1.45em;
+	transform: translateY(-50%);
+	line-height: 0;
+	color: inherit;
+}
+@media screen and (min-width: 48em) {
+	.menu-toggle-wrapper .rh-aboutme-shortcut { right: 2.5em; }
+}
+@media screen and (min-width: 62em) {
+	.top-navigation .menu-item.rh-aboutme-nav,
+	.top-navigation-right .menu-item.rh-aboutme-nav {
+		margin-top: -6px;
+		margin-bottom: -6px;
+	}
+}

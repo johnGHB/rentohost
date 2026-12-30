@@ -62,6 +62,11 @@ class ReservationsPage {
 				$confirm_error = (string) $confirmed->get_error_code();
 			}
 		}
+		$reopen_result = '';
+		if ( 'reopen' === $action ) {
+			$reopened      = Engine::reopen( $id );
+			$reopen_result = is_wp_error( $reopened ) ? sanitize_key( $reopened->get_error_code() ) : 'done';
+		}
 		if ( 'cancel' === $action ) {
 			$percent = isset( $_REQUEST['cancel_percent'] ) ? Cancellation::clamp_percent( wp_unslash( $_REQUEST['cancel_percent'] ) ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 			Engine::cancel( $id, 'admin', $percent, 'admin' );
@@ -76,6 +81,9 @@ class ReservationsPage {
 			exit;
 		}
 		$redirect = admin_url( 'admin.php?page=rentbyhosting-reservations&id=' . $id );
+		if ( '' !== $reopen_result ) {
+			$redirect = add_query_arg( 'rh_reopen', $reopen_result, $redirect );
+		}
 		if ( '' !== $confirm_error ) {
 			$redirect = add_query_arg( 'rh_confirm_error', $confirm_error, $redirect );
 		}
@@ -415,6 +423,8 @@ class ReservationsPage {
 		$resend  = wp_nonce_url( admin_url( 'admin.php?page=rentbyhosting-reservations&id=' . $id . '&rh_action=resend_admin' ), 'rh_reservation_action' );
 		$quote   = 'cancelled' === $row['status'] ? null : Cancellation::quote( $row );
 		$confirm_error = sanitize_key( wp_unslash( $_GET['rh_confirm_error'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$reopen        = wp_nonce_url( admin_url( 'admin.php?page=rentbyhosting-reservations&id=' . $id . '&rh_action=reopen' ), 'rh_reservation_action' );
+		$reopen_result = sanitize_key( wp_unslash( $_GET['rh_reopen'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		?>
 		<div class="wrap rh-admin">
 			<h1><?php echo esc_html( $row['code'] ); ?></h1>
@@ -424,6 +434,11 @@ class ReservationsPage {
 			<?php if ( Engine::in_payment_review( $row ) ) : ?>
 				<div class="notice notice-warning"><p><?php echo esc_html( sprintf( /* translators: %s: amount received */ __( 'A payment of %s was received, but this reservation could not be confirmed automatically. Check the payment and the dates, then mark it confirmed or refund the guest.', 'rentbyhosting' ), Settings::format_money( (float) $row['amount_paid'] ) ) ); ?></p></div>
 			<?php endif; ?>
+			<?php if ( 'done' === $reopen_result ) : ?>
+				<div class="notice notice-success"><p><?php esc_html_e( 'Reservation returned to pending. The recorded payment was cleared and the dates are still held.', 'rentbyhosting' ); ?></p></div>
+			<?php elseif ( '' !== $reopen_result ) : ?>
+				<div class="notice notice-error"><p><?php echo esc_html( 'rh_reopen' === $reopen_result ? __( 'Only manually confirmed reservations can be returned to pending.', 'rentbyhosting' ) : __( 'This reservation could not be returned to pending. Please try again.', 'rentbyhosting' ) ); ?></p></div>
+			<?php endif; ?>
 			<?php if ( ! empty( $_GET['admin_mail'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended ?>
 				<div class="notice notice-success"><p><?php esc_html_e( 'Admin email sent to the Settings admin email.', 'rentbyhosting' ); ?></p></div>
 			<?php endif; ?>
@@ -432,6 +447,9 @@ class ReservationsPage {
 			<?php endif; ?>
 			<p>
 				<a href="<?php echo esc_url( $confirm ); ?>" class="button button-primary"><?php esc_html_e( 'Mark confirmed', 'rentbyhosting' ); ?></a>
+				<?php if ( Engine::can_reopen( $row ) ) : ?>
+					<a href="<?php echo esc_url( $reopen ); ?>" class="button" onclick="return confirm('<?php echo esc_js( __( 'Return this reservation to pending? The recorded payment will be cleared and the dates will stay held. The guest will not be emailed.', 'rentbyhosting' ) ); ?>');"><?php esc_html_e( 'Return to pending', 'rentbyhosting' ); ?></a>
+				<?php endif; ?>
 				<a href="<?php echo esc_url( $resend ); ?>" class="button"><?php esc_html_e( 'Resend admin email', 'rentbyhosting' ); ?></a>
 				<a href="<?php echo esc_url( $delete ); ?>" class="button button-link-delete" onclick="return confirm('<?php echo esc_js( __( 'Delete this reservation? This cannot be undone.', 'rentbyhosting' ) ); ?>');"><?php esc_html_e( 'Delete reservation', 'rentbyhosting' ); ?></a>
 			</p>
@@ -463,7 +481,9 @@ class ReservationsPage {
 					</p>
 				</form>
 			<?php endif; ?>
-			<?php if ( 'pending' === $row['status'] && 'zelle' === $row['gateway'] ) : ?>
+			<?php if ( Engine::is_reopened( $row ) && ! Engine::in_payment_review( $row ) ) : ?>
+				<p class="description"><?php esc_html_e( 'An admin returned this reservation to pending. The dates stay held until it is confirmed or cancelled.', 'rentbyhosting' ); ?></p>
+			<?php elseif ( 'pending' === $row['status'] && 'zelle' === $row['gateway'] ) : ?>
 				<p class="description"><?php esc_html_e( 'This reservation is waiting for a Zelle payment. Mark it confirmed after the payment is received.', 'rentbyhosting' ); ?></p>
 			<?php elseif ( Venmo::is_reported( $row ) ) : ?>
 				<p class="description"><?php esc_html_e( 'The guest says they sent a Venmo payment. Check your Venmo account and mark this reservation confirmed after the payment is received.', 'rentbyhosting' ); ?></p>
@@ -549,6 +569,9 @@ class ReservationsPage {
 	private static function status_label( array $row ): string {
 		if ( Engine::in_payment_review( $row ) ) {
 			return __( 'pending (payment needs review)', 'rentbyhosting' );
+		}
+		if ( Engine::is_reopened( $row ) ) {
+			return __( 'pending (reopened by admin)', 'rentbyhosting' );
 		}
 		if ( Venmo::is_reported( $row ) ) {
 			return __( 'pending (check Venmo payment)', 'rentbyhosting' );

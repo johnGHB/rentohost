@@ -252,7 +252,7 @@ class Store {
 	}
 
 	/**
-	 * Confirmed reservations for a unit's iCal export.
+	 * Confirmed reservations, and those an admin returned to pending, for a unit's iCal export.
 	 *
 	 * @param int    $unit_id Unit ID.
 	 * @param string $from    Earliest night to include.
@@ -266,7 +266,7 @@ class Store {
 			$wpdb->prepare(
 				"SELECT check_in, check_out FROM {$table}
 				WHERE unit_id = %d
-				AND status = 'confirmed'
+				AND (status = 'confirmed' OR (status = 'pending' AND reopened_at IS NOT NULL))
 				AND check_out > %s
 				ORDER BY check_in ASC",
 				$unit_id,

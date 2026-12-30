@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.182
+Stable tag: 1.3.183
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -65,6 +65,9 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.183 =
+* Add a Return to pending action for manually confirmed reservations, such as Venmo or Zelle payments confirmed by mistake
 
 = 1.3.182 =
 * Email guests Venmo payment instructions with a deadline and expire reservations when no payment is reported in time

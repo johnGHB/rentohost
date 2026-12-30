@@ -139,6 +139,8 @@ class Schema {
 			venmo_reported_at datetime DEFAULT NULL,
 			venmo_reminded_at datetime DEFAULT NULL,
 			venmo_reminders tinyint(3) unsigned NOT NULL DEFAULT 0,
+			prior_gateway varchar(40) NOT NULL DEFAULT '',
+			reopened_at datetime DEFAULT NULL,
 			created_at datetime NOT NULL,
 			updated_at datetime NOT NULL,
 			PRIMARY KEY  (id),

@@ -42,6 +42,7 @@ class Holds {
 				AND hold_token <> ''
 				AND gateway NOT IN ('zelle','venmo')
 				AND amount_paid <= 0
+				AND reopened_at IS NULL
 				AND updated_at < DATE_SUB(%s, INTERVAL 30 MINUTE)",
 				$now
 			)
@@ -50,7 +51,7 @@ class Holds {
 		foreach ( $ids as $id ) {
 			$expired = $wpdb->query(
 				$wpdb->prepare(
-					"UPDATE {$table} SET status = 'expired', updated_at = %s WHERE id = %d AND status = 'pending' AND amount_paid <= 0",
+					"UPDATE {$table} SET status = 'expired', updated_at = %s WHERE id = %d AND status = 'pending' AND amount_paid <= 0 AND reopened_at IS NULL",
 					$now,
 					(int) $id
 				)

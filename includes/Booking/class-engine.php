@@ -103,7 +103,7 @@ class Engine {
 			'venmo'  => 'Venmo',
 		);
 		$gateway  = (string) ( $row['gateway'] ?? '' );
-		if ( 'pending' !== ( $row['status'] ?? '' ) || ! isset( $gateways[ $gateway ] ) || (float) ( $row['amount_paid'] ?? 0 ) > 0 ) {
+		if ( 'pending' !== ( $row['status'] ?? '' ) || ! isset( $gateways[ $gateway ] ) || (float) ( $row['amount_paid'] ?? 0 ) > 0 || self::is_reopened( $row ) ) {
 			return new \WP_Error( 'rh_keep', __( 'This reservation cannot be cancelled.', 'rentbyhosting' ) );
 		}
 
@@ -477,6 +477,7 @@ class Engine {
 		$table = Schema::table( 'reservations' );
 		$now   = current_time( 'mysql' );
 		$paid  = $amount_paid < 0 ? (float) $row['amount_due'] : $amount_paid;
+		$prior = 'manual' === $gateway ? (string) ( $row['gateway'] ?? '' ) : '';
 		if ( $amount_paid < 0 && (float) ( $row['amount_paid'] ?? 0 ) > 0 ) {
 			$paid        = (float) $row['amount_paid'];
 			$gateway     = (string) $row['gateway'];
@@ -520,8 +521,10 @@ class Engine {
 			'status'      => 'confirmed',
 			'amount_paid' => $paid,
 			'gateway'     => sanitize_key( $gateway ),
-			'gateway_ref' => sanitize_text_field( $gateway_ref ),
-			'updated_at'  => $now,
+			'gateway_ref'   => sanitize_text_field( $gateway_ref ),
+			'updated_at'    => $now,
+			'prior_gateway' => sanitize_key( $prior ),
+			'reopened_at'   => null,
 		);
 		if ( 'cancelled' === $locked['status'] ) {
 			$data = array_merge( $data, self::cleared_cancellation() );
@@ -538,6 +541,98 @@ class Engine {
 		$row['status'] = 'pending';
 		do_action( 'rh_reservation_confirmed', $updated, $row );
 		return $updated;
+	}
+
+	/**
+	 * Whether an admin can return this reservation to pending.
+	 * Payments collected through Stripe or PayPal are excluded.
+	 *
+	 * @param array $reservation Reservation.
+	 * @return bool
+	 */
+	public static function can_reopen( array $reservation ): bool {
+		return 'confirmed' === ( $reservation['status'] ?? '' ) && in_array( (string) ( $reservation['gateway'] ?? '' ), array( 'manual', 'venmo' ), true );
+	}
+
+	/**
+	 * Whether an admin returned this reservation to pending.
+	 *
+	 * @param array $reservation Reservation.
+	 * @return bool
+	 */
+	public static function is_reopened( array $reservation ): bool {
+		return 'pending' === ( $reservation['status'] ?? '' ) && ! empty( $reservation['reopened_at'] );
+	}
+
+	/**
+	 * Return a manually confirmed reservation to pending and keep its dates held.
+	 *
+	 * @param int $reservation_id Reservation ID.
+	 * @return array|\WP_Error
+	 */
+	public static function reopen( int $reservation_id ) {
+		global $wpdb;
+
+		$table = Schema::table( 'reservations' );
+		$wpdb->query( 'START TRANSACTION' );
+		$locked = $wpdb->get_row(
+			$wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d FOR UPDATE", $reservation_id ),
+			ARRAY_A
+		); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		if ( ! $locked || ! self::can_reopen( $locked ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new \WP_Error( 'rh_reopen', __( 'Only manually confirmed reservations can be returned to pending.', 'rentbyhosting' ) );
+		}
+
+		$gateway = 'venmo' === $locked['gateway'] ? 'venmo' : (string) ( $locked['prior_gateway'] ?? '' );
+		if ( ! in_array( $gateway, array( 'venmo', 'zelle' ), true ) ) {
+			$gateway = '';
+		}
+
+		Ledger::hold_stay( (int) $locked['unit_id'], Dates::nights( (string) $locked['check_in'], (string) $locked['check_out'] ), $reservation_id, (string) $locked['hold_token'] );
+
+		$now = current_time( 'mysql' );
+		$saved = $wpdb->update(
+			$table,
+			array(
+				'status'         => 'pending',
+				'amount_paid'    => 0,
+				'gateway'        => $gateway,
+				'gateway_ref'    => '' === $gateway ? '' : (string) $locked['code'],
+				'prior_gateway'  => '',
+				'venmo_deadline' => null,
+				'reopened_at'    => $now,
+				'updated_at'     => $now,
+			),
+			array( 'id' => $reservation_id )
+		);
+		if ( false === $saved ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new \WP_Error( 'rh_reopen_failed', __( 'This reservation could not be returned to pending. Please try again.', 'rentbyhosting' ) );
+		}
+		$wpdb->query( 'COMMIT' );
+
+		return Store::get( $reservation_id );
+	}
+
+	/**
+	 * Reason a guest cannot start another payment for this pending reservation.
+	 *
+	 * @param array $reservation Reservation.
+	 * @return \WP_Error|null
+	 */
+	public static function payment_block( array $reservation ): ?\WP_Error {
+		if ( self::in_payment_review( $reservation ) ) {
+			return self::payment_review_error();
+		}
+		if ( self::is_reopened( $reservation ) ) {
+			return new \WP_Error( 'rh_payment_review', __( 'We are reviewing this reservation. Please contact us with any questions about payment.', 'rentbyhosting' ), array( 'status' => 409 ) );
+		}
+		if ( \RentByHosting\Payments\Venmo::is_reported( $reservation ) ) {
+			return \RentByHosting\Payments\Venmo::reported_error();
+		}
+		return null;
 	}
 
 	/**
@@ -647,11 +742,9 @@ class Engine {
 		if ( 'pending' !== ( $reservation['status'] ?? '' ) ) {
 			return new \WP_Error( 'rh_pay', __( 'This reservation cannot be paid.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
-		if ( self::in_payment_review( $reservation ) ) {
-			return self::payment_review_error();
-		}
-		if ( \RentByHosting\Payments\Venmo::is_reported( $reservation ) ) {
-			return \RentByHosting\Payments\Venmo::reported_error();
+		$blocked = self::payment_block( $reservation );
+		if ( $blocked ) {
+			return $blocked;
 		}
 		$reservation = \RentByHosting\Payments\Venmo::expire_if_overdue( $reservation );
 		if ( 'pending' !== ( $reservation['status'] ?? '' ) ) {
@@ -832,7 +925,7 @@ class Engine {
 		if ( ! $row ) {
 			return true;
 		}
-		if ( 'pending' !== $row['status'] || (float) ( $row['amount_paid'] ?? 0 ) > 0 ) {
+		if ( 'pending' !== $row['status'] || (float) ( $row['amount_paid'] ?? 0 ) > 0 || self::is_reopened( $row ) ) {
 			return new \WP_Error( 'rh_keep', __( 'This reservation cannot be discarded.', 'rentbyhosting' ) );
 		}
 

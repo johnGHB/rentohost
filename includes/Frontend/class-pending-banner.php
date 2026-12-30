@@ -62,7 +62,7 @@ class PendingBanner {
 
 		$printed = true;
 		$url     = Accounts::page_url();
-		if ( ! \RentByHosting\Booking\Engine::in_payment_review( $pending ) && ! \RentByHosting\Payments\Venmo::is_reported( $pending ) ) {
+		if ( ! \RentByHosting\Booking\Engine::payment_block( $pending ) ) {
 			$url = add_query_arg( 'rh_pay', (string) $pending['code'], $url );
 		}
 		?>

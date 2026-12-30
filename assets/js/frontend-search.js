@@ -1582,6 +1582,9 @@
 			if (Number(row.amount_paid) > 0) {
 				return i18n.payReview || 'We received your payment and are reviewing this reservation. Please do not pay again. We will contact you shortly.';
 			}
+			if (row.reopened) {
+				return i18n.reopened || 'We are reviewing this reservation. Please contact us with any questions about payment.';
+			}
 			if ('venmo' === row.gateway && !row.venmo_reported) {
 				return i18n.venmoUnreported || 'Your reservation is pending. Use the link in your Venmo payment email to report your payment before the deadline.';
 			}

@@ -411,6 +411,32 @@ class Ledger {
 	}
 
 	/**
+	 * Turn a confirmed stay back into a hold that lasts until it is confirmed or cancelled.
+	 *
+	 * @param int      $unit_id        Unit ID.
+	 * @param string[] $nights         Night dates.
+	 * @param int      $reservation_id Reservation ID.
+	 * @param string   $token          Hold token.
+	 */
+	public static function hold_stay( int $unit_id, array $nights, int $reservation_id, string $token ): void {
+		global $wpdb;
+
+		$wpdb->update(
+			Schema::table( 'ledger' ),
+			array(
+				'status'     => 'hold',
+				'expires_at' => null,
+			),
+			array( 'reservation_id' => $reservation_id ),
+			array( '%s', '%s' ),
+			array( '%d' )
+		);
+		if ( $unit_id > 0 && $nights ) {
+			self::insert_nights( $unit_id, $nights, 'hold', 'direct', $reservation_id, null, $token, true );
+		}
+	}
+
+	/**
 	 * Release ledger rows for a reservation or expired holds.
 	 *
 	 * @param int $reservation_id Reservation ID.

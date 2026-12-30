@@ -593,7 +593,7 @@ class Venmo {
 		$deadline = self::local_time( time() + self::deadline_minutes() * MINUTE_IN_SECONDS );
 		$saved    = $wpdb->query(
 			$wpdb->prepare(
-				"UPDATE {$table} SET venmo_deadline = %s WHERE id = %d AND status = 'pending' AND gateway = 'venmo' AND venmo_deadline IS NULL",
+				"UPDATE {$table} SET venmo_deadline = %s WHERE id = %d AND status = 'pending' AND gateway = 'venmo' AND venmo_deadline IS NULL AND reopened_at IS NULL",
 				$deadline,
 				$reservation_id
 			)
@@ -617,7 +617,7 @@ class Venmo {
 		$table = Schema::table( 'reservations' );
 		$now   = current_time( 'mysql' );
 
-		$legacy = $wpdb->get_results( "SELECT id, code, gateway_ref FROM {$table} WHERE status = 'pending' AND gateway = 'venmo' AND venmo_deadline IS NULL AND venmo_reported_at IS NULL", ARRAY_A ) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$legacy = $wpdb->get_results( "SELECT id, code, gateway_ref FROM {$table} WHERE status = 'pending' AND gateway = 'venmo' AND venmo_deadline IS NULL AND venmo_reported_at IS NULL AND reopened_at IS NULL", ARRAY_A ) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		foreach ( $legacy as $row ) {
 			if ( self::is_legacy_report( $row ) ) {
 				$wpdb->update(
@@ -652,7 +652,7 @@ class Venmo {
 		$cutoff = self::local_time( time() - $hours * HOUR_IN_SECONDS );
 		$due    = $wpdb->get_col(
 			$wpdb->prepare(
-				"SELECT id FROM {$table} WHERE status = 'pending' AND gateway = 'venmo' AND venmo_reported_at IS NOT NULL AND venmo_reminded_at <= %s AND venmo_reminders < %d ORDER BY venmo_reported_at ASC",
+				"SELECT id FROM {$table} WHERE status = 'pending' AND gateway = 'venmo' AND venmo_reported_at IS NOT NULL AND venmo_reminded_at <= %s AND venmo_reminders < %d AND reopened_at IS NULL ORDER BY venmo_reported_at ASC",
 				$cutoff,
 				self::MAX_REMINDERS
 			)
@@ -775,7 +775,7 @@ class Venmo {
 	 */
 	public static function handoff_reservation(): ?array {
 		$row = self::page_reservation();
-		return $row && self::is_waiting( $row ) ? $row : null;
+		return $row && self::is_waiting( $row ) && ! BookingEngine::is_reopened( $row ) ? $row : null;
 	}
 
 	/**

@@ -450,11 +450,9 @@ class Controller {
 		if ( ! $row || 'pending' !== $row['status'] ) {
 			return new \WP_Error( 'rh_pay', __( 'This reservation cannot be paid.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
-		if ( BookingEngine::in_payment_review( $row ) ) {
-			return BookingEngine::payment_review_error();
-		}
-		if ( Venmo::is_reported( $row ) ) {
-			return Venmo::reported_error();
+		$blocked = BookingEngine::payment_block( $row );
+		if ( $blocked ) {
+			return $blocked;
 		}
 
 		$row = Stripe::apply_fee( $row );
@@ -484,11 +482,9 @@ class Controller {
 		if ( ! $row || 'pending' !== $row['status'] ) {
 			return new \WP_Error( 'rh_pay', __( 'This reservation cannot be paid.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
-		if ( BookingEngine::in_payment_review( $row ) ) {
-			return BookingEngine::payment_review_error();
-		}
-		if ( Venmo::is_reported( $row ) ) {
-			return Venmo::reported_error();
+		$blocked = BookingEngine::payment_block( $row );
+		if ( $blocked ) {
+			return $blocked;
 		}
 
 		$row = PayPal::apply_fee( $row );
@@ -519,11 +515,9 @@ class Controller {
 		if ( ! $row || 'pending' !== $row['status'] ) {
 			return new \WP_Error( 'rh_pay', __( 'This reservation cannot be paid.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
-		if ( BookingEngine::in_payment_review( $row ) ) {
-			return BookingEngine::payment_review_error();
-		}
-		if ( Venmo::is_reported( $row ) ) {
-			return Venmo::reported_error();
+		$blocked = BookingEngine::payment_block( $row );
+		if ( $blocked ) {
+			return $blocked;
 		}
 
 		if ( ! Venmo::is_available( $row ) ) {
@@ -592,11 +586,9 @@ class Controller {
 		if ( ! $row || 'pending' !== $row['status'] ) {
 			return new \WP_Error( 'rh_pay', __( 'This reservation cannot be paid.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
-		if ( BookingEngine::in_payment_review( $row ) ) {
-			return BookingEngine::payment_review_error();
-		}
-		if ( Venmo::is_reported( $row ) ) {
-			return Venmo::reported_error();
+		$blocked = BookingEngine::payment_block( $row );
+		if ( $blocked ) {
+			return $blocked;
 		}
 
 		$id       = (int) $row['id'];
@@ -725,6 +717,7 @@ class Controller {
 				'gateway'            => (string) ( $row['gateway'] ?? '' ),
 				'venmo_reported'     => Venmo::is_reported( $row ),
 				'venmo_expired'      => Venmo::is_expired( $row ),
+				'reopened'           => BookingEngine::is_reopened( $row ),
 			)
 		);
 	}

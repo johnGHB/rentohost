@@ -32,6 +32,11 @@ get_header();
 					);
 					?>
 				</p>
+			<?php elseif ( \RentByHosting\Booking\Engine::is_reopened( $reservation ) ) : ?>
+				<p><?php esc_html_e( 'We are reviewing this reservation. Please contact us with any questions about payment.', 'rentbyhosting' ); ?></p>
+				<div class="rh-actions">
+					<a class="rh-btn rh-btn-primary" href="<?php echo esc_url( Venmo::success_url( $reservation ) ); ?>"><?php esc_html_e( 'View reservation', 'rentbyhosting' ); ?></a>
+				</div>
 			<?php elseif ( Venmo::is_reported( $reservation ) ) : ?>
 				<p><?php esc_html_e( 'Your reservation is pending while we verify your Venmo payment. We will email you once it is confirmed.', 'rentbyhosting' ); ?></p>
 				<div class="rh-actions">

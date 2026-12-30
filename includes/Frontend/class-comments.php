@@ -17,9 +17,25 @@ use RentByHosting\PostTypes\CondoUnit;
 class Comments {
 
 	/**
+	 * Guest reviews carried over from the previous booking plugin, keyed by comment ID with their GMT date.
+	 */
+	private const LEGACY_REVIEWS = array(
+		253 => '2025-07-16 13:43:56',
+		254 => '2025-07-10 15:39:07',
+		255 => '2025-07-05 15:42:05',
+		170 => '2025-07-04 18:39:51',
+		168 => '2025-07-04 18:32:56',
+		171 => '2025-06-30 18:41:46',
+		172 => '2025-06-27 18:42:50',
+		256 => '2025-06-23 15:43:52',
+		173 => '2025-06-20 18:48:10',
+	);
+
+	/**
 	 * Register request handling.
 	 */
 	public static function register(): void {
+		add_action( 'init', array( __CLASS__, 'migrate_legacy_reviews' ), 20 );
 		add_action( 'template_redirect', array( __CLASS__, 'handle' ) );
 		add_filter( 'comments_open', array( __CLASS__, 'allow_unit_comments' ), 10, 2 );
 	}
@@ -162,6 +178,77 @@ class Comments {
 		$comment = get_comment( (int) $comment_id );
 		$pending = $comment && '1' !== (string) $comment->comment_approved;
 		self::redirect( $pending ? 'pending' : 'posted' );
+	}
+
+	/**
+	 * Store the carried-over reviews once, in the same form as comments sent through this form, with a 5 star rating.
+	 */
+	public static function migrate_legacy_reviews(): void {
+		global $wpdb;
+
+		if ( get_option( 'rh_legacy_reviews_migrated' ) ) {
+			return;
+		}
+
+		$units   = self::unit_choices();
+		$pending = false;
+		foreach ( self::LEGACY_REVIEWS as $id => $date_gmt ) {
+			$comment = get_comment( $id );
+			if ( ! $comment instanceof \WP_Comment || $date_gmt !== (string) $comment->comment_date_gmt || get_comment_meta( $id, '_rh_guest_comment', true ) ) {
+				continue;
+			}
+
+			$unit    = Reviews::unit_for_comment( $comment );
+			$unit_id = $unit ? (int) $unit['id'] : 0;
+			if ( ! isset( $units[ $unit_id ] ) ) {
+				$pending = true;
+				continue;
+			}
+
+			$old_post = (int) $comment->comment_post_ID;
+			$content  = (string) preg_replace( '#<br\s*/?>|</p>#i', "\n", (string) $comment->comment_content );
+			$saved    = $wpdb->update( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+				$wpdb->comments,
+				array(
+					'comment_post_ID'    => $unit_id,
+					'comment_author'     => sanitize_text_field( (string) $comment->comment_author ),
+					'comment_author_url' => '',
+					'comment_content'    => sanitize_textarea_field( $content ),
+					'comment_type'       => 'comment',
+					'comment_parent'     => 0,
+				),
+				array( 'comment_ID' => $id )
+			);
+			if ( false === $saved ) {
+				$pending = true;
+				continue;
+			}
+			clean_comment_cache( $id );
+
+			if ( $old_post !== $unit_id ) {
+				$replies = get_comments(
+					array(
+						'parent' => $id,
+						'status' => 'all',
+						'fields' => 'ids',
+					)
+				);
+				if ( $replies ) {
+					$wpdb->update( $wpdb->comments, array( 'comment_post_ID' => $unit_id ), array( 'comment_parent' => $id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+					clean_comment_cache( $replies );
+				}
+				wp_update_comment_count( $old_post );
+			}
+			wp_update_comment_count( $unit_id );
+
+			update_comment_meta( $id, '_rh_unit_id', $unit_id );
+			update_comment_meta( $id, '_rh_rating', 5 );
+			update_comment_meta( $id, '_rh_guest_comment', 1 );
+		}
+
+		if ( ! $pending ) {
+			update_option( 'rh_legacy_reviews_migrated', 1 );
+		}
 	}
 
 	/**

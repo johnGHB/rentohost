@@ -231,7 +231,7 @@ class Reviews {
 	 * @return float
 	 */
 	public static function rating( int $comment_id ): float {
-		foreach ( array( 'mphb_rating', 'mphbr_rating', 'rating', '_rh_rating' ) as $key ) {
+		foreach ( array( '_rh_rating', 'mphb_rating', 'mphbr_rating', 'rating' ) as $key ) {
 			$value = get_comment_meta( $comment_id, $key, true );
 			if ( is_numeric( $value ) && (float) $value > 0 ) {
 				return max( 0, min( 5, round( (float) $value, 1 ) ) );

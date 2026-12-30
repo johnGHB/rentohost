@@ -298,6 +298,9 @@ class CalendarPage {
 											esc_attr( (string) $layout['width'] )
 										);
 										if ( ! empty( $span['color'] ) ) {
+											if ( '#ffffff' === $span['color'] ) {
+												$classes[] = 'is-white';
+											}
 											$style .= 'background:' . esc_attr( $span['color'] ) . ';color:' . esc_attr( Importer::text_color( (string) $span['color'] ) ) . ';';
 										}
 										$href = ! empty( $span['url'] ) ? $span['url'] : '';
@@ -337,7 +340,7 @@ class CalendarPage {
 							<?php
 							$legend = $source['label'] !== '' ? $source['label'] : __( 'Synced channel', 'rentbyhosting' );
 							?>
-							<span class="rh-swatch" style="background:<?php echo esc_attr( $source['color'] ); ?>"></span> <?php echo esc_html( $legend ); ?>
+							<span class="rh-swatch<?php echo '#ffffff' === $source['color'] ? ' is-white' : ''; ?>" style="background:<?php echo esc_attr( $source['color'] ); ?>"></span> <?php echo esc_html( $legend ); ?>
 						<?php endforeach; ?>
 					<?php endif; ?>
 					<span class="rh-swatch is-hold" style="background:<?php echo esc_attr( $reservation_color ); ?>"></span> <?php esc_html_e( 'Pending hold', 'rentbyhosting' ); ?>

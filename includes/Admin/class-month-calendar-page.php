@@ -255,7 +255,7 @@ class MonthCalendarPage {
 												<span class="rh-month-status"><?php esc_html_e( 'Reserved', 'rentbyhosting' ); ?></span>
 											<?php endif; ?>
 											<?php if ( $bar_color ) : ?>
-												<span class="rh-month-feed" style="background:<?php echo esc_attr( $bar_color ); ?>"></span>
+												<span class="rh-month-feed<?php echo '#ffffff' === $bar_color ? ' is-white' : ''; ?>" style="background:<?php echo esc_attr( $bar_color ); ?>"></span>
 											<?php endif; ?>
 										</button>
 										<?php
@@ -297,7 +297,7 @@ class MonthCalendarPage {
 							<?php
 							$legend = $source['label'] !== '' ? $source['label'] : __( 'Synced channel', 'rentbyhosting' );
 							?>
-							<span class="rh-swatch" style="background:<?php echo esc_attr( $source['color'] ); ?>"></span> <?php echo esc_html( $legend ); ?>
+							<span class="rh-swatch<?php echo '#ffffff' === $source['color'] ? ' is-white' : ''; ?>" style="background:<?php echo esc_attr( $source['color'] ); ?>"></span> <?php echo esc_html( $legend ); ?>
 						<?php endforeach; ?>
 					<?php endif; ?>
 					<span class="rh-swatch is-hold" style="background:<?php echo esc_attr( $reservation_color ); ?>"></span> <?php esc_html_e( 'Pending hold', 'rentbyhosting' ); ?>

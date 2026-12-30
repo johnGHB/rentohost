@@ -209,7 +209,7 @@ class ChannelsPage {
 					</label>
 					<label>
 						<?php esc_html_e( 'Calendar color', 'rentbyhosting' ); ?>
-						<input type="color" name="color" value="<?php echo esc_attr( Importer::sanitize_color( (string) ( $editing_feed['color'] ?? Importer::DEFAULT_COLOR ) ) ); ?>" />
+						<?php self::color_select( (string) ( $editing_feed['color'] ?? Importer::DEFAULT_COLOR ) ); ?>
 					</label>
 				</p>
 				<?php submit_button( $editing_feed ? __( 'Save inbound feed', 'rentbyhosting' ) : __( 'Add inbound feed', 'rentbyhosting' ) ); ?>
@@ -241,7 +241,7 @@ class ChannelsPage {
 										<?php wp_nonce_field( 'rh_channels' ); ?>
 										<input type="hidden" name="rh_channel_action" value="color" />
 										<input type="hidden" name="source_id" value="<?php echo (int) $source['id']; ?>" />
-										<input type="color" name="color" value="<?php echo esc_attr( Importer::sanitize_color( (string) ( $source['color'] ?? '' ) ) ); ?>" />
+										<?php self::color_select( (string) ( $source['color'] ?? '' ) ); ?>
 										<button class="button"><?php esc_html_e( 'Save color', 'rentbyhosting' ); ?></button>
 									</form>
 								</div>
@@ -268,6 +268,25 @@ class ChannelsPage {
 				</tbody>
 			</table>
 		</div>
+		<?php
+	}
+
+	/**
+	 * Render the preset calendar color dropdown.
+	 *
+	 * @param string $color Current color.
+	 */
+	private static function color_select( string $color ): void {
+		$current = Importer::preset_color( $color );
+		?>
+		<span class="rh-channel-color-select">
+			<span class="rh-channel-color-swatch" style="background:<?php echo esc_attr( $current ); ?>" aria-hidden="true"></span>
+			<select name="color" aria-label="<?php esc_attr_e( 'Calendar color', 'rentbyhosting' ); ?>">
+				<?php foreach ( Importer::color_choices() as $hex => $name ) : ?>
+					<option value="<?php echo esc_attr( $hex ); ?>" <?php selected( $current, $hex ); ?>><?php echo esc_html( $name ); ?></option>
+				<?php endforeach; ?>
+			</select>
+		</span>
 		<?php
 	}
 }

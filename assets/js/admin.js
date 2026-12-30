@@ -1,6 +1,10 @@
 (function ($) {
 	'use strict';
 	$(function () {
+		$('.rh-channel-color-select select').on('change', function () {
+			$(this).siblings('.rh-channel-color-swatch').css('background', this.value);
+		});
+
 		$('.rh-select-gallery').on('click', function (e) {
 			e.preventDefault();
 			var button = $(this);

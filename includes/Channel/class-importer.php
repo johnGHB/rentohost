@@ -74,6 +74,22 @@ class Importer {
 	public const DEFAULT_COLOR = '#e75480';
 
 	/**
+	 * Preset calendar colors for inbound feeds.
+	 */
+	public const PRESET_COLORS = array(
+		'black'  => '#000000',
+		'blue'   => '#1a5fd0',
+		'brown'  => '#8b5a2b',
+		'green'  => '#2e8b3d',
+		'orange' => '#ff9800',
+		'pink'   => self::DEFAULT_COLOR,
+		'purple' => '#7b2cbf',
+		'red'    => '#d32f2f',
+		'white'  => '#ffffff',
+		'yellow' => '#ffd600',
+	);
+
+	/**
 	 * Insert a source.
 	 *
 	 * @param int    $unit_id Unit.
@@ -90,7 +106,7 @@ class Importer {
 				'unit_id'    => $unit_id,
 				'label'      => sanitize_text_field( $label ),
 				'url'        => esc_url_raw( $url ),
-				'color'      => self::sanitize_color( $color ),
+				'color'      => self::preset_color( $color ),
 				'active'     => 1,
 				'created_at' => current_time( 'mysql' ),
 			),
@@ -130,7 +146,7 @@ class Importer {
 		$unit_id = (int) ( $data['unit_id'] ?? $row['unit_id'] );
 		$label   = sanitize_text_field( (string) ( $data['label'] ?? $row['label'] ) );
 		$url     = esc_url_raw( (string) ( $data['url'] ?? $row['url'] ) );
-		$color   = self::sanitize_color( (string) ( $data['color'] ?? $row['color'] ) );
+		$color   = self::preset_color( (string) ( $data['color'] ?? $row['color'] ) );
 		if ( $unit_id <= 0 || '' === $url ) {
 			return false;
 		}
@@ -166,7 +182,7 @@ class Importer {
 		global $wpdb;
 		$wpdb->update(
 			Schema::table( 'ical_sources' ),
-			array( 'color' => self::sanitize_color( $color ) ),
+			array( 'color' => self::preset_color( $color ) ),
 			array( 'id' => $id ),
 			array( '%s' ),
 			array( '%d' )
@@ -184,7 +200,7 @@ class Importer {
 			$id         = (int) $source['id'];
 			$map[ $id ] = array(
 				'label'   => (string) ( $source['label'] ?? '' ),
-				'color'   => self::sanitize_color( (string) ( $source['color'] ?? '' ) ),
+				'color'   => self::preset_color( (string) ( $source['color'] ?? '' ) ),
 				'unit_id' => (int) ( $source['unit_id'] ?? 0 ),
 			);
 		}
@@ -234,6 +250,90 @@ class Importer {
 	public static function sanitize_color( string $color ): string {
 		$color = sanitize_hex_color( $color );
 		return $color ? $color : self::DEFAULT_COLOR;
+	}
+
+	/**
+	 * Preset calendar color choices, keyed by hex value and sorted by name.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function color_choices(): array {
+		$names   = array(
+			'black'  => __( 'Black', 'rentbyhosting' ),
+			'blue'   => __( 'Blue', 'rentbyhosting' ),
+			'brown'  => __( 'Brown', 'rentbyhosting' ),
+			'green'  => __( 'Green', 'rentbyhosting' ),
+			'orange' => __( 'Orange', 'rentbyhosting' ),
+			'pink'   => __( 'Pink', 'rentbyhosting' ),
+			'purple' => __( 'Purple', 'rentbyhosting' ),
+			'red'    => __( 'Red', 'rentbyhosting' ),
+			'white'  => __( 'White', 'rentbyhosting' ),
+			'yellow' => __( 'Yellow', 'rentbyhosting' ),
+		);
+		$choices = array();
+		foreach ( self::PRESET_COLORS as $name => $hex ) {
+			$choices[ $hex ] = $names[ $name ];
+		}
+		asort( $choices, SORT_NATURAL | SORT_FLAG_CASE );
+		return $choices;
+	}
+
+	/**
+	 * Match a color to a preset, using the closest preset for older custom colors.
+	 *
+	 * @param string $color Raw color.
+	 * @return string
+	 */
+	public static function preset_color( string $color ): string {
+		$hex = strtolower( ltrim( self::sanitize_color( $color ), '#' ) );
+		if ( 3 === strlen( $hex ) ) {
+			$hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2];
+		}
+		if ( in_array( '#' . $hex, self::PRESET_COLORS, true ) ) {
+			return '#' . $hex;
+		}
+
+		$r     = hexdec( substr( $hex, 0, 2 ) ) / 255;
+		$g     = hexdec( substr( $hex, 2, 2 ) ) / 255;
+		$b     = hexdec( substr( $hex, 4, 2 ) ) / 255;
+		$max   = max( $r, $g, $b );
+		$delta = $max - min( $r, $g, $b );
+		$sat   = $max > 0 ? $delta / $max : 0;
+
+		if ( $max < 0.2 ) {
+			return self::PRESET_COLORS['black'];
+		}
+		if ( $sat < 0.15 ) {
+			return self::PRESET_COLORS[ $max >= 0.5 ? 'white' : 'black' ];
+		}
+
+		if ( $max === $r ) {
+			$hue = 60 * fmod( ( $g - $b ) / $delta, 6 );
+		} elseif ( $max === $g ) {
+			$hue = 60 * ( ( ( $b - $r ) / $delta ) + 2 );
+		} else {
+			$hue = 60 * ( ( ( $r - $g ) / $delta ) + 4 );
+		}
+		if ( $hue < 0 ) {
+			$hue += 360;
+		}
+
+		if ( $hue < 15 || $hue >= 350 ) {
+			$name = ( $sat < 0.5 && $max > 0.75 ) ? 'pink' : 'red';
+		} elseif ( $hue < 45 ) {
+			$name = $max < 0.72 ? 'brown' : 'orange';
+		} elseif ( $hue < 70 ) {
+			$name = $max < 0.6 ? 'brown' : 'yellow';
+		} elseif ( $hue < 170 ) {
+			$name = 'green';
+		} elseif ( $hue < 255 ) {
+			$name = 'blue';
+		} elseif ( $hue < 310 ) {
+			$name = 'purple';
+		} else {
+			$name = 'pink';
+		}
+		return self::PRESET_COLORS[ $name ];
 	}
 
 	/**

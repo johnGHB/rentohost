@@ -19,6 +19,11 @@ use RentByHosting\PostTypes\CondoUnit;
 class ChannelsPage {
 
 	/**
+	 * User meta key for the last submitted inbound feed color.
+	 */
+	private const LAST_COLOR = 'rh_last_channel_color';
+
+	/**
 	 * Handle feed CRUD and manual sync.
 	 */
 	public static function handle(): void {
@@ -30,13 +35,16 @@ class ChannelsPage {
 
 		$redirect = admin_url( 'admin.php?page=rentbyhosting-channels' );
 
+		$color = sanitize_text_field( wp_unslash( $_POST['color'] ?? '' ) );
+
 		if ( 'add' === $action ) {
 			Importer::insert(
 				(int) ( $_POST['unit_id'] ?? 0 ),
 				sanitize_text_field( wp_unslash( $_POST['label'] ?? '' ) ),
 				esc_url_raw( wp_unslash( $_POST['url'] ?? '' ) ),
-				sanitize_text_field( wp_unslash( $_POST['color'] ?? '' ) )
+				$color
 			);
+			self::remember_color( $color );
 			$redirect = add_query_arg( 'rh_updated', 'source_added', $redirect );
 		}
 		if ( 'update' === $action ) {
@@ -47,19 +55,18 @@ class ChannelsPage {
 					'unit_id' => (int) ( $_POST['unit_id'] ?? 0 ),
 					'label'   => sanitize_text_field( wp_unslash( $_POST['label'] ?? '' ) ),
 					'url'     => esc_url_raw( wp_unslash( $_POST['url'] ?? '' ) ),
-					'color'   => sanitize_text_field( wp_unslash( $_POST['color'] ?? '' ) ),
+					'color'   => $color,
 				)
 			);
 			if ( $saved ) {
+				self::remember_color( $color );
 				Importer::sync_source( $source_id );
 				$redirect = add_query_arg( 'rh_updated', 'source_updated', $redirect );
 			}
 		}
 		if ( 'color' === $action ) {
-			Importer::update_color(
-				(int) ( $_POST['source_id'] ?? 0 ),
-				sanitize_text_field( wp_unslash( $_POST['color'] ?? '' ) )
-			);
+			Importer::update_color( (int) ( $_POST['source_id'] ?? 0 ), $color );
+			self::remember_color( $color );
 		}
 		if ( 'delete' === $action ) {
 			Importer::delete( (int) ( $_POST['source_id'] ?? 0 ) );
@@ -209,7 +216,7 @@ class ChannelsPage {
 					</label>
 					<label>
 						<?php esc_html_e( 'Calendar color', 'rentbyhosting' ); ?>
-						<?php self::color_select( (string) ( $editing_feed['color'] ?? Importer::DEFAULT_COLOR ) ); ?>
+						<?php self::color_select( $editing_feed ? (string) ( $editing_feed['color'] ?? '' ) : (string) get_user_meta( get_current_user_id(), self::LAST_COLOR, true ) ); ?>
 					</label>
 				</p>
 				<?php submit_button( $editing_feed ? __( 'Save inbound feed', 'rentbyhosting' ) : __( 'Add inbound feed', 'rentbyhosting' ) ); ?>
@@ -269,6 +276,18 @@ class ChannelsPage {
 			</table>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Store the last submitted color for the current user.
+	 *
+	 * @param string $color Submitted color.
+	 */
+	private static function remember_color( string $color ): void {
+		$user_id = get_current_user_id();
+		if ( $user_id && '' !== $color ) {
+			update_user_meta( $user_id, self::LAST_COLOR, Importer::preset_color( $color ) );
+		}
 	}
 
 	/**

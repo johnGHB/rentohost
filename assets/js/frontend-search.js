@@ -91,7 +91,9 @@
 			return res.json().then(function (data) {
 				if (!res.ok) {
 					var msg = (data && data.message) || rhApp.i18n.error;
-					throw new Error(msg);
+					var error = new Error(msg);
+					error.code = (data && data.code) || '';
+					throw error;
 				}
 				return data;
 			});
@@ -504,11 +506,12 @@
 	var payAwayKey = 'rhPayAway';
 	var abandonedBusy = false;
 
-	function rememberPayAway(code) {
+	function rememberPayAway(code, venmoUrl) {
 		try {
 			sessionStorage.setItem(payAwayKey, JSON.stringify({
 				code: code,
-				url: window.location.href
+				url: window.location.href,
+				venmo: venmoUrl || ''
 			}));
 		} catch (err) {
 			return;
@@ -547,7 +550,7 @@
 		if (window.performance && performance.navigation && 2 === performance.navigation.type) {
 			return true;
 		}
-		return /(?:paypal\.com|stripe\.com|venmo\.com)/i.test(document.referrer || '');
+		return /(?:paypal\.com|stripe\.com)/i.test(document.referrer || '');
 	}
 
 	function lookupReservation(code) {
@@ -563,25 +566,44 @@
 		});
 	}
 
+	function showVenmoReturn(pending) {
+		var i18n = rhApp.i18n || {};
+		document.querySelectorAll('[data-reservation-code]').forEach(function (root) {
+			var box = qs(root, '.rh-checkout');
+			if (!box || root.getAttribute('data-reservation-code') !== pending.code) {
+				return;
+			}
+			setReservationCode(root, '');
+			box.innerHTML = '<div class="rh-confirm-card">' + reservationHeading(pending.code) +
+				'<p>' + escapeHtml(i18n.venmoKept || 'This reservation is still pending. Open the Venmo payment page to finish paying or to cancel it.') + '</p>' +
+				(pending.venmo ? '<div class="rh-actions"><a class="rh-btn rh-btn-primary" href="' + escapeHtml(pending.venmo) + '">' + escapeHtml(i18n.venmoReturn || 'Go to Venmo payment') + '</a></div>' : '') +
+				'</div>';
+		});
+	}
+
 	function handleAbandonedGateway(persisted) {
 		var pending = readPayAway();
 		if (!window.rhApp || abandonedBusy || !pending || !pending.code) {
 			return;
 		}
 		if (document.querySelector('[data-rh-wizard="confirm"]')) {
-			lookupReservation(pending.code).then(function (row) {
-				if (!row || 'pending' !== row.status) {
-					clearPayAway();
-				}
-			});
+			// The guest came back through the payment return link, so going Back later is not a cancellation.
+			clearPayAway();
 			return;
 		}
-		if (!isGatewayBackNavigation(persisted)) {
+		if (document.querySelector('[data-rh-venmo]') || !isGatewayBackNavigation(persisted)) {
 			return;
 		}
 		abandonedBusy = true;
 		lookupReservation(pending.code).then(function (row) {
-			if (!row || 'pending' !== row.status) {
+			if (row && 'pending' === row.status && 'venmo' === row.gateway) {
+				// Venmo does not report payments, so going Back keeps the reservation pending.
+				clearPayAway();
+				abandonedBusy = false;
+				showVenmoReturn(pending);
+				return null;
+			}
+			if (!row || 'pending' !== row.status || Number(row.amount_paid) > 0) {
 				clearPayAway();
 				abandonedBusy = false;
 				return null;
@@ -773,7 +795,7 @@
 					reservation = pay.reservation;
 				}
 				if (pay.redirect) {
-					rememberPayAway(reservation.code);
+					rememberPayAway(reservation.code, 'venmo' === pay.method ? pay.redirect : '');
 					window.location.href = pay.redirect;
 					return;
 				}
@@ -781,7 +803,7 @@
 					showZelleNote(box, reservation, pay);
 				}
 			}).catch(function (err) {
-				if (root.classList.contains('rh-account')) {
+				if (root.classList.contains('rh-account') || 'rh_payment_review' === err.code) {
 					showAlert(root, err.message, box);
 					return;
 				}
@@ -1535,10 +1557,45 @@
 
 	function bindConfirm(root) {
 		var code = root.getAttribute('data-code');
+		var i18n = rhApp.i18n || {};
+		var returned = false;
+		var tries = 0;
+		var maxTries = 20;
+		try {
+			var payFrom = new URLSearchParams(window.location.search).get('rh_pay') || '';
+			returned = 'paypal' === payFrom || 'stripe' === payFrom;
+		} catch (err) {
+			returned = false;
+		}
+		function isWaiting(row) {
+			return returned && 'pending' === row.status && !(Number(row.amount_paid) > 0) && ('paypal' === row.gateway || 'stripe' === row.gateway);
+		}
+		function paymentNote(row) {
+			if ('pending' !== row.status) {
+				return '';
+			}
+			if (Number(row.amount_paid) > 0) {
+				return i18n.payReview || 'We received your payment and are reviewing this reservation. Please do not pay again. We will contact you shortly.';
+			}
+			if ('venmo' === row.gateway) {
+				return i18n.venmoPending || 'Your reservation is pending while we verify your Venmo payment. We will email you once it is confirmed.';
+			}
+			if (isWaiting(row)) {
+				return tries < maxTries
+					? (i18n.payWaiting || 'We are waiting for your payment to be confirmed. This page will update automatically.')
+					: (i18n.payDelayed || 'Your payment has not been confirmed yet. If you paid, please do not pay again. We will email you once your reservation is confirmed.');
+			}
+			return '';
+		}
 		function paint(row) {
 			var card = qs(root, '.rh-confirm-card');
+			var note = paymentNote(row);
+			var loading = code ? qs(root, ':scope > .rh-muted') : null;
+			if (loading) {
+				loading.hidden = true;
+			}
 			card.hidden = false;
-			card.innerHTML = '<h3>' + row.code + '</h3><p>' + row.status + '</p><p>' + row.accommodation + '</p><p>' + row.check_in + ' → ' + row.check_out + '</p>' + totalsList({
+			card.innerHTML = '<h3>' + row.code + '</h3><p>' + row.status + '</p>' + (note ? '<p class="rh-zelle-note" role="status">' + escapeHtml(note) + '</p>' : '') + '<p>' + row.accommodation + '</p><p>' + row.check_in + ' → ' + row.check_out + '</p>' + totalsList({
 				subtotal: row.subtotal,
 				coupon_code: row.coupon_code,
 				coupon_discount: row.coupon_discount,
@@ -1552,8 +1609,27 @@
 				amount_due: row.amount_due
 			});
 		}
+		function poll(row) {
+			if (!isWaiting(row) || tries >= maxTries) {
+				return;
+			}
+			window.setTimeout(function () {
+				tries++;
+				lookupReservation(row.code).then(function (next) {
+					next = next || row;
+					if (!isWaiting(next) || tries >= maxTries) {
+						paint(next);
+						return;
+					}
+					poll(next);
+				});
+			}, 3000);
+		}
 		function load(value) {
-			request('reservation/' + encodeURIComponent(value)).then(paint).catch(function (err) {
+			request('reservation/' + encodeURIComponent(value)).then(function (row) {
+				paint(row);
+				poll(row);
+			}).catch(function (err) {
 				showAlert(root, err.message);
 			});
 		}

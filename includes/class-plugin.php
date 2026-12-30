@@ -29,7 +29,6 @@ use RentByHosting\Frontend\PendingBanner;
 use RentByHosting\Frontend\Shortcodes;
 use RentByHosting\Frontend\Templates;
 use RentByHosting\Notifications\Mailer;
-use RentByHosting\Payments\PayPal;
 use RentByHosting\Payments\Stripe;
 use RentByHosting\Payments\Venmo;
 use RentByHosting\PostTypes\CondoUnit;
@@ -84,7 +83,6 @@ final class Plugin {
 		Holds::register();
 		BookingEngine::register();
 		Stripe::register();
-		PayPal::register();
 		Venmo::register();
 		Mailer::register();
 

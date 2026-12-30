@@ -24,6 +24,8 @@ class Mailer {
 		add_action( 'rh_reservation_confirmed', array( __CLASS__, 'on_confirmed' ), 10, 2 );
 		add_action( 'rh_reservation_cancelled', array( __CLASS__, 'on_cancelled' ), 10, 2 );
 		add_action( 'rh_reservation_refunded', array( __CLASS__, 'on_refunded' ), 10, 3 );
+		add_action( 'rh_payment_review', array( __CLASS__, 'on_payment_review' ), 10, 2 );
+		add_action( 'rh_venmo_payment_reported', array( __CLASS__, 'on_venmo_reported' ) );
 	}
 
 	/**
@@ -164,6 +166,60 @@ class Mailer {
 		}
 
 		self::notify_admin( $reservation, $subject, 'admin-refund', $extra );
+	}
+
+	/**
+	 * Alert admins about a received payment that could not confirm its reservation.
+	 *
+	 * @param array  $reservation Reservation.
+	 * @param string $reason      Why the reservation was not confirmed.
+	 */
+	public static function on_payment_review( array $reservation, string $reason = '' ): void {
+		self::notify_admin(
+			$reservation,
+			sprintf(
+				/* translators: %s: booking code */
+				__( 'Payment needs review: %s', 'rentbyhosting' ),
+				$reservation['code']
+			),
+			'admin-payment-review',
+			array(
+				'heading'   => __( 'Payment needs review', 'rentbyhosting' ),
+				'message'   => sprintf(
+					/* translators: 1: amount received, 2: reason */
+					__( 'A payment of %1$s was received, but the reservation was not confirmed. %2$s', 'rentbyhosting' ),
+					Settings::format_money( (float) ( $reservation['amount_paid'] ?? 0 ) ),
+					$reason
+				),
+				'next_step' => __( 'Review the reservation, then confirm it or refund the guest.', 'rentbyhosting' ),
+			)
+		);
+	}
+
+	/**
+	 * Tell admins that a guest reports sending a Venmo payment.
+	 *
+	 * @param array $reservation Reservation.
+	 */
+	public static function on_venmo_reported( array $reservation ): void {
+		self::notify_admin(
+			$reservation,
+			sprintf(
+				/* translators: %s: booking code */
+				__( 'Check Venmo payment: %s', 'rentbyhosting' ),
+				$reservation['code']
+			),
+			'admin-payment-review',
+			array(
+				'heading'   => __( 'Check Venmo payment', 'rentbyhosting' ),
+				'message'   => sprintf(
+					/* translators: %s: amount due */
+					__( 'The guest says they sent %s with Venmo.', 'rentbyhosting' ),
+					Settings::format_money( (float) ( $reservation['amount_due'] ?? 0 ) )
+				),
+				'next_step' => __( 'Check your Venmo account, then mark the reservation confirmed after the payment arrives.', 'rentbyhosting' ),
+			)
+		);
 	}
 
 	/**

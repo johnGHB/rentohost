@@ -54,8 +54,12 @@ class ReservationsPage {
 		}
 
 		check_admin_referer( 'rh_reservation_action' );
+		$confirm_error = '';
 		if ( 'confirm' === $action ) {
-			Engine::confirm( $id, 'manual', 'admin' );
+			$confirmed = Engine::confirm( $id, 'manual', 'admin' );
+			if ( is_wp_error( $confirmed ) ) {
+				$confirm_error = (string) $confirmed->get_error_code();
+			}
 		}
 		if ( 'cancel' === $action ) {
 			$percent = isset( $_REQUEST['cancel_percent'] ) ? Cancellation::clamp_percent( wp_unslash( $_REQUEST['cancel_percent'] ) ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
@@ -71,6 +75,9 @@ class ReservationsPage {
 			exit;
 		}
 		$redirect = admin_url( 'admin.php?page=rentbyhosting-reservations&id=' . $id );
+		if ( '' !== $confirm_error ) {
+			$redirect = add_query_arg( 'rh_confirm_error', $confirm_error, $redirect );
+		}
 		if ( 'resend_admin' === $action ) {
 			$row  = Store::get( $id );
 			$sent = $row ? Mailer::resend_admin( $row ) : false;
@@ -102,9 +109,10 @@ class ReservationsPage {
 			self::handle_refund( $ids );
 			return;
 		}
+		$failed = 0;
 		foreach ( $ids as $id ) {
-			if ( 'confirm' === $bulk ) {
-				Engine::confirm( $id, 'manual', 'admin' );
+			if ( 'confirm' === $bulk && is_wp_error( Engine::confirm( $id, 'manual', 'admin' ) ) ) {
+				++$failed;
 			}
 			if ( 'cancel' === $bulk ) {
 				Engine::cancel( $id, 'admin', null, 'admin' );
@@ -114,7 +122,7 @@ class ReservationsPage {
 			}
 		}
 
-		wp_safe_redirect( self::list_url() );
+		wp_safe_redirect( $failed ? add_query_arg( 'rh_confirm_failed', (string) $failed, self::list_url() ) : self::list_url() );
 		exit;
 	}
 
@@ -244,6 +252,7 @@ class ReservationsPage {
 		$create = ! empty( $_GET['create'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$refunded = isset( $_GET['rh_refunded'] ) ? (int) $_GET['rh_refunded'] : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$refund_error = ! empty( $_GET['rh_refund_error'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$confirm_failed = isset( $_GET['rh_confirm_failed'] ) ? (int) $_GET['rh_confirm_failed'] : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$data   = Store::query(
 			array(
 				'page'     => $page,
@@ -260,6 +269,9 @@ class ReservationsPage {
 			<?php endif; ?>
 			<?php if ( $refund_error ) : ?>
 				<div class="notice notice-error is-dismissible"><p><?php esc_html_e( 'Select at least one reservation and enter a refund amount and description.', 'rentbyhosting' ); ?></p></div>
+			<?php endif; ?>
+			<?php if ( $confirm_failed > 0 ) : ?>
+				<div class="notice notice-error is-dismissible"><p><?php echo esc_html( sprintf( /* translators: %d: reservation count */ _n( '%d reservation could not be confirmed because it is cancelled or its dates are no longer available.', '%d reservations could not be confirmed because they are cancelled or their dates are no longer available.', $confirm_failed, 'rentbyhosting' ), $confirm_failed ) ); ?></p></div>
 			<?php endif; ?>
 			<div class="rh-reservations-toolbar">
 				<form method="get" class="rh-inline">
@@ -328,7 +340,7 @@ class ReservationsPage {
 							<td><?php echo esc_html( $row['guest_name'] ); ?><br /><span class="description"><?php echo esc_html( $row['guest_email'] ); ?></span></td>
 							<td><?php echo esc_html( $row['accommodation_title'] ); ?></td>
 							<td><?php echo esc_html( $row['check_in'] . ' → ' . $row['check_out'] ); ?></td>
-							<td><?php echo esc_html( $row['status'] ); ?></td>
+							<td><?php echo esc_html( Engine::in_payment_review( $row ) ? __( 'pending (payment needs review)', 'rentbyhosting' ) : $row['status'] ); ?></td>
 							<td><?php echo esc_html( Settings::format_money( (float) $row['grand_total'] ) ); ?></td>
 						</tr>
 					<?php endforeach; ?>
@@ -401,9 +413,16 @@ class ReservationsPage {
 		$delete  = wp_nonce_url( admin_url( 'admin.php?page=rentbyhosting-reservations&id=' . $id . '&rh_action=delete' ), 'rh_reservation_action' );
 		$resend  = wp_nonce_url( admin_url( 'admin.php?page=rentbyhosting-reservations&id=' . $id . '&rh_action=resend_admin' ), 'rh_reservation_action' );
 		$quote   = 'cancelled' === $row['status'] ? null : Cancellation::quote( $row );
+		$confirm_error = sanitize_key( wp_unslash( $_GET['rh_confirm_error'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		?>
 		<div class="wrap rh-admin">
 			<h1><?php echo esc_html( $row['code'] ); ?></h1>
+			<?php if ( '' !== $confirm_error ) : ?>
+				<div class="notice notice-error"><p><?php echo esc_html( 'rh_cancelled' === $confirm_error ? __( 'A cancelled reservation cannot be confirmed.', 'rentbyhosting' ) : __( 'This reservation could not be confirmed because some of its dates are no longer available.', 'rentbyhosting' ) ); ?></p></div>
+			<?php endif; ?>
+			<?php if ( Engine::in_payment_review( $row ) ) : ?>
+				<div class="notice notice-warning"><p><?php echo esc_html( sprintf( /* translators: %s: amount received */ __( 'A payment of %s was received, but this reservation could not be confirmed automatically. Check the payment and the dates, then mark it confirmed or refund the guest.', 'rentbyhosting' ), Settings::format_money( (float) $row['amount_paid'] ) ) ); ?></p></div>
+			<?php endif; ?>
 			<?php if ( ! empty( $_GET['admin_mail'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended ?>
 				<div class="notice notice-success"><p><?php esc_html_e( 'Admin email sent to the Settings admin email.', 'rentbyhosting' ); ?></p></div>
 			<?php endif; ?>
@@ -445,9 +464,13 @@ class ReservationsPage {
 			<?php endif; ?>
 			<?php if ( 'pending' === $row['status'] && 'zelle' === $row['gateway'] ) : ?>
 				<p class="description"><?php esc_html_e( 'This reservation is waiting for a Zelle payment. Mark it confirmed after the payment is received.', 'rentbyhosting' ); ?></p>
+			<?php elseif ( \RentByHosting\Payments\Venmo::is_reported( $row ) ) : ?>
+				<p class="description"><?php esc_html_e( 'The guest says they sent a Venmo payment. Check your Venmo account and mark this reservation confirmed after the payment is received.', 'rentbyhosting' ); ?></p>
+			<?php elseif ( \RentByHosting\Payments\Venmo::is_waiting( $row ) ) : ?>
+				<p class="description"><?php esc_html_e( 'This reservation is waiting for a Venmo payment. Mark it confirmed after the payment is received.', 'rentbyhosting' ); ?></p>
 			<?php endif; ?>
 			<table class="form-table">
-				<tr><th><?php esc_html_e( 'Status', 'rentbyhosting' ); ?></th><td><?php echo esc_html( $row['status'] ); ?></td></tr>
+				<tr><th><?php esc_html_e( 'Status', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Engine::in_payment_review( $row ) ? __( 'pending (payment needs review)', 'rentbyhosting' ) : $row['status'] ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Guest', 'rentbyhosting' ); ?></th><td><?php echo esc_html( $row['guest_name'] . ' · ' . $row['guest_email'] . ' · ' . $row['guest_phone'] ); ?></td></tr>
 				<?php if ( ! empty( $row['user_id'] ) ) : ?>
 					<tr><th><?php esc_html_e( 'WordPress user', 'rentbyhosting' ); ?></th><td><a href="<?php echo esc_url( get_edit_user_link( (int) $row['user_id'] ) ); ?>"><?php echo esc_html( (string) $row['user_id'] ); ?></a></td></tr>

@@ -40,24 +40,24 @@ class Holds {
 				"SELECT id FROM {$table}
 				WHERE status = 'pending'
 				AND hold_token <> ''
-				AND gateway <> 'zelle'
+				AND gateway NOT IN ('zelle','venmo')
+				AND amount_paid <= 0
 				AND updated_at < DATE_SUB(%s, INTERVAL 30 MINUTE)",
 				$now
 			)
 		); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		foreach ( $ids as $id ) {
-			$wpdb->update(
-				$table,
-				array(
-					'status'     => 'expired',
-					'updated_at' => $now,
-				),
-				array( 'id' => (int) $id ),
-				array( '%s', '%s' ),
-				array( '%d' )
-			);
-			Ledger::release_reservation( (int) $id );
+			$expired = $wpdb->query(
+				$wpdb->prepare(
+					"UPDATE {$table} SET status = 'expired', updated_at = %s WHERE id = %d AND status = 'pending' AND amount_paid <= 0",
+					$now,
+					(int) $id
+				)
+			); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			if ( $expired ) {
+				Ledger::release_reservation( (int) $id );
+			}
 		}
 	}
 }

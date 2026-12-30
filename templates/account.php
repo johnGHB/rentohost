@@ -54,6 +54,11 @@ $page_url = is_singular() ? (string) get_permalink() : home_url( '/' );
 						$cancellable = Cancellation::is_cancellable( $row );
 						$quote       = $cancellable ? Cancellation::quote( $row ) : null;
 						$pending     = 'pending' === (string) $row['status'];
+						$in_review   = \RentByHosting\Booking\Engine::in_payment_review( $row );
+						$venmo_sent  = \RentByHosting\Payments\Venmo::is_reported( $row );
+						if ( $in_review || $venmo_sent ) {
+							$pending = false;
+						}
 						?>
 						<li>
 							<strong><?php echo esc_html( $row['code'] ); ?></strong>
@@ -61,6 +66,11 @@ $page_url = is_singular() ? (string) get_permalink() : home_url( '/' );
 							<span><?php echo esc_html( $row['check_in'] . ' → ' . $row['check_out'] ); ?></span>
 							<span><?php echo esc_html( ucfirst( (string) $row['status'] ) ); ?></span>
 							<span><?php echo esc_html( Settings::format_money( (float) $row['grand_total'] ) ); ?></span>
+							<?php if ( $in_review ) : ?>
+								<span class="rh-stay-refund rh-muted"><?php esc_html_e( 'We received your payment and are reviewing this reservation.', 'rentbyhosting' ); ?></span>
+							<?php elseif ( $venmo_sent ) : ?>
+								<span class="rh-stay-refund rh-muted"><?php esc_html_e( 'We are verifying your Venmo payment.', 'rentbyhosting' ); ?></span>
+							<?php endif; ?>
 							<?php if ( 'cancelled' === $row['status'] && Cancellation::is_payment_cancel( $row ) ) : ?>
 								<span class="rh-stay-refund rh-muted"><?php esc_html_e( 'Payment cancelled', 'rentbyhosting' ); ?></span>
 							<?php elseif ( 'cancelled' === $row['status'] ) : ?>

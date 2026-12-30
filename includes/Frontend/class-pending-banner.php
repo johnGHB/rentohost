@@ -61,7 +61,10 @@ class PendingBanner {
 		}
 
 		$printed = true;
-		$url     = add_query_arg( 'rh_pay', (string) $pending['code'], Accounts::page_url() );
+		$url     = Accounts::page_url();
+		if ( ! \RentByHosting\Booking\Engine::in_payment_review( $pending ) && ! \RentByHosting\Payments\Venmo::is_reported( $pending ) ) {
+			$url = add_query_arg( 'rh_pay', (string) $pending['code'], $url );
+		}
 		?>
 		<p id="rh-pending-home" class="rh-pending-home" hidden>
 			<a class="rh-pending-home-link" href="<?php echo esc_url( $url ); ?>"><?php esc_html_e( 'Pending Reservation', 'rentbyhosting' ); ?></a>

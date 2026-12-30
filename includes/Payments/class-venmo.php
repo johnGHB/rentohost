@@ -1,6 +1,6 @@
 <?php
 /**
- * Venmo payment redirect, return, and unsuccessful cancel.
+ * Venmo payment handoff. Venmo does not report payments, so an admin confirms them.
  *
  * @package RentByHosting
  */
@@ -9,6 +9,7 @@ namespace RentByHosting\Payments;
 
 defined( 'ABSPATH' ) || exit;
 
+use RentByHosting\Availability\Ledger;
 use RentByHosting\Booking\Engine as BookingEngine;
 use RentByHosting\Booking\Store;
 use RentByHosting\Settings;
@@ -19,6 +20,11 @@ use RentByHosting\Settings;
 class Venmo {
 
 	public const FEE_NAME = 'Venmo transaction fee';
+
+	/**
+	 * Gateway reference prefix once the guest reports sending the payment.
+	 */
+	private const SENT_PREFIX = 'guest reported sent ';
 
 	/**
 	 * Register return and handoff handlers.
@@ -126,6 +132,16 @@ class Venmo {
 	}
 
 	/**
+	 * Saved Venmo ID as shown to guests.
+	 *
+	 * @return string
+	 */
+	public static function display_identity(): string {
+		$id = self::identity();
+		return ( '' === $id || is_email( $id ) || preg_match( '/^\d{10,}$/', $id ) ) ? $id : '@' . $id;
+	}
+
+	/**
 	 * Normalize a Venmo username, email, phone, or profile URL.
 	 *
 	 * @param mixed $value Raw Venmo ID.
@@ -208,7 +224,10 @@ class Venmo {
 		}
 
 		$reservation = self::apply_fee( $reservation );
-		Store::update_gateway( (int) $reservation['id'], 'venmo', (string) $reservation['code'] );
+		if ( ! self::is_reported( $reservation ) ) {
+			Store::update_gateway( (int) $reservation['id'], 'venmo', (string) $reservation['code'] );
+		}
+		Ledger::keep_hold( (int) $reservation['id'] );
 
 		return array(
 			'redirect' => self::handoff_url( $reservation ),
@@ -257,7 +276,7 @@ class Venmo {
 	}
 
 	/**
-	 * Confirmation URL used after a successful Venmo return.
+	 * URL the guest opens after sending the Venmo payment.
 	 *
 	 * @param array $reservation Reservation.
 	 * @return string
@@ -268,6 +287,7 @@ class Venmo {
 				'rh_confirmation' => '1',
 				'rh_pay'          => 'venmo',
 				'rh_code'         => (string) ( $reservation['code'] ?? '' ),
+				'rh_token'        => (string) ( $reservation['hold_token'] ?? '' ),
 			),
 			home_url( '/' )
 		);
@@ -290,7 +310,7 @@ class Venmo {
 	}
 
 	/**
-	 * Handle Venmo handoff, successful return, and unsuccessful return.
+	 * Handle the guest reporting a sent or unsuccessful Venmo payment.
 	 */
 	public static function handle_request(): void {
 		if ( ! empty( $_GET['rh_venmo_cancel'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -309,13 +329,56 @@ class Venmo {
 			exit;
 		}
 
-		if ( ! empty( $_GET['rh_pay'] ) && 'venmo' === sanitize_key( wp_unslash( $_GET['rh_pay'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			$code = sanitize_text_field( wp_unslash( $_GET['rh_code'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			$row  = $code ? Store::get_by_code( $code ) : null;
-			if ( $row && 'pending' === $row['status'] && 'venmo' === (string) ( $row['gateway'] ?? '' ) ) {
-				BookingEngine::confirm( (int) $row['id'], 'venmo', (string) $row['gateway_ref'] );
-			}
+		if ( ! empty( $_GET['rh_pay'] ) && ! empty( $_GET['rh_token'] ) && 'venmo' === sanitize_key( wp_unslash( $_GET['rh_pay'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$code  = sanitize_text_field( wp_unslash( $_GET['rh_code'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			$token = sanitize_text_field( wp_unslash( $_GET['rh_token'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			self::report_sent( $code, $token );
+			wp_safe_redirect( remove_query_arg( 'rh_token' ) );
+			exit;
 		}
+	}
+
+	/**
+	 * Record that the guest says the payment was sent. The reservation stays pending.
+	 *
+	 * @param string $code  Reservation code.
+	 * @param string $token Hold token.
+	 */
+	public static function report_sent( string $code, string $token ): void {
+		$row = $code ? Store::get_by_code( $code ) : null;
+		if ( ! $row || ! self::is_waiting( $row ) || self::is_reported( $row ) ) {
+			return;
+		}
+		$expected = (string) ( $row['hold_token'] ?? '' );
+		if ( '' === $expected || ! hash_equals( $expected, $token ) ) {
+			return;
+		}
+
+		Store::update_gateway( (int) $row['id'], 'venmo', self::SENT_PREFIX . $row['code'] );
+		$updated = Store::get( (int) $row['id'] );
+		if ( $updated ) {
+			do_action( 'rh_venmo_payment_reported', $updated );
+		}
+	}
+
+	/**
+	 * Whether this is a pending Venmo reservation.
+	 *
+	 * @param array $reservation Reservation.
+	 * @return bool
+	 */
+	public static function is_waiting( array $reservation ): bool {
+		return 'pending' === ( $reservation['status'] ?? '' ) && 'venmo' === (string) ( $reservation['gateway'] ?? '' );
+	}
+
+	/**
+	 * Whether the guest reported sending the Venmo payment.
+	 *
+	 * @param array $reservation Reservation.
+	 * @return bool
+	 */
+	public static function is_reported( array $reservation ): bool {
+		return self::is_waiting( $reservation ) && 0 === strpos( (string) ( $reservation['gateway_ref'] ?? '' ), self::SENT_PREFIX );
 	}
 
 	/**
@@ -355,7 +418,7 @@ class Venmo {
 		$code  = sanitize_text_field( wp_unslash( $_GET['rh_venmo'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$token = sanitize_text_field( wp_unslash( $_GET['rh_token'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$row   = $code ? Store::get_by_code( $code ) : null;
-		if ( ! $row || 'pending' !== ( $row['status'] ?? '' ) ) {
+		if ( ! $row || ! self::is_waiting( $row ) ) {
 			return null;
 		}
 

@@ -103,7 +103,7 @@ class Engine {
 			'venmo'  => 'Venmo',
 		);
 		$gateway  = (string) ( $row['gateway'] ?? '' );
-		if ( 'pending' !== ( $row['status'] ?? '' ) || ! isset( $gateways[ $gateway ] ) ) {
+		if ( 'pending' !== ( $row['status'] ?? '' ) || ! isset( $gateways[ $gateway ] ) || (float) ( $row['amount_paid'] ?? 0 ) > 0 ) {
 			return new \WP_Error( 'rh_keep', __( 'This reservation cannot be cancelled.', 'rentbyhosting' ) );
 		}
 
@@ -311,13 +311,163 @@ class Engine {
 	 * @return array|\WP_Error
 	 */
 	public static function confirm( int $reservation_id, string $gateway = '', string $gateway_ref = '', float $amount_paid = -1 ) {
+		return self::confirm_booking( $reservation_id, $gateway, $gateway_ref, $amount_paid, false );
+	}
+
+	/**
+	 * Whether no payment has been recorded for this reservation yet.
+	 *
+	 * @param array $reservation Reservation.
+	 * @return bool
+	 */
+	public static function awaits_payment( array $reservation ): bool {
+		return 'confirmed' !== ( $reservation['status'] ?? '' ) && (float) ( $reservation['amount_paid'] ?? 0 ) <= 0;
+	}
+
+	/**
+	 * Whether a payment was received but the reservation still needs admin review.
+	 *
+	 * @param array $reservation Reservation.
+	 * @return bool
+	 */
+	public static function in_payment_review( array $reservation ): bool {
+		return 'pending' === ( $reservation['status'] ?? '' ) && (float) ( $reservation['amount_paid'] ?? 0 ) > 0;
+	}
+
+	/**
+	 * Confirm a reservation from a payment verified with Stripe or PayPal.
+	 *
+	 * A payment that arrives after the hold lapsed or after the guest appeared to
+	 * cancel still confirms the stay when the dates are free. Otherwise the payment
+	 * is recorded and the admin is alerted.
+	 *
+	 * @param array  $reservation Reservation.
+	 * @param string $gateway     Gateway id.
+	 * @param string $gateway_ref External reference.
+	 * @param float  $amount      Amount captured.
+	 * @param string $currency    Currency captured.
+	 * @param float  $expected    Amount the guest was asked to pay. Zero uses the amount due.
+	 */
+	public static function confirm_verified_payment( array $reservation, string $gateway, string $gateway_ref, float $amount, string $currency, float $expected = 0.0 ): void {
+		$id     = (int) $reservation['id'];
+		$amount = round( $amount, 2 );
+		if ( ! self::awaits_payment( $reservation ) || $amount <= 0 ) {
+			return;
+		}
+
+		$expected = $expected > 0 ? $expected : (float) $reservation['amount_due'];
+		if ( 0 !== strcasecmp( trim( $currency ), trim( (string) $reservation['currency'] ) ) || $amount + 0.005 < round( $expected, 2 ) ) {
+			self::hold_payment_for_review(
+				$reservation,
+				$gateway,
+				$gateway_ref,
+				$amount,
+				sprintf(
+					/* translators: 1: amount received, 2: currency received, 3: amount expected, 4: currency expected */
+					__( 'The payment received (%1$s %2$s) does not match the amount due (%3$s %4$s).', 'rentbyhosting' ),
+					number_format( $amount, 2, '.', '' ),
+					strtoupper( $currency ),
+					number_format( $expected, 2, '.', '' ),
+					strtoupper( (string) $reservation['currency'] )
+				)
+			);
+			return;
+		}
+
+		$result = self::confirm_booking( $id, $gateway, $gateway_ref, $amount, true );
+		if ( is_wp_error( $result ) ) {
+			$current = Store::get( $id );
+			if ( ! $current ) {
+				return;
+			}
+			$reason = 'rh_cancelled' === $result->get_error_code()
+				? __( 'The payment arrived after this reservation was cancelled.', 'rentbyhosting' )
+				: __( 'The payment arrived after the hold on these dates ended, and the dates are no longer available.', 'rentbyhosting' );
+			self::hold_payment_for_review( $current, $gateway, $gateway_ref, $amount, $reason );
+		}
+	}
+
+	/**
+	 * Record a received payment that could not confirm its reservation.
+	 *
+	 * @param array  $reservation Reservation.
+	 * @param string $gateway     Gateway id.
+	 * @param string $gateway_ref External reference.
+	 * @param float  $amount      Amount captured.
+	 * @param string $reason      Explanation for the admin.
+	 */
+	private static function hold_payment_for_review( array $reservation, string $gateway, string $gateway_ref, float $amount, string $reason ): void {
+		global $wpdb;
+
+		$id    = (int) $reservation['id'];
+		$table = Schema::table( 'reservations' );
+		$saved = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$table} SET amount_paid = %f, gateway = %s, gateway_ref = %s, updated_at = %s WHERE id = %d AND amount_paid <= 0 AND status <> 'confirmed'",
+				$amount,
+				sanitize_key( $gateway ),
+				sanitize_text_field( $gateway_ref ),
+				current_time( 'mysql' ),
+				$id
+			)
+		); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		if ( ! $saved ) {
+			return;
+		}
+
+		if ( 'cancelled' !== $reservation['status'] || Cancellation::is_payment_cancel( $reservation ) ) {
+			$wpdb->update(
+				$table,
+				array_merge( array( 'status' => 'pending' ), self::cleared_cancellation() ),
+				array( 'id' => $id )
+			);
+			if ( 0 === self::hold_count( $id ) && is_wp_error( self::restore_hold( $reservation, current_time( 'mysql' ) ) ) ) {
+				Ledger::release_reservation( $id );
+			}
+			Ledger::keep_hold( $id );
+			Accounts::mark_confirmed( (int) ( $reservation['user_id'] ?? 0 ) );
+		}
+
+		$updated = Store::get( $id );
+		if ( $updated ) {
+			do_action( 'rh_payment_review', $updated, $reason );
+		}
+	}
+
+	/**
+	 * Empty cancellation fields for a reinstated reservation.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private static function cleared_cancellation(): array {
+		return array(
+			'cancelled_at'    => null,
+			'cancelled_by'    => '',
+			'cancel_percent'  => 0,
+			'cancel_base'     => 0,
+			'cancel_refund'   => 0,
+			'cancel_override' => 0,
+		);
+	}
+
+	/**
+	 * Book every night of a stay and mark the reservation confirmed.
+	 *
+	 * @param int    $reservation_id Reservation ID.
+	 * @param string $gateway        Gateway id.
+	 * @param string $gateway_ref    External reference.
+	 * @param float  $amount_paid    Amount captured.
+	 * @param bool   $verified       Whether a verified payment may reinstate a cancelled payment.
+	 * @return array|\WP_Error
+	 */
+	private static function confirm_booking( int $reservation_id, string $gateway, string $gateway_ref, float $amount_paid, bool $verified ) {
 		global $wpdb;
 
 		$row = Store::get( $reservation_id );
 		if ( ! $row ) {
 			return new \WP_Error( 'rh_missing', __( 'Reservation not found.', 'rentbyhosting' ) );
 		}
-		if ( 'cancelled' === $row['status'] ) {
+		if ( 'cancelled' === $row['status'] && ! ( $verified && Cancellation::is_payment_cancel( $row ) ) ) {
 			return new \WP_Error( 'rh_cancelled', __( 'Reservation is cancelled.', 'rentbyhosting' ) );
 		}
 		if ( 'confirmed' === $row['status'] ) {
@@ -327,6 +477,11 @@ class Engine {
 		$table = Schema::table( 'reservations' );
 		$now   = current_time( 'mysql' );
 		$paid  = $amount_paid < 0 ? (float) $row['amount_due'] : $amount_paid;
+		if ( $amount_paid < 0 && (float) ( $row['amount_paid'] ?? 0 ) > 0 ) {
+			$paid        = (float) $row['amount_paid'];
+			$gateway     = (string) $row['gateway'];
+			$gateway_ref = (string) $row['gateway_ref'];
+		}
 
 		$wpdb->query( 'START TRANSACTION' );
 
@@ -342,22 +497,32 @@ class Engine {
 			$wpdb->query( 'ROLLBACK' );
 			return new \WP_Error( 'rh_missing', __( 'Reservation not found.', 'rentbyhosting' ) );
 		}
+		if ( 'confirmed' === $locked['status'] ) {
+			$wpdb->query( 'ROLLBACK' );
+			return Store::get( $reservation_id );
+		}
+		if ( 'cancelled' === $locked['status'] && ! ( $verified && Cancellation::is_payment_cancel( $locked ) ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new \WP_Error( 'rh_cancelled', __( 'Reservation is cancelled.', 'rentbyhosting' ) );
+		}
 
-		Ledger::confirm_hold( $reservation_id, (string) $locked['hold_token'] );
+		$nights = Dates::nights( (string) $locked['check_in'], (string) $locked['check_out'] );
+		if ( ! Ledger::book_stay( (int) $locked['unit_id'], $nights, $reservation_id, (string) $locked['hold_token'] ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return new \WP_Error( 'rh_sold_out', __( 'This reservation could not be confirmed because some of its dates are no longer available.', 'rentbyhosting' ), array( 'status' => 409 ) );
+		}
 
-		$wpdb->update(
-			$table,
-			array(
-				'status'       => 'confirmed',
-				'amount_paid'  => $paid,
-				'gateway'      => sanitize_key( $gateway ),
-				'gateway_ref'  => sanitize_text_field( $gateway_ref ),
-				'updated_at'   => $now,
-			),
-			array( 'id' => $reservation_id ),
-			array( '%s', '%f', '%s', '%s', '%s' ),
-			array( '%d' )
+		$data = array(
+			'status'      => 'confirmed',
+			'amount_paid' => $paid,
+			'gateway'     => sanitize_key( $gateway ),
+			'gateway_ref' => sanitize_text_field( $gateway_ref ),
+			'updated_at'  => $now,
 		);
+		if ( 'cancelled' === $locked['status'] ) {
+			$data = array_merge( $data, self::cleared_cancellation() );
+		}
+		$wpdb->update( $table, $data, array( 'id' => $reservation_id ) );
 
 		$wpdb->query( 'COMMIT' );
 
@@ -365,6 +530,8 @@ class Engine {
 		if ( $updated && 'arrival' !== sanitize_key( $gateway ) ) {
 			Accounts::mark_confirmed( (int) ( $updated['user_id'] ?? 0 ) );
 		}
+		// A late payment is still a first confirmation, so the admin email is sent.
+		$row['status'] = 'pending';
 		do_action( 'rh_reservation_confirmed', $updated, $row );
 		return $updated;
 	}
@@ -476,12 +643,14 @@ class Engine {
 		if ( 'pending' !== ( $reservation['status'] ?? '' ) ) {
 			return new \WP_Error( 'rh_pay', __( 'This reservation cannot be paid.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
+		if ( self::in_payment_review( $reservation ) ) {
+			return self::payment_review_error();
+		}
 
 		Ledger::expire_holds();
 
 		$reservation_id = (int) $reservation['id'];
-		$mins           = max( 5, (int) Settings::get( 'hold_minutes', 15 ) );
-		$expires_at     = get_date_from_gmt( gmdate( 'Y-m-d H:i:s', time() + ( $mins * MINUTE_IN_SECONDS ) ) );
+		$expires_at     = self::hold_expiry();
 		$hold_count     = self::hold_count( $reservation_id );
 
 		if ( $hold_count > 0 ) {
@@ -489,13 +658,56 @@ class Engine {
 		} else {
 			$restored = self::restore_hold( $reservation, $expires_at );
 			if ( is_wp_error( $restored ) ) {
+				Ledger::release_reservation( $reservation_id );
 				return $restored;
+			}
+			if ( in_array( (string) ( $reservation['gateway'] ?? '' ), array( 'zelle', 'venmo' ), true ) ) {
+				Ledger::keep_hold( $reservation_id );
 			}
 		}
 
 		Store::touch( $reservation_id );
 		$updated = Store::get( $reservation_id );
 		return $updated ? $updated : $reservation;
+	}
+
+	/**
+	 * Error shown when a guest tries to pay for a reservation under review.
+	 *
+	 * @return \WP_Error
+	 */
+	public static function payment_review_error(): \WP_Error {
+		return new \WP_Error( 'rh_payment_review', __( 'We received your payment and are reviewing this reservation. Please do not pay again.', 'rentbyhosting' ), array( 'status' => 409 ) );
+	}
+
+	/**
+	 * Local expiry for a new or extended hold.
+	 *
+	 * @return string
+	 */
+	private static function hold_expiry(): string {
+		$mins = max( 5, (int) Settings::get( 'hold_minutes', 15 ) );
+		return get_date_from_gmt( gmdate( 'Y-m-d H:i:s', time() + ( $mins * MINUTE_IN_SECONDS ) ) );
+	}
+
+	/**
+	 * Put an indefinite hold back on the standard hold timer.
+	 *
+	 * @param int $reservation_id Reservation ID.
+	 */
+	public static function time_hold( int $reservation_id ): void {
+		global $wpdb;
+
+		$wpdb->update(
+			Schema::table( 'ledger' ),
+			array( 'expires_at' => self::hold_expiry() ),
+			array(
+				'reservation_id' => $reservation_id,
+				'status'         => 'hold',
+			),
+			array( '%s' ),
+			array( '%d', '%s' )
+		);
 	}
 
 	/**
@@ -525,15 +737,13 @@ class Engine {
 	private static function extend_hold( int $reservation_id, string $expires_at ): void {
 		global $wpdb;
 
-		$wpdb->update(
-			Schema::table( 'ledger' ),
-			array( 'expires_at' => $expires_at ),
-			array(
-				'reservation_id' => $reservation_id,
-				'status'         => 'hold',
-			),
-			array( '%s' ),
-			array( '%d', '%s' )
+		$wpdb->query(
+			$wpdb->prepare(
+				'UPDATE ' . Schema::table( 'ledger' ) . ' SET expires_at = %s WHERE reservation_id = %d AND status = %s AND expires_at IS NOT NULL',
+				$expires_at,
+				$reservation_id,
+				'hold'
+			)
 		);
 	}
 
@@ -591,7 +801,7 @@ class Engine {
 			"SELECT COUNT(*) FROM {$ledger}
 			WHERE unit_id = %d
 			AND stay_date IN ({$night_ph})
-			AND reservation_id <> %d
+			AND (reservation_id IS NULL OR reservation_id <> %d)
 			AND status IN ('booked','hold','blocked')
 			AND (status <> 'hold' OR expires_at IS NULL OR expires_at > %s)",
 			array_merge( array( $unit_id ), $nights, array( $reservation_id, $now ) )
@@ -611,7 +821,7 @@ class Engine {
 		if ( ! $row ) {
 			return true;
 		}
-		if ( 'pending' !== $row['status'] ) {
+		if ( 'pending' !== $row['status'] || (float) ( $row['amount_paid'] ?? 0 ) > 0 ) {
 			return new \WP_Error( 'rh_keep', __( 'This reservation cannot be discarded.', 'rentbyhosting' ) );
 		}
 

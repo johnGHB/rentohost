@@ -447,6 +447,9 @@ class Controller {
 		if ( ! $row || 'pending' !== $row['status'] ) {
 			return new \WP_Error( 'rh_pay', __( 'This reservation cannot be paid.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
+		if ( BookingEngine::in_payment_review( $row ) ) {
+			return BookingEngine::payment_review_error();
+		}
 
 		$row = Stripe::apply_fee( $row );
 		return rest_ensure_response(
@@ -474,6 +477,9 @@ class Controller {
 		$row  = Store::get_by_code( $code );
 		if ( ! $row || 'pending' !== $row['status'] ) {
 			return new \WP_Error( 'rh_pay', __( 'This reservation cannot be paid.', 'rentbyhosting' ), array( 'status' => 400 ) );
+		}
+		if ( BookingEngine::in_payment_review( $row ) ) {
+			return BookingEngine::payment_review_error();
 		}
 
 		$row = PayPal::apply_fee( $row );
@@ -503,6 +509,9 @@ class Controller {
 		$row  = Store::get_by_code( $code );
 		if ( ! $row || 'pending' !== $row['status'] ) {
 			return new \WP_Error( 'rh_pay', __( 'This reservation cannot be paid.', 'rentbyhosting' ), array( 'status' => 400 ) );
+		}
+		if ( BookingEngine::in_payment_review( $row ) ) {
+			return BookingEngine::payment_review_error();
 		}
 
 		$row = Venmo::apply_fee( $row );
@@ -567,9 +576,23 @@ class Controller {
 		if ( ! $row || 'pending' !== $row['status'] ) {
 			return new \WP_Error( 'rh_pay', __( 'This reservation cannot be paid.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
+		if ( BookingEngine::in_payment_review( $row ) ) {
+			return BookingEngine::payment_review_error();
+		}
 
-		$method = sanitize_key( $params['payment_method'] ?? '' );
-		$result = null;
+		$id       = (int) $row['id'];
+		$method   = sanitize_key( $params['payment_method'] ?? '' );
+		$previous = (string) ( $row['gateway'] ?? '' );
+		$result   = null;
+
+		$row = BookingEngine::resume_pending( $row );
+		if ( is_wp_error( $row ) ) {
+			if ( 'venmo' !== $previous ) {
+				BookingEngine::discard_unpaid( $id );
+			}
+			return $row;
+		}
+
 		if ( 'stripe' === $method ) {
 			$row    = Stripe::apply_fee( $row );
 			$result = Stripe::create_session( $row );
@@ -587,8 +610,14 @@ class Controller {
 		}
 
 		if ( is_wp_error( $result ) ) {
-			BookingEngine::discard_unpaid( (int) $row['id'] );
+			if ( 'venmo' !== $previous ) {
+				BookingEngine::discard_unpaid( $id );
+			}
 			return $result;
+		}
+
+		if ( in_array( $method, array( 'stripe', 'paypal' ), true ) && in_array( $previous, array( 'zelle', 'venmo' ), true ) ) {
+			BookingEngine::time_hold( $id );
 		}
 
 		$result['quote']       = PayPal::quote_from_reservation( $row );
@@ -616,7 +645,12 @@ class Controller {
 		}
 
 		$payment = ! empty( $params['payment_cancelled'] );
-		$result  = $payment ? BookingEngine::cancel_unpaid( (int) $row['id'] ) : BookingEngine::discard_unpaid( (int) $row['id'] );
+		if ( Venmo::is_waiting( $row ) ) {
+			// The guest may already have paid in Venmo. Only the Venmo page can cancel this reservation.
+			$result = new \WP_Error( 'rh_keep', __( 'This reservation cannot be cancelled.', 'rentbyhosting' ) );
+		} else {
+			$result = $payment ? BookingEngine::cancel_unpaid( (int) $row['id'] ) : BookingEngine::discard_unpaid( (int) $row['id'] );
+		}
 		if ( is_wp_error( $result ) ) {
 			$result->add_data( array( 'status' => 400 ) );
 			return $result;
@@ -661,6 +695,7 @@ class Controller {
 				'amount_due'         => (float) $row['amount_due'],
 				'amount_paid'        => (float) $row['amount_paid'],
 				'currency'           => $row['currency'],
+				'gateway'            => (string) ( $row['gateway'] ?? '' ),
 			)
 		);
 	}

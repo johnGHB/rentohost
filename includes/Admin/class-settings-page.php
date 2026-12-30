@@ -338,6 +338,7 @@ class SettingsPage {
 						<td>
 							<input class="regular-text" name="rh[stripe_whsec]" value="<?php echo esc_attr( $s['stripe_whsec'] ); ?>" />
 							<p class="description"><?php echo esc_html( rest_url( 'rentbyhosting/v1/webhooks/stripe' ) ); ?></p>
+							<p class="description"><?php esc_html_e( 'Add this URL as a webhook in Stripe for the checkout.session.completed and checkout.session.async_payment_succeeded events, then paste its signing secret here. Without the secret, Stripe payments are confirmed only when the guest returns to this site.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
 					<tr>
@@ -370,6 +371,7 @@ class SettingsPage {
 						<td>
 							<input class="regular-text" name="rh[paypal_email]" value="<?php echo esc_attr( $s['paypal_email'] ); ?>" />
 							<p class="description"><?php echo esc_html( rest_url( 'rentbyhosting/v1/webhooks/paypal' ) ); ?></p>
+							<p class="description"><?php esc_html_e( 'PayPal payments are confirmed after PayPal notifies this URL. Make sure your firewall or security plugin allows PayPal to reach it.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
 					<tr>
@@ -398,7 +400,7 @@ class SettingsPage {
 						<th><?php esc_html_e( 'Venmo ID', 'rentbyhosting' ); ?></th>
 						<td>
 							<input class="regular-text" name="rh[venmo_id]" value="<?php echo esc_attr( $s['venmo_id'] ?? '' ); ?>" />
-							<p class="description"><?php esc_html_e( 'Venmo username guests should pay, such as rentbyhosting. Do not add .com. Pay Now (Venmo) is always shown at checkout. Guests see an error if this is blank. Checkout opens the Venmo payment website, then returns here to continue processing.', 'rentbyhosting' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Venmo username guests should pay, such as rentbyhosting. Do not add .com. Pay Now (Venmo) is always shown at checkout. Guests see an error if this is blank. Venmo does not report payments to this site, so these reservations stay pending and hold their dates. Confirm the reservation after the Venmo payment arrives, or cancel it if the guest did not pay.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
 					<tr>

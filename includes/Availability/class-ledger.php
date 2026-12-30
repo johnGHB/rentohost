@@ -363,6 +363,54 @@ class Ledger {
 	}
 
 	/**
+	 * Book every night of a stay, recreating nights whose hold expired.
+	 * Caller must be inside a transaction and roll back on failure.
+	 *
+	 * @param int      $unit_id        Unit ID.
+	 * @param string[] $nights         Night dates.
+	 * @param int      $reservation_id Reservation ID.
+	 * @param string   $token          Hold token.
+	 * @return bool False when another booking occupies a night.
+	 */
+	public static function book_stay( int $unit_id, array $nights, int $reservation_id, string $token ): bool {
+		global $wpdb;
+
+		if ( $unit_id <= 0 || empty( $nights ) ) {
+			return false;
+		}
+		$table    = Schema::table( 'ledger' );
+		$now      = current_time( 'mysql' );
+		$night_ph = implode( ',', array_fill( 0, count( $nights ), '%s' ) );
+		$rows     = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, stay_date, reservation_id, status, expires_at FROM {$table} WHERE unit_id = %d AND stay_date IN ({$night_ph}) FOR UPDATE",
+				array_merge( array( $unit_id ), $nights )
+			),
+			ARRAY_A
+		) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		$owned = array();
+		foreach ( $rows as $row ) {
+			if ( (int) $row['reservation_id'] === $reservation_id ) {
+				$owned[] = (string) $row['stay_date'];
+				continue;
+			}
+			if ( 'hold' === $row['status'] && ! empty( $row['expires_at'] ) && $row['expires_at'] <= $now ) {
+				$wpdb->delete( $table, array( 'id' => (int) $row['id'] ), array( '%d' ) );
+				continue;
+			}
+			return false;
+		}
+
+		$missing = array_values( array_diff( $nights, $owned ) );
+		if ( $missing && ! self::insert_nights( $unit_id, $missing, 'booked', 'direct', $reservation_id, null, $token ) ) {
+			return false;
+		}
+		self::confirm_hold( $reservation_id, $token );
+		return true;
+	}
+
+	/**
 	 * Release ledger rows for a reservation or expired holds.
 	 *
 	 * @param int $reservation_id Reservation ID.

@@ -21,13 +21,6 @@ class PayPal {
 	public const FEE_NAME = 'PayPal transaction fee';
 
 	/**
-	 * Register return handler.
-	 */
-	public static function register(): void {
-		add_action( 'init', array( __CLASS__, 'handle_return' ) );
-	}
-
-	/**
 	 * Configured PayPal transaction fee percent.
 	 *
 	 * @return float
@@ -271,85 +264,88 @@ class PayPal {
 	}
 
 	/**
-	 * Instant Payment Notification listener.
+	 * Instant Payment Notification listener. This is the only path that confirms a PayPal payment.
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public static function ipn( \WP_REST_Request $request ) {
-		$params = $request->get_body_params();
-		if ( empty( $params ) ) {
-			$params = $request->get_json_params();
+		$raw    = (string) $request->get_body();
+		$params = array();
+		if ( '' === $raw ) {
+			$raw = http_build_query( (array) $request->get_body_params(), '', '&' );
 		}
+		parse_str( $raw, $params );
 		if ( empty( $params ) ) {
-			parse_str( $request->get_body(), $params );
+			return new \WP_Error( 'rh_ipn', __( 'PayPal IPN verification failed.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
 
-		$verified = self::verify_ipn( $params );
+		$verified = self::verify_ipn( $raw );
+		if ( is_wp_error( $verified ) ) {
+			// A server error makes PayPal send the notification again later.
+			return new \WP_Error( 'rh_ipn', __( 'PayPal IPN verification is unavailable.', 'rentbyhosting' ), array( 'status' => 503 ) );
+		}
 		if ( ! $verified ) {
 			return new \WP_Error( 'rh_ipn', __( 'PayPal IPN verification failed.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
 
-		$status  = strtolower( sanitize_text_field( $params['payment_status'] ?? '' ) );
-		$code    = sanitize_text_field( $params['invoice'] ?? '' );
-		$id      = (int) ( $params['custom'] ?? 0 );
-		$txn     = sanitize_text_field( $params['txn_id'] ?? '' );
-		$receiver = sanitize_email( $params['receiver_email'] ?? '' );
-		$expected = (string) Settings::get( 'paypal_email', '' );
+		$field = static function ( string $key ) use ( $params ): string {
+			return isset( $params[ $key ] ) && is_scalar( $params[ $key ] ) ? sanitize_text_field( (string) $params[ $key ] ) : '';
+		};
 
-		if ( $expected && strcasecmp( $receiver, $expected ) !== 0 ) {
+		// receiver_email is the primary account email, which can differ from the email used at checkout.
+		$expected = strtolower( trim( (string) Settings::get( 'paypal_email', '' ) ) );
+		$payees   = array( strtolower( $field( 'receiver_email' ) ), strtolower( $field( 'business' ) ) );
+		if ( '' === $expected || ! in_array( $expected, $payees, true ) ) {
 			return new \WP_Error( 'rh_ipn_email', __( 'PayPal receiver mismatch.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
 
-		$row = $id ? Store::get( $id ) : ( $code ? Store::get_by_code( $code ) : null );
-		if ( ! $row ) {
+		$status = strtolower( $field( 'payment_status' ) );
+		$paid   = (float) $field( 'mc_gross' );
+		if ( ! in_array( $status, array( 'completed', 'processed' ), true ) || $paid <= 0 ) {
+			return rest_ensure_response( array( 'received' => true ) );
+		}
+
+		$code = $field( 'invoice' );
+		$id   = (int) $field( 'custom' );
+		$row  = $code ? Store::get_by_code( $code ) : null;
+		if ( ! $row || (int) $row['id'] !== $id ) {
 			return rest_ensure_response( array( 'ignored' => true ) );
 		}
 
-		if ( in_array( $status, array( 'completed', 'processed' ), true ) ) {
-			$paid = isset( $params['mc_gross'] ) ? (float) $params['mc_gross'] : (float) $row['amount_due'];
-			BookingEngine::confirm( (int) $row['id'], 'paypal', $txn, $paid );
+		if ( BookingEngine::awaits_payment( $row ) ) {
+			if ( Stripe::has_fee( $row ) || Venmo::has_fee( $row ) ) {
+				$row = self::apply_fee( $row );
+			}
+			BookingEngine::confirm_verified_payment( $row, 'paypal', $field( 'txn_id' ), $paid, $field( 'mc_currency' ) );
 		}
 
 		return rest_ensure_response( array( 'received' => true ) );
 	}
 
 	/**
-	 * Browser return from PayPal.
-	 */
-	public static function handle_return(): void {
-		if ( empty( $_GET['rh_pay'] ) || 'paypal' !== sanitize_key( wp_unslash( $_GET['rh_pay'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			return;
-		}
-		$code = sanitize_text_field( wp_unslash( $_GET['rh_code'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$row  = $code ? Store::get_by_code( $code ) : null;
-		if ( $row && 'pending' === $row['status'] ) {
-			BookingEngine::confirm( (int) $row['id'], 'paypal', (string) $row['gateway_ref'] );
-		}
-	}
-
-	/**
-	 * Post IPN payload back to PayPal for verification.
+	 * Post the IPN payload back to PayPal unchanged for verification.
 	 *
-	 * @param array $params IPN params.
-	 * @return bool
+	 * @param string $raw Raw IPN body.
+	 * @return bool|\WP_Error
 	 */
-	private static function verify_ipn( array $params ): bool {
-		if ( empty( $params ) ) {
-			return false;
-		}
+	private static function verify_ipn( string $raw ) {
 		$host = Settings::get( 'paypal_sandbox' ) ? 'https://ipnpb.sandbox.paypal.com/cgi-bin/webscr' : 'https://ipnpb.paypal.com/cgi-bin/webscr';
-		$body = array_merge( array( 'cmd' => '_notify-validate' ), $params );
 		$res  = wp_remote_post(
 			$host,
 			array(
-				'body'      => $body,
-				'timeout'   => 20,
-				'sslverify' => true,
+				'body'       => 'cmd=_notify-validate&' . $raw,
+				'headers'    => array( 'Content-Type' => 'application/x-www-form-urlencoded' ),
+				'user-agent' => 'RentByHosting-IPN-Verification',
+				'timeout'    => 20,
+				'sslverify'  => true,
 			)
 		);
 		if ( is_wp_error( $res ) ) {
-			return false;
+			return $res;
+		}
+		if ( (int) wp_remote_retrieve_response_code( $res ) >= 500 ) {
+			return new \WP_Error( 'rh_ipn', __( 'PayPal IPN verification is unavailable.', 'rentbyhosting' ) );
 		}
 		return 'VERIFIED' === strtoupper( trim( (string) wp_remote_retrieve_body( $res ) ) );
 	}

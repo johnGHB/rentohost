@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.180
+Stable tag: 1.3.181
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -65,6 +65,12 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.181 =
+* Confirm Stripe and PayPal reservations only after the payment provider verifies the payment, amount, and currency
+* Reject Stripe webhook notifications that are unsigned or arrive when no webhook signing secret is set
+* Keep Venmo reservations pending for manual confirmation and stop cancelling them when the guest goes Back
+* Block every night of a stay when confirming a reservation whose hold expired, and alert admins when a paid reservation cannot be confirmed
 
 = 1.3.180 =
 * Mark the reservation cancelled when the guest cancels payment on PayPal, Stripe, or Venmo so it stays on the Accounts page

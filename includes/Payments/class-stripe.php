@@ -139,7 +139,7 @@ class Stripe {
 				'rh_token'        => $reservation['hold_token'],
 			),
 			home_url( '/' )
-		);
+		) . '&rh_session={CHECKOUT_SESSION_ID}';
 		$cancel = BookingEngine::payment_cancel_url( $reservation );
 
 		$customer_id = self::ensure_customer( $reservation );
@@ -184,17 +184,17 @@ class Stripe {
 	}
 
 	/**
-	 * Stripe webhook receiver.
+	 * Stripe webhook receiver. Only signed events are accepted.
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public static function webhook( \WP_REST_Request $request ) {
-		$payload   = $request->get_body();
-		$sig_header = $request->get_header( 'stripe-signature' );
-		$secret    = (string) Settings::get( 'stripe_whsec', '' );
+		$payload    = (string) $request->get_body();
+		$sig_header = (string) $request->get_header( 'stripe-signature' );
+		$secret     = trim( (string) Settings::get( 'stripe_whsec', '' ) );
 
-		if ( $secret && $sig_header && ! self::verify_signature( $payload, $sig_header, $secret ) ) {
+		if ( '' === $secret || '' === $sig_header || ! self::verify_signature( $payload, $sig_header, $secret ) ) {
 			return new \WP_Error( 'rh_sig', __( 'Invalid Stripe signature.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
 
@@ -202,15 +202,11 @@ class Stripe {
 		$type  = $event['type'] ?? '';
 		$obj   = $event['data']['object'] ?? array();
 
-		if ( 'checkout.session.completed' === $type || 'payment_intent.succeeded' === $type ) {
-			$code = $obj['client_reference_id'] ?? ( $obj['metadata']['code'] ?? '' );
-			$row  = $code ? Store::get_by_code( sanitize_text_field( $code ) ) : null;
-			if ( ! $row && ! empty( $obj['id'] ) ) {
-				$row = Store::get_by_gateway_ref( sanitize_text_field( $obj['id'] ) );
-			}
-			if ( $row && 'confirmed' !== $row['status'] ) {
-				$paid = isset( $obj['amount_total'] ) ? ( (int) $obj['amount_total'] ) / 100 : (float) $row['amount_due'];
-				BookingEngine::confirm( (int) $row['id'], 'stripe', sanitize_text_field( $obj['id'] ?? '' ), $paid );
+		if ( in_array( $type, array( 'checkout.session.completed', 'checkout.session.async_payment_succeeded' ), true ) && is_array( $obj ) ) {
+			$code = sanitize_text_field( (string) ( $obj['client_reference_id'] ?? ( $obj['metadata']['code'] ?? '' ) ) );
+			$row  = $code ? Store::get_by_code( $code ) : null;
+			if ( $row ) {
+				self::settle_session( $row, $obj );
 			}
 		}
 
@@ -218,7 +214,7 @@ class Stripe {
 	}
 
 	/**
-	 * Browser return from Stripe Checkout.
+	 * Browser return from Stripe Checkout. Confirms only after Stripe reports the session paid.
 	 */
 	public static function handle_return(): void {
 		if ( empty( $_GET['rh_pay'] ) || 'stripe' !== sanitize_key( wp_unslash( $_GET['rh_pay'] ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -226,9 +222,51 @@ class Stripe {
 		}
 		$code = sanitize_text_field( wp_unslash( $_GET['rh_code'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$row  = $code ? Store::get_by_code( $code ) : null;
-		if ( $row && 'pending' === $row['status'] ) {
-			BookingEngine::confirm( (int) $row['id'], 'stripe', (string) $row['gateway_ref'] );
+		if ( ! $row || ! BookingEngine::awaits_payment( $row ) ) {
+			return;
 		}
+
+		$session_id = sanitize_text_field( wp_unslash( $_GET['rh_session'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( '' === $session_id && 'stripe' === (string) ( $row['gateway'] ?? '' ) ) {
+			$session_id = (string) ( $row['gateway_ref'] ?? '' );
+		}
+		if ( ! preg_match( '/^cs_[A-Za-z0-9_]+$/', $session_id ) ) {
+			return;
+		}
+
+		$session = self::request( 'GET', 'checkout/sessions/' . $session_id );
+		if ( ! is_wp_error( $session ) ) {
+			self::settle_session( $row, $session );
+		}
+	}
+
+	/**
+	 * Confirm a reservation when its Stripe Checkout session is paid.
+	 *
+	 * @param array $row     Reservation.
+	 * @param array $session Stripe Checkout session.
+	 */
+	private static function settle_session( array $row, array $session ): void {
+		$code = (string) ( $session['client_reference_id'] ?? ( $session['metadata']['code'] ?? '' ) );
+		if ( (string) $row['code'] !== $code || 'paid' !== ( $session['payment_status'] ?? '' ) || ! BookingEngine::awaits_payment( $row ) ) {
+			return;
+		}
+
+		$cents    = (int) ( $session['amount_total'] ?? 0 );
+		$currency = (string) ( $session['currency'] ?? '' );
+		$original = $session['currency_conversion'] ?? array();
+		if ( ! empty( $original['source_currency'] ) && isset( $original['amount_total'] ) ) {
+			$cents    = (int) $original['amount_total'];
+			$currency = (string) $original['source_currency'];
+		}
+		if ( $cents <= 0 ) {
+			return;
+		}
+
+		if ( PayPal::has_fee( $row ) || Venmo::has_fee( $row ) ) {
+			$row = self::apply_fee( $row );
+		}
+		BookingEngine::confirm_verified_payment( $row, 'stripe', sanitize_text_field( (string) ( $session['id'] ?? '' ) ), $cents / 100, $currency, max( 0.5, (float) $row['amount_due'] ) );
 	}
 
 	/**
@@ -393,14 +431,19 @@ class Stripe {
 			}
 		}
 		$timestamp = $parts['t'][0] ?? '';
-		$v1        = $parts['v1'][0] ?? '';
-		if ( '' === $timestamp || '' === $v1 ) {
+		$v1        = $parts['v1'] ?? array();
+		if ( '' === $timestamp || ! $v1 ) {
 			return false;
 		}
 		if ( abs( time() - (int) $timestamp ) > 300 ) {
 			return false;
 		}
 		$expected = hash_hmac( 'sha256', $timestamp . '.' . $payload, $secret );
-		return hash_equals( $expected, $v1 );
+		foreach ( $v1 as $signature ) {
+			if ( hash_equals( $expected, $signature ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 }

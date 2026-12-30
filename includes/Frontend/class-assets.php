@@ -60,7 +60,6 @@ class Assets {
 				has_shortcode( $post->post_content, 'rbh_search' )
 				|| has_shortcode( $post->post_content, 'rbh_account' )
 				|| has_shortcode( $post->post_content, 'rbh_reviews' )
-				|| has_shortcode( $post->post_content, 'rbh_comments' )
 				|| has_shortcode( $post->post_content, 'rbh_posts' )
 				|| has_shortcode( $post->post_content, 'rbh_postshow' )
 				|| has_shortcode( $post->post_content, 'rbh_2units' )

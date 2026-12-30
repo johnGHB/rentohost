@@ -27,8 +27,7 @@ RentByHosting manages each condo unit as a bookable listing.
 * Two-way iCal channel manager with a calendar color for each inbound feed, defaulting to pink
 * Stripe Checkout, PayPal Standard, Venmo, and Zelle
 * Guest account shortcode `[rbh_account]` with login, registration, WordPress users, and reservation cancellation
-* Guest comments shortcode `[rbh_reviews]` for listing approved guest comments and reviews on a page
-* Guest comments shortcode `[rbh_comments]` for posting comments and reviews that are saved in the WordPress Comments list
+* Guest reviews shortcode `[rbh_reviews]` for posting reviews saved in the WordPress Comments list and showing approved reviews. Use `[rbh_reviews form="no"]` to show the list without the form
 * Post shortcodes `[rbh_posts]` and `[rbh_postshow]` for creating posts and showing published posts from the WordPress Posts list
 * Condo unit shortcode `[rbh_2units]` for a two-column homepage-style grid of picture links and captions
 * Text and image shortcodes `[rbh_text_image]` and `[rbh_image_text]` for homepage-style two-column text and image blocks, with media library image selection
@@ -65,6 +64,10 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.186 =
+* Rename [rbh_comments] to [rbh_reviews], with form="no" to show only the review list
+* Update the review form labels to Add a Review, Review, Post Review, and Guest Reviews
 
 = 1.3.185 =
 * Show the average star rating from guest comments next to the condo unit title

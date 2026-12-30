@@ -67,10 +67,15 @@ class Comments {
 				'count' => 0,
 				'id'    => 0,
 				'title' => '',
+				'form'  => 'yes',
 			),
 			is_array( $atts ) ? $atts : array(),
-			'rbh_comments'
+			'rbh_reviews'
 		);
+
+		if ( in_array( strtolower( trim( (string) $atts['form'] ) ), array( 'no', 'false', '0', 'off' ), true ) ) {
+			return Reviews::render( $atts );
+		}
 
 		Assets::enqueue();
 

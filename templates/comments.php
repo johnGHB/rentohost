@@ -25,7 +25,7 @@ defined( 'ABSPATH' ) || exit;
 	<?php endif; ?>
 
 	<form class="rh-comment-form" method="post" action="<?php echo esc_url( $page_url ); ?>">
-		<h3><?php esc_html_e( 'Add a comment or review', 'rentbyhosting' ); ?></h3>
+		<h3><?php esc_html_e( 'Add a Review', 'rentbyhosting' ); ?></h3>
 		<p class="rh-muted"><?php esc_html_e( 'Please keep your comments focused on your short term rental experience.', 'rentbyhosting' ); ?></p>
 		<input type="hidden" name="rh_comment_action" value="submit" />
 		<?php wp_nonce_field( 'rh_comment', 'rh_comment_nonce' ); ?>
@@ -79,17 +79,17 @@ defined( 'ABSPATH' ) || exit;
 		</div>
 
 		<div class="rh-field">
-			<label for="rh-comment-content"><?php esc_html_e( 'Comment', 'rentbyhosting' ); ?></label>
+			<label for="rh-comment-content"><?php esc_html_e( 'Review', 'rentbyhosting' ); ?></label>
 			<textarea id="rh-comment-content" name="rh_comment_content" rows="5" required></textarea>
 		</div>
 
 		<div class="rh-actions">
-			<button type="submit" class="rh-btn rh-btn-primary"><?php esc_html_e( 'Post comment', 'rentbyhosting' ); ?></button>
+			<button type="submit" class="rh-btn rh-btn-primary"><?php esc_html_e( 'Post Review', 'rentbyhosting' ); ?></button>
 		</div>
 	</form>
 
 	<div class="rh-comments-list">
-		<h3><?php esc_html_e( 'Guest comments', 'rentbyhosting' ); ?></h3>
+		<h3><?php esc_html_e( 'Guest Reviews', 'rentbyhosting' ); ?></h3>
 		<?php include RENTBYHOSTING_PATH . 'templates/review-list.php'; ?>
 	</div>
 </div>

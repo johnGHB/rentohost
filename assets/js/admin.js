@@ -1,6 +1,23 @@
 (function ($) {
 	'use strict';
 	$(function () {
+		var $promoPeriod = $('.rh-promotion-period');
+		var $promoRestart = $('.rh-promotion-restart');
+		var savedPromoPeriod = $promoPeriod.val();
+		function syncPromotionDates() {
+			var option = $promoPeriod.find('option:selected');
+			var samePeriod = $promoPeriod.val() === savedPromoPeriod;
+			var prefix = samePeriod && $promoRestart.find('input').is(':checked') ? 'data-fresh-' : 'data-';
+			$promoRestart.prop('hidden', !samePeriod);
+			$('.rh-promotion-dates').prop('hidden', !option.attr(prefix + 'start'));
+			$('.rh-promotion-start').text(option.attr(prefix + 'start'));
+			$('.rh-promotion-end').text(option.attr(prefix + 'end'));
+		}
+		if ($promoPeriod.length) {
+			$promoPeriod.add($promoRestart.find('input')).on('change', syncPromotionDates);
+			syncPromotionDates();
+		}
+
 		function legacyCopy(text) {
 			var field = document.createElement('textarea');
 			var copied = false;

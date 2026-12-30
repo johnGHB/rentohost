@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.166
+Stable tag: 1.3.170
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -65,6 +65,18 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.170 =
+* Add a None option to the Settings Special Promotion Time Period list to turn off the promotion
+
+= 1.3.169 =
+* Add 1 Day, 2 Days, and 3 Days options to the Settings Special Promotion Time Period list
+
+= 1.3.168 =
+* Add 1 Week and 2 Weeks options to the Settings Special Promotion Time Period list
+
+= 1.3.167 =
+* Add a Time Period and start date to the Settings Special Promotion so it applies only during that period
 
 = 1.3.166 =
 * Limit Channel Manager calendar exports to confirmed reservations made in RentByHosting

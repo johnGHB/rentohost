@@ -10,6 +10,7 @@ namespace RentByHosting\Admin;
 defined( 'ABSPATH' ) || exit;
 
 use RentByHosting\Frontend\Messages;
+use RentByHosting\Pricing\Promotion;
 use RentByHosting\Settings;
 use RentByHosting\Support\Dates;
 
@@ -83,6 +84,8 @@ class SettingsPage {
 		$current['venmo_fee_percent']            = self::snap_fee_percent( $current['venmo_fee_percent'] ?? 3 );
 		$current['promotion_percent'] = max( 0, min( 100, (int) ( $current['promotion_percent'] ?? 0 ) ) );
 		$current['promotion_message'] = sanitize_text_field( (string) ( $current['promotion_message'] ?? '' ) );
+		$current['promotion_period']  = Promotion::sanitize_period( $posted['promotion_period'] ?? ( $current['promotion_period'] ?? Promotion::DEFAULT_PERIOD ) );
+		$current['promotion_start']   = Promotion::resolve_start( $previous, $current, ! empty( $posted['promotion_restart'] ) );
 		$current['min_nights'] = max( 1, (int) ( $current['min_nights'] ?? 1 ) );
 		$current['max_nights'] = max( 0, (int) ( $current['max_nights'] ?? 180 ) );
 		$current['max_reservation_time'] = Dates::sanitize_reservation_time( (string) ( $posted['max_reservation_time'] ?? ( $current['max_reservation_time'] ?? '1y' ) ) );
@@ -173,15 +176,49 @@ class SettingsPage {
 					<tr>
 						<th><?php esc_html_e( 'Special Promotion', 'rentbyhosting' ); ?></th>
 						<td>
+							<?php
+							$promo_period = Promotion::sanitize_period( $s['promotion_period'] ?? '' );
+							$promo_start  = Promotion::resolve_start( $s, $s );
+							$promo_ended  = Promotion::has_ended( $promo_period, $promo_start );
+							$promo_start  = '' !== $promo_start ? $promo_start : Promotion::new_start( $promo_period );
+							?>
 							<span class="rh-promotion-fields">
-								<select name="rh[promotion_percent]">
+								<select name="rh[promotion_percent]" aria-label="<?php esc_attr_e( 'Promotion percent', 'rentbyhosting' ); ?>">
 									<?php for ( $percent = 0; $percent <= 100; $percent++ ) : ?>
 										<option value="<?php echo esc_attr( (string) $percent ); ?>" <?php selected( (int) ( $s['promotion_percent'] ?? 0 ), $percent ); ?>><?php echo esc_html( $percent . '%' ); ?></option>
 									<?php endfor; ?>
 								</select>
+								<label class="rh-promotion-field">
+									<span><?php esc_html_e( 'Time Period', 'rentbyhosting' ); ?></span>
+									<select class="rh-promotion-period" name="rh[promotion_period]">
+										<?php foreach ( Promotion::choices() as $value => $label ) : ?>
+											<?php
+											$option_start = Promotion::resolve_start(
+												$s,
+												array(
+													'promotion_percent' => 1,
+													'promotion_period'  => $value,
+												)
+											);
+											$fresh_start  = Promotion::new_start( $value );
+											?>
+											<option value="<?php echo esc_attr( $value ); ?>" data-start="<?php echo esc_attr( $option_start ); ?>" data-end="<?php echo esc_attr( Promotion::end_date( $value, $option_start ) ); ?>" data-fresh-start="<?php echo esc_attr( $fresh_start ); ?>" data-fresh-end="<?php echo esc_attr( Promotion::end_date( $value, $fresh_start ) ); ?>" <?php selected( $promo_period, $value ); ?>><?php echo esc_html( $label ); ?></option>
+										<?php endforeach; ?>
+									</select>
+								</label>
+								<span class="rh-promotion-field rh-promotion-dates" <?php echo '' === $promo_start ? 'hidden' : ''; ?>>
+									<span><?php esc_html_e( 'Start date', 'rentbyhosting' ); ?></span>
+									<span class="rh-coupon-start-date rh-promotion-start"><?php echo esc_html( $promo_start ); ?></span>
+								</span>
 								<input class="regular-text" type="text" name="rh[promotion_message]" value="<?php echo esc_attr( (string) ( $s['promotion_message'] ?? '' ) ); ?>" placeholder="<?php esc_attr_e( 'Promo message', 'rentbyhosting' ); ?>" />
 							</span>
-							<p class="description"><?php esc_html_e( 'The percent discounts the stay subtotal at checkout. The message is shown by the [rbh_promotion] shortcode only when it is not blank.', 'rentbyhosting' ); ?></p>
+							<p class="description rh-promotion-dates" <?php echo '' === $promo_start ? 'hidden' : ''; ?>><?php esc_html_e( 'Last day of this promotion:', 'rentbyhosting' ); ?> <span class="rh-promotion-end"><?php echo esc_html( Promotion::end_date( $promo_period, $promo_start ) ); ?></span></p>
+							<?php if ( $promo_ended ) : ?>
+								<p class="rh-promotion-restart">
+									<label><input type="checkbox" name="rh[promotion_restart]" value="1" /> <?php esc_html_e( 'This promotion has ended. Restart it when saving.', 'rentbyhosting' ); ?></label>
+								</p>
+							<?php endif; ?>
+							<p class="description"><?php esc_html_e( 'The percent discounts the stay subtotal at checkout for bookings made during the Time Period. The message is shown by the [rbh_promotion] shortcode during that period only when it is not blank. Choosing a different Time Period sets a new start date. Choose None to turn off the discount and the banner.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
 					<tr>

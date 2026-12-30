@@ -66,6 +66,7 @@ class Installer {
 		self::migrate_venmo_fee_default();
 		self::migrate_max_nights_default();
 		\RentByHosting\Channel\Importer::migrate_default_color();
+		\RentByHosting\Pricing\Promotion::migrate_start();
 	}
 
 	/**
@@ -343,6 +344,8 @@ class Installer {
 			'message_thread_retention' => '1y',
 			'promotion_percent'      => 0,
 			'promotion_message'      => '',
+			'promotion_period'       => '1m',
+			'promotion_start'        => '',
 			'min_nights'             => 1,
 			'max_nights'             => 180,
 			'max_nights_default_ready' => 1,

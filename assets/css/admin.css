@@ -368,6 +368,16 @@
 .rh-admin .rh-promotion-fields select {
 	min-width: 5.5em;
 }
+.rh-admin .rh-promotion-field {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+	white-space: nowrap;
+}
+.rh-admin .rh-promotion-dates[hidden] {
+	display: none;
+}
 .rh-admin .rh-promotion-fields input[type="text"] {
 	min-width: min(100%, 22rem);
 }

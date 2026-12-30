@@ -96,7 +96,7 @@ class Engine {
 			return $coupon;
 		}
 		$discount         = $coupon ? (float) $coupon['discount'] : 0.0;
-		$promo_percent    = Settings::promotion_percent();
+		$promo_percent    = Promotion::active_percent();
 		$promo_discount   = $promo_percent > 0 ? round( $subtotal * ( $promo_percent / 100 ), 2 ) : 0.0;
 		$stay             = round( $subtotal, 2 );
 		if ( $promo_discount + $discount > $stay ) {

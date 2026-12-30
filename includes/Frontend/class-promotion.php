@@ -23,7 +23,7 @@ class Promotion {
 	 */
 	public static function render(): string {
 		$message = Settings::promotion_message();
-		if ( '' === $message ) {
+		if ( '' === $message || ! \RentByHosting\Pricing\Promotion::is_active() ) {
 			return '';
 		}
 

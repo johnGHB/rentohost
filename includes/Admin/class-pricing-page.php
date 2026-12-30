@@ -144,7 +144,7 @@ class PricingPage {
 
 				<div id="rh-pricing-calendar" class="rh-calendar rh-pricing-calendar" data-accommodation="<?php echo (int) $aid; ?>"></div>
 
-				<h2><?php echo $editing ? esc_html__( 'Edit rule', 'rentbyhosting' ) : esc_html__( 'Add rule', 'rentbyhosting' ); ?></h2>
+				<h2><?php echo $editing ? esc_html__( 'Edit rule', 'rentbyhosting' ) : esc_html__( 'Add Rule', 'rentbyhosting' ); ?></h2>
 				<form method="post" class="rh-form-grid rh-pricing-form" id="rh-pricing-rule-form">
 					<?php wp_nonce_field( 'rh_pricing' ); ?>
 					<input type="hidden" name="rh_pricing_action" value="<?php echo $editing ? 'update' : 'add'; ?>" />
@@ -221,7 +221,7 @@ class PricingPage {
 					</p>
 				</form>
 
-				<h2><?php esc_html_e( 'Existing rules', 'rentbyhosting' ); ?></h2>
+				<h2><?php esc_html_e( 'Existing Rules', 'rentbyhosting' ); ?></h2>
 				<table class="widefat striped">
 					<thead>
 						<tr>

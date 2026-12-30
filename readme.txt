@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.172
+Stable tag: 1.3.179
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -65,6 +65,27 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.179 =
+* Capitalize the Recent Reservations heading on the Dashboard screen
+
+= 1.3.178 =
+* Capitalize the Set Price heading on the Month Calendar screen
+
+= 1.3.177 =
+* Capitalize the Add Rule and Existing Rules headings on the Pricing screen
+
+= 1.3.176 =
+* Capitalize the Add Fee heading and button on the Fees & Add-ons screen
+
+= 1.3.175 =
+* Capitalize the Default Return (%) label on the Cancellation screen
+
+= 1.3.174 =
+* Capitalize the Outbound Export Links and Inbound Feeds headings in Channel Manager
+
+= 1.3.173 =
+* Capitalize the first letter of every word in Settings labels and section headings
 
 = 1.3.172 =
 * Prevent the same media file from being added more than once to a condo unit gallery

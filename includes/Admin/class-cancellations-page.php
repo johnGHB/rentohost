@@ -58,7 +58,7 @@ class CancellationsPage {
 				<p class="description"><?php esc_html_e( 'Guests can cancel their reservations from My Account before check-in. After check-in, only an administrator can cancel. A rule can return a percent if cancelled within a period, or if cancelled prior to that period. If more than one rule matches, the rule with the shortest period is used. Fees, including damage protection, and taxes are included in the cancellation amount before check-in. After check-in, fees and taxes are left out of the refund. Administrators can override the return percent on the reservation.', 'rentbyhosting' ); ?></p>
 				<table class="form-table">
 					<tr>
-						<th><?php esc_html_e( 'Default return (%)', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Default Return (%)', 'rentbyhosting' ); ?></th>
 						<td>
 							<input type="number" step="1" min="0" max="100" name="rh[cancellation_default_percent]" value="<?php echo esc_attr( (string) ( $s['cancellation_default_percent'] ?? 0 ) ); ?>" />
 							<p class="description"><?php esc_html_e( 'Used when no cancellation rule matches.', 'rentbyhosting' ); ?></p>

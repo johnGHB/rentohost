@@ -135,18 +135,18 @@ class SettingsPage {
 				<?php wp_nonce_field( 'rh_save_settings' ); ?>
 				<input type="hidden" name="rh_save_settings" value="1" />
 
-				<h2><?php esc_html_e( 'Property defaults', 'rentbyhosting' ); ?></h2>
+				<h2><?php esc_html_e( 'Property Defaults', 'rentbyhosting' ); ?></h2>
 				<table class="form-table">
 					<tr>
-						<th><?php esc_html_e( 'Currency code', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Currency Code', 'rentbyhosting' ); ?></th>
 						<td><input name="rh[currency]" value="<?php echo esc_attr( $s['currency'] ); ?>" /></td>
 					</tr>
 					<tr>
-						<th><?php esc_html_e( 'Currency symbol', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Currency Symbol', 'rentbyhosting' ); ?></th>
 						<td><input name="rh[currency_symbol]" value="<?php echo esc_attr( $s['currency_symbol'] ); ?>" /></td>
 					</tr>
 					<tr>
-						<th><?php esc_html_e( 'Symbol position', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Symbol Position', 'rentbyhosting' ); ?></th>
 						<td>
 							<select name="rh[currency_position]">
 								<option value="before" <?php selected( $s['currency_position'], 'before' ); ?>><?php esc_html_e( 'Before amount', 'rentbyhosting' ); ?></option>
@@ -155,7 +155,7 @@ class SettingsPage {
 						</td>
 					</tr>
 					<tr>
-						<th><?php esc_html_e( 'Check-in / Check-out', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Check-In / Check-Out', 'rentbyhosting' ); ?></th>
 						<td>
 							<input type="time" name="rh[check_in_time]" value="<?php echo esc_attr( $s['check_in_time'] ); ?>" />
 							<input type="time" name="rh[check_out_time]" value="<?php echo esc_attr( $s['check_out_time'] ); ?>" />
@@ -163,14 +163,14 @@ class SettingsPage {
 						</td>
 					</tr>
 					<tr>
-						<th><?php esc_html_e( 'Base tax (%)', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Base Tax (%)', 'rentbyhosting' ); ?></th>
 						<td>
 							<input type="number" step="1" min="0" max="100" name="rh[tax_rate]" value="<?php echo esc_attr( $s['tax_rate'] ); ?>" />
 							<p class="description"><?php esc_html_e( 'Applied to every reservation. Set to 0 to skip the base tax. State, county, and city rates from the Taxes screen are added on top when they are set.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
 					<tr>
-						<th><?php esc_html_e( 'Default minimum nights', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Default Minimum Nights', 'rentbyhosting' ); ?></th>
 						<td><input type="number" min="1" step="1" name="rh[min_nights]" value="<?php echo esc_attr( $s['min_nights'] ); ?>" /></td>
 					</tr>
 					<tr>
@@ -183,7 +183,7 @@ class SettingsPage {
 							$promo_start  = '' !== $promo_start ? $promo_start : Promotion::new_start( $promo_period );
 							?>
 							<span class="rh-promotion-fields">
-								<select name="rh[promotion_percent]" aria-label="<?php esc_attr_e( 'Promotion percent', 'rentbyhosting' ); ?>">
+								<select name="rh[promotion_percent]" aria-label="<?php esc_attr_e( 'Promotion Percent', 'rentbyhosting' ); ?>">
 									<?php for ( $percent = 0; $percent <= 100; $percent++ ) : ?>
 										<option value="<?php echo esc_attr( (string) $percent ); ?>" <?php selected( (int) ( $s['promotion_percent'] ?? 0 ), $percent ); ?>><?php echo esc_html( $percent . '%' ); ?></option>
 									<?php endfor; ?>
@@ -207,15 +207,15 @@ class SettingsPage {
 									</select>
 								</label>
 								<span class="rh-promotion-field rh-promotion-dates" <?php echo '' === $promo_start ? 'hidden' : ''; ?>>
-									<span><?php esc_html_e( 'Start date', 'rentbyhosting' ); ?></span>
+									<span><?php esc_html_e( 'Start Date', 'rentbyhosting' ); ?></span>
 									<span class="rh-coupon-start-date rh-promotion-start"><?php echo esc_html( $promo_start ); ?></span>
 								</span>
-								<input class="regular-text" type="text" name="rh[promotion_message]" value="<?php echo esc_attr( (string) ( $s['promotion_message'] ?? '' ) ); ?>" placeholder="<?php esc_attr_e( 'Promo message', 'rentbyhosting' ); ?>" />
+								<input class="regular-text" type="text" name="rh[promotion_message]" value="<?php echo esc_attr( (string) ( $s['promotion_message'] ?? '' ) ); ?>" placeholder="<?php esc_attr_e( 'Promo Message', 'rentbyhosting' ); ?>" />
 							</span>
-							<p class="description rh-promotion-dates" <?php echo '' === $promo_start ? 'hidden' : ''; ?>><?php esc_html_e( 'Last day of this promotion:', 'rentbyhosting' ); ?> <span class="rh-promotion-end"><?php echo esc_html( Promotion::end_date( $promo_period, $promo_start ) ); ?></span></p>
+							<p class="description rh-promotion-dates" <?php echo '' === $promo_start ? 'hidden' : ''; ?>><?php esc_html_e( 'Last Day Of This Promotion:', 'rentbyhosting' ); ?> <span class="rh-promotion-end"><?php echo esc_html( Promotion::end_date( $promo_period, $promo_start ) ); ?></span></p>
 							<?php if ( $promo_ended ) : ?>
 								<p class="rh-promotion-restart">
-									<label><input type="checkbox" name="rh[promotion_restart]" value="1" /> <?php esc_html_e( 'This promotion has ended. Restart it when saving.', 'rentbyhosting' ); ?></label>
+									<label><input type="checkbox" name="rh[promotion_restart]" value="1" /> <?php esc_html_e( 'This Promotion Has Ended. Restart It When Saving.', 'rentbyhosting' ); ?></label>
 								</p>
 							<?php endif; ?>
 							<p class="description"><?php esc_html_e( 'The percent discounts the stay subtotal at checkout for bookings made during the Time Period. The message is shown by the [rbh_promotion] shortcode during that period only when it is not blank. Choosing a different Time Period sets a new start date. Choose None to turn off the discount and the banner.', 'rentbyhosting' ); ?></p>
@@ -240,18 +240,18 @@ class SettingsPage {
 						</td>
 					</tr>
 					<tr>
-						<th><?php esc_html_e( 'Inventory hold (minutes)', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Inventory Hold (Minutes)', 'rentbyhosting' ); ?></th>
 						<td><input type="number" min="5" step="1" name="rh[hold_minutes]" value="<?php echo esc_attr( $s['hold_minutes'] ); ?>" /></td>
 					</tr>
 					<tr>
-						<th><label for="rh-unconfirmed-days"><?php esc_html_e( 'Unconfirmed account days', 'rentbyhosting' ); ?></label></th>
+						<th><label for="rh-unconfirmed-days"><?php esc_html_e( 'Unconfirmed Account Days', 'rentbyhosting' ); ?></label></th>
 						<td>
 							<input type="number" min="1" max="365" step="1" id="rh-unconfirmed-days" name="rh[unconfirmed_account_days]" value="<?php echo esc_attr( (string) ( $s['unconfirmed_account_days'] ?? 3 ) ); ?>" />
 							<p class="description"><?php esc_html_e( 'Delete an unconfirmed guest account this many days after it is created. Default is 3 days.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
 					<tr>
-						<th><label for="rh-message-thread-retention"><?php esc_html_e( 'Delete old message threads', 'rentbyhosting' ); ?></label></th>
+						<th><label for="rh-message-thread-retention"><?php esc_html_e( 'Delete Old Message Threads', 'rentbyhosting' ); ?></label></th>
 						<td>
 							<select id="rh-message-thread-retention" name="rh[message_thread_retention]">
 								<?php foreach ( Messages::thread_retention_choices() as $value => $label ) : ?>
@@ -262,7 +262,7 @@ class SettingsPage {
 						</td>
 					</tr>
 					<tr>
-						<th><?php esc_html_e( 'Calendar color', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Calendar Color', 'rentbyhosting' ); ?></th>
 						<td>
 							<input type="color" name="rh[reservation_color]" value="<?php echo esc_attr( Settings::reservation_color() ); ?>" />
 							<p class="description"><?php esc_html_e( 'Used on the calendar for reservations made in this RentByHosting application.', 'rentbyhosting' ); ?></p>
@@ -270,10 +270,10 @@ class SettingsPage {
 					</tr>
 				</table>
 
-				<h2><?php esc_html_e( 'Payment policy', 'rentbyhosting' ); ?></h2>
+				<h2><?php esc_html_e( 'Payment Policy', 'rentbyhosting' ); ?></h2>
 				<table class="form-table">
 					<tr>
-						<th><?php esc_html_e( 'Collection mode', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Collection Mode', 'rentbyhosting' ); ?></th>
 						<td>
 							<select name="rh[payment_policy]">
 								<option value="full" <?php selected( $s['payment_policy'], 'full' ); ?>><?php esc_html_e( '100% full payment', 'rentbyhosting' ); ?></option>
@@ -284,27 +284,27 @@ class SettingsPage {
 						</td>
 					</tr>
 					<tr>
-						<th><?php esc_html_e( 'Fixed deposit amount', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Fixed Deposit Amount', 'rentbyhosting' ); ?></th>
 						<td><input type="number" step="1" min="0" name="rh[deposit_amount]" value="<?php echo esc_attr( $s['deposit_amount'] ); ?>" /></td>
 					</tr>
 					<tr>
-						<th><?php esc_html_e( 'Deposit percent', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Deposit Percent', 'rentbyhosting' ); ?></th>
 						<td><input type="number" step="1" min="0" max="100" name="rh[deposit_percent]" value="<?php echo esc_attr( $s['deposit_percent'] ); ?>" /></td>
 					</tr>
 				</table>
 
-				<h2><?php esc_html_e( 'Damage protection', 'rentbyhosting' ); ?></h2>
+				<h2><?php esc_html_e( 'Damage Protection', 'rentbyhosting' ); ?></h2>
 				<p class="description"><?php esc_html_e( 'The damage protection fee is added to every checkout when it is greater than 0. Coverage is the amount protected. The same cancellation policy applies to this fee as to other fees.', 'rentbyhosting' ); ?></p>
 				<table class="form-table">
 					<tr>
-						<th><?php esc_html_e( 'Damage protection fee', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Damage Protection Fee', 'rentbyhosting' ); ?></th>
 						<td>
 							<input type="number" step="1" min="0" name="rh[damage_protection_fee]" value="<?php echo esc_attr( (string) ( $s['damage_protection_fee'] ?? 49 ) ); ?>" />
 							<p class="description"><?php esc_html_e( 'Fixed amount charged per stay. Set to 0 to skip damage protection.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
 					<tr>
-						<th><?php esc_html_e( 'Coverage amount', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Coverage Amount', 'rentbyhosting' ); ?></th>
 						<td>
 							<input type="number" step="1" min="0" name="rh[damage_protection_coverage]" value="<?php echo esc_attr( (string) ( $s['damage_protection_coverage'] ?? 1000 ) ); ?>" />
 							<p class="description"><?php esc_html_e( 'Shown at checkout as the damage protection coverage.', 'rentbyhosting' ); ?></p>
@@ -322,26 +322,26 @@ class SettingsPage {
 						</td>
 					</tr>
 					<tr>
-						<th><?php esc_html_e( 'Test mode', 'rentbyhosting' ); ?></th>
-						<td><label><input type="checkbox" name="rh[stripe_test_mode]" value="1" <?php checked( $s['stripe_test_mode'] ); ?> /> <?php esc_html_e( 'Use test keys', 'rentbyhosting' ); ?></label></td>
+						<th><?php esc_html_e( 'Test Mode', 'rentbyhosting' ); ?></th>
+						<td><label><input type="checkbox" name="rh[stripe_test_mode]" value="1" <?php checked( $s['stripe_test_mode'] ); ?> /> <?php esc_html_e( 'Use Test Keys', 'rentbyhosting' ); ?></label></td>
 					</tr>
 					<tr>
-						<th><?php esc_html_e( 'Publishable key', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Publishable Key', 'rentbyhosting' ); ?></th>
 						<td><input class="regular-text" name="rh[stripe_pk]" value="<?php echo esc_attr( $s['stripe_pk'] ); ?>" /></td>
 					</tr>
 					<tr>
-						<th><?php esc_html_e( 'Secret key', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Secret Key', 'rentbyhosting' ); ?></th>
 						<td><input class="regular-text" name="rh[stripe_sk]" value="<?php echo esc_attr( $s['stripe_sk'] ); ?>" /></td>
 					</tr>
 					<tr>
-						<th><?php esc_html_e( 'Webhook signing secret', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Webhook Signing Secret', 'rentbyhosting' ); ?></th>
 						<td>
 							<input class="regular-text" name="rh[stripe_whsec]" value="<?php echo esc_attr( $s['stripe_whsec'] ); ?>" />
 							<p class="description"><?php echo esc_html( rest_url( 'rentbyhosting/v1/webhooks/stripe' ) ); ?></p>
 						</td>
 					</tr>
 					<tr>
-						<th><?php esc_html_e( 'Stripe transaction fee (%)', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Stripe Transaction Fee (%)', 'rentbyhosting' ); ?></th>
 						<td>
 							<input type="number" step="0.5" min="0" max="100" name="rh[stripe_fee_percent]" value="<?php echo esc_attr( self::format_fee_percent( $s['stripe_fee_percent'] ?? 3 ) ); ?>" />
 							<p class="description"><?php esc_html_e( 'Added to the reservation total after the guest chooses Stripe at checkout. Default is 3%.', 'rentbyhosting' ); ?></p>
@@ -361,19 +361,19 @@ class SettingsPage {
 					<tr>
 						<th><?php esc_html_e( 'Sandbox', 'rentbyhosting' ); ?></th>
 						<td>
-							<label><input type="checkbox" name="rh[paypal_sandbox]" value="1" <?php checked( $s['paypal_sandbox'] ); ?> /> <?php esc_html_e( 'Use PayPal sandbox', 'rentbyhosting' ); ?></label>
+							<label><input type="checkbox" name="rh[paypal_sandbox]" value="1" <?php checked( $s['paypal_sandbox'] ); ?> /> <?php esc_html_e( 'Use PayPal Sandbox', 'rentbyhosting' ); ?></label>
 							<p class="description"><?php esc_html_e( 'Unchecked by default so checkout uses live PayPal. Check this only when the PayPal email is a sandbox business account.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
 					<tr>
-						<th><?php esc_html_e( 'PayPal email', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'PayPal Email', 'rentbyhosting' ); ?></th>
 						<td>
 							<input class="regular-text" name="rh[paypal_email]" value="<?php echo esc_attr( $s['paypal_email'] ); ?>" />
 							<p class="description"><?php echo esc_html( rest_url( 'rentbyhosting/v1/webhooks/paypal' ) ); ?></p>
 						</td>
 					</tr>
 					<tr>
-						<th><?php esc_html_e( 'PayPal transaction fee (%)', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'PayPal Transaction Fee (%)', 'rentbyhosting' ); ?></th>
 						<td>
 							<input type="number" step="0.5" min="0" max="100" name="rh[paypal_fee_percent]" value="<?php echo esc_attr( self::format_fee_percent( $s['paypal_fee_percent'] ?? 3 ) ); ?>" />
 							<p class="description"><?php esc_html_e( 'Added to the reservation total after the guest chooses PayPal at checkout. Default is 3%.', 'rentbyhosting' ); ?></p>
@@ -384,7 +384,7 @@ class SettingsPage {
 				<h2><?php esc_html_e( 'Zelle', 'rentbyhosting' ); ?></h2>
 				<table class="form-table">
 					<tr>
-						<th><?php esc_html_e( 'Zelle identity', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Zelle Identity', 'rentbyhosting' ); ?></th>
 						<td>
 							<input class="regular-text" name="rh[zelle_identity]" value="<?php echo esc_attr( $s['zelle_identity'] ?? '' ); ?>" />
 							<p class="description"><?php esc_html_e( 'Email or phone number guests should send Zelle payments to. Pay now (Zelle) is always shown at checkout. Guests see an error if this is blank. Confirm the reservation after the Zelle payment arrives.', 'rentbyhosting' ); ?></p>
@@ -402,7 +402,7 @@ class SettingsPage {
 						</td>
 					</tr>
 					<tr>
-						<th><?php esc_html_e( 'Venmo transaction fee (%)', 'rentbyhosting' ); ?></th>
+						<th><?php esc_html_e( 'Venmo Transaction Fee (%)', 'rentbyhosting' ); ?></th>
 						<td>
 							<input type="number" step="0.5" min="0" max="100" name="rh[venmo_fee_percent]" value="<?php echo esc_attr( self::format_fee_percent( $s['venmo_fee_percent'] ?? 3 ) ); ?>" />
 							<p class="description"><?php esc_html_e( 'Added to the reservation total after the guest chooses Venmo at checkout. Default is 3%.', 'rentbyhosting' ); ?></p>
@@ -413,7 +413,7 @@ class SettingsPage {
 				<h2><?php esc_html_e( 'Notifications', 'rentbyhosting' ); ?></h2>
 				<table class="form-table">
 					<tr>
-						<th><label for="rh-admin-email"><?php esc_html_e( 'Admin email', 'rentbyhosting' ); ?></label></th>
+						<th><label for="rh-admin-email"><?php esc_html_e( 'Admin Email', 'rentbyhosting' ); ?></label></th>
 						<td>
 							<span class="rh-admin-email-field">
 								<input class="regular-text" type="text" id="rh-admin-email" name="rh[admin_email]" value="<?php echo esc_attr( (string) ( $s['admin_email'] ?? '' ) ); ?>" autocomplete="off" />
@@ -422,13 +422,13 @@ class SettingsPage {
 						</td>
 					</tr>
 					<tr>
-						<th><label for="rh-from-name"><?php esc_html_e( 'From name', 'rentbyhosting' ); ?></label></th>
+						<th><label for="rh-from-name"><?php esc_html_e( 'From Name', 'rentbyhosting' ); ?></label></th>
 						<td>
 							<input class="regular-text" type="text" id="rh-from-name" name="rh[from_name]" value="<?php echo esc_attr( (string) ( $s['from_name'] ?? '' ) ); ?>" />
 						</td>
 					</tr>
 					<tr>
-						<th><label for="rh-from-email"><?php esc_html_e( 'From email', 'rentbyhosting' ); ?></label></th>
+						<th><label for="rh-from-email"><?php esc_html_e( 'From Email', 'rentbyhosting' ); ?></label></th>
 						<td>
 							<input class="regular-text" type="text" id="rh-from-email" name="rh[from_email]" value="<?php echo esc_attr( (string) ( $s['from_email'] ?? '' ) ); ?>" autocomplete="off" />
 						</td>

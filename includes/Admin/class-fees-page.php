@@ -80,7 +80,7 @@ class FeesPage {
 			<h1><?php esc_html_e( 'Fees & Add-ons', 'rentbyhosting' ); ?></h1>
 			<p><?php esc_html_e( 'Mandatory fees are always applied. Optional add-ons are offered at checkout.', 'rentbyhosting' ); ?></p>
 
-			<h2><?php echo $editing ? esc_html__( 'Edit fee', 'rentbyhosting' ) : esc_html__( 'Add fee', 'rentbyhosting' ); ?></h2>
+			<h2><?php echo $editing ? esc_html__( 'Edit fee', 'rentbyhosting' ) : esc_html__( 'Add Fee', 'rentbyhosting' ); ?></h2>
 			<form method="post" class="rh-form-grid rh-fee-form" id="rh-fee-form">
 				<?php wp_nonce_field( 'rh_fees' ); ?>
 				<input type="hidden" name="rh_fee_action" value="<?php echo $editing ? 'update' : 'add'; ?>" />
@@ -124,7 +124,7 @@ class FeesPage {
 					<input name="description" value="<?php echo esc_attr( (string) ( $editing['description'] ?? '' ) ); ?>" />
 				</p>
 				<p class="rh-form-actions">
-					<?php submit_button( $editing ? __( 'Save fee', 'rentbyhosting' ) : __( 'Add fee', 'rentbyhosting' ), 'primary', 'submit', false ); ?>
+					<?php submit_button( $editing ? __( 'Save fee', 'rentbyhosting' ) : __( 'Add Fee', 'rentbyhosting' ), 'primary', 'submit', false ); ?>
 					<?php if ( $editing ) : ?>
 						<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=rentbyhosting-fees' ) ); ?>"><?php esc_html_e( 'Cancel', 'rentbyhosting' ); ?></a>
 					<?php endif; ?>

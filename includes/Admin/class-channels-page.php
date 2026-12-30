@@ -130,7 +130,7 @@ class ChannelsPage {
 				<?php submit_button( __( 'Sync all inbound feeds now', 'rentbyhosting' ), 'secondary', '', false ); ?>
 			</form>
 
-			<h2><?php esc_html_e( 'Outbound export links', 'rentbyhosting' ); ?></h2>
+			<h2><?php esc_html_e( 'Outbound Export Links', 'rentbyhosting' ); ?></h2>
 			<p class="description"><?php esc_html_e( 'Exports include only confirmed reservations made in RentByHosting. Edit opens the iCal URL so you can save a new export link. Delete turns the current export URL off until you create a new one.', 'rentbyhosting' ); ?></p>
 			<table class="widefat striped">
 				<thead>
@@ -191,7 +191,7 @@ class ChannelsPage {
 				</tbody>
 			</table>
 
-			<h2><?php echo $editing_feed ? esc_html__( 'Edit inbound feed', 'rentbyhosting' ) : esc_html__( 'Inbound feeds', 'rentbyhosting' ); ?></h2>
+			<h2><?php echo $editing_feed ? esc_html__( 'Edit inbound feed', 'rentbyhosting' ) : esc_html__( 'Inbound Feeds', 'rentbyhosting' ); ?></h2>
 			<form method="post" class="rh-form-grid">
 				<?php wp_nonce_field( 'rh_channels' ); ?>
 				<input type="hidden" name="rh_channel_action" value="<?php echo $editing_feed ? 'update' : 'add'; ?>" />

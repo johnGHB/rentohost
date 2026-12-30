@@ -271,7 +271,7 @@ class MonthCalendarPage {
 					</div>
 
 					<aside class="rh-month-cal-panel">
-						<h2><?php esc_html_e( 'Set price', 'rentbyhosting' ); ?></h2>
+						<h2><?php esc_html_e( 'Set Price', 'rentbyhosting' ); ?></h2>
 						<p class="rh-month-cal-selected"><?php esc_html_e( 'Select one or more dates on the calendar.', 'rentbyhosting' ); ?></p>
 						<label>
 							<?php esc_html_e( 'Price', 'rentbyhosting' ); ?>

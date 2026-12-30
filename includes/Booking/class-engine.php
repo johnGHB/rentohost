@@ -481,6 +481,10 @@ class Engine {
 			$paid        = (float) $row['amount_paid'];
 			$gateway     = (string) $row['gateway'];
 			$gateway_ref = (string) $row['gateway_ref'];
+		} elseif ( 'manual' === $gateway && 'venmo' === (string) ( $row['gateway'] ?? '' ) ) {
+			$sender      = (string) ( $row['venmo_sender'] ?? '' );
+			$gateway     = 'venmo';
+			$gateway_ref = '' !== $sender ? \RentByHosting\Payments\Venmo::format_identity( $sender ) : (string) $row['code'];
 		}
 
 		$wpdb->query( 'START TRANSACTION' );
@@ -645,6 +649,13 @@ class Engine {
 		}
 		if ( self::in_payment_review( $reservation ) ) {
 			return self::payment_review_error();
+		}
+		if ( \RentByHosting\Payments\Venmo::is_reported( $reservation ) ) {
+			return \RentByHosting\Payments\Venmo::reported_error();
+		}
+		$reservation = \RentByHosting\Payments\Venmo::expire_if_overdue( $reservation );
+		if ( 'pending' !== ( $reservation['status'] ?? '' ) ) {
+			return new \WP_Error( 'rh_pay', __( 'The Venmo payment deadline for this reservation has passed.', 'rentbyhosting' ), array( 'status' => 400 ) );
 		}
 
 		Ledger::expire_holds();

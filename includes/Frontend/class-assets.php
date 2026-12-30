@@ -147,6 +147,8 @@ class Assets {
 					'venmoKept'   => __( 'This reservation is still pending. Open the Venmo payment page to finish paying or to cancel it.', 'rentbyhosting' ),
 					'venmoReturn' => __( 'Go to Venmo payment', 'rentbyhosting' ),
 					'venmoPending' => __( 'Your reservation is pending while we verify your Venmo payment. We will email you once it is confirmed.', 'rentbyhosting' ),
+					'venmoUnreported' => __( 'Your reservation is pending. Use the link in your Venmo payment email to report your payment before the deadline.', 'rentbyhosting' ),
+					'venmoExpired' => __( 'The Venmo payment deadline passed, so this reservation expired. If you already paid, contact us with your reservation code.', 'rentbyhosting' ),
 					'reservationId' => __( 'Reservation ID', 'rentbyhosting' ),
 					'arrival'     => __( 'Pay on arrival', 'rentbyhosting' ),
 					'adults'      => __( 'Adults', 'rentbyhosting' ),

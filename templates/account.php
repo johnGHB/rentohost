@@ -70,6 +70,11 @@ $page_url = is_singular() ? (string) get_permalink() : home_url( '/' );
 								<span class="rh-stay-refund rh-muted"><?php esc_html_e( 'We received your payment and are reviewing this reservation.', 'rentbyhosting' ); ?></span>
 							<?php elseif ( $venmo_sent ) : ?>
 								<span class="rh-stay-refund rh-muted"><?php esc_html_e( 'We are verifying your Venmo payment.', 'rentbyhosting' ); ?></span>
+							<?php elseif ( \RentByHosting\Payments\Venmo::is_waiting( $row ) && ! empty( $row['venmo_deadline'] ) ) : ?>
+								<span class="rh-stay-refund rh-muted">
+									<?php echo esc_html( sprintf( /* translators: %s: payment deadline */ __( 'Report your Venmo payment by %s.', 'rentbyhosting' ), \RentByHosting\Payments\Venmo::format_time( (string) $row['venmo_deadline'] ) ) . ' ' ); ?>
+									<a href="<?php echo esc_url( \RentByHosting\Payments\Venmo::handoff_url( $row ) ); ?>"><?php esc_html_e( 'Open Venmo payment page', 'rentbyhosting' ); ?></a>
+								</span>
 							<?php endif; ?>
 							<?php if ( 'cancelled' === $row['status'] && Cancellation::is_payment_cancel( $row ) ) : ?>
 								<span class="rh-stay-refund rh-muted"><?php esc_html_e( 'Payment cancelled', 'rentbyhosting' ); ?></span>

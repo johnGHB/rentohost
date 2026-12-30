@@ -672,6 +672,19 @@
 	border-radius: var(--rh-radius);
 	background: var(--rh-paper);
 }
+.rh-venmo-report {
+	margin-top: 24px;
+	max-width: 560px;
+}
+.rh-venmo-report h3 {
+	margin-top: 0;
+}
+.rh-venmo-report .rh-field {
+	margin-top: 12px;
+}
+.rh-venmo-cancel-note {
+	margin-top: 24px;
+}
 .rh-account-head {
 	display: flex;
 	justify-content: space-between;

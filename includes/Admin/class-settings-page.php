@@ -82,6 +82,9 @@ class SettingsPage {
 		$current['paypal_fee_percent']           = self::snap_fee_percent( $current['paypal_fee_percent'] ?? 3 );
 		$current['stripe_fee_percent']           = self::snap_fee_percent( $current['stripe_fee_percent'] ?? 3 );
 		$current['venmo_fee_percent']            = self::snap_fee_percent( $current['venmo_fee_percent'] ?? 3 );
+		$current['venmo_deadline_minutes']       = \RentByHosting\Payments\Venmo::deadline_minutes( (int) ( $posted['venmo_deadline_minutes'] ?? ( $current['venmo_deadline_minutes'] ?? 60 ) ) );
+		$current['venmo_reminder_hours']         = \RentByHosting\Payments\Venmo::reminder_hours( (int) ( $posted['venmo_reminder_hours'] ?? ( $current['venmo_reminder_hours'] ?? 12 ) ) );
+		$current['venmo_cutoff_hours']           = \RentByHosting\Payments\Venmo::cutoff_hours( (int) ( $posted['venmo_cutoff_hours'] ?? ( $current['venmo_cutoff_hours'] ?? 24 ) ) );
 		$current['promotion_percent'] = max( 0, min( 100, (int) ( $current['promotion_percent'] ?? 0 ) ) );
 		$current['promotion_message'] = sanitize_text_field( (string) ( $current['promotion_message'] ?? '' ) );
 		$current['promotion_period']  = Promotion::sanitize_period( $posted['promotion_period'] ?? ( $current['promotion_period'] ?? Promotion::DEFAULT_PERIOD ) );
@@ -400,7 +403,7 @@ class SettingsPage {
 						<th><?php esc_html_e( 'Venmo ID', 'rentbyhosting' ); ?></th>
 						<td>
 							<input class="regular-text" name="rh[venmo_id]" value="<?php echo esc_attr( $s['venmo_id'] ?? '' ); ?>" />
-							<p class="description"><?php esc_html_e( 'Venmo username guests should pay, such as rentbyhosting. Do not add .com. Pay Now (Venmo) is always shown at checkout. Guests see an error if this is blank. Venmo does not report payments to this site, so these reservations stay pending and hold their dates. Confirm the reservation after the Venmo payment arrives, or cancel it if the guest did not pay.', 'rentbyhosting' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Venmo username guests should pay, such as rentbyhosting. Do not add .com. Guests see an error if this is blank. Venmo does not report payments to this site, so these reservations stay pending. Confirm the reservation after the Venmo payment arrives, or cancel it if the guest did not pay.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
 					<tr>
@@ -408,6 +411,27 @@ class SettingsPage {
 						<td>
 							<input type="number" step="0.5" min="0" max="100" name="rh[venmo_fee_percent]" value="<?php echo esc_attr( self::format_fee_percent( $s['venmo_fee_percent'] ?? 3 ) ); ?>" />
 							<p class="description"><?php esc_html_e( 'Added to the reservation total after the guest chooses Venmo at checkout. Default is 3%.', 'rentbyhosting' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th><label for="rh-venmo-deadline"><?php esc_html_e( 'Venmo Payment Deadline (Minutes)', 'rentbyhosting' ); ?></label></th>
+						<td>
+							<input type="number" step="1" min="15" max="1440" id="rh-venmo-deadline" name="rh[venmo_deadline_minutes]" value="<?php echo esc_attr( (string) \RentByHosting\Payments\Venmo::deadline_minutes() ); ?>" />
+							<p class="description"><?php esc_html_e( 'Guests get an email with payment instructions and this deadline. The reservation expires if the guest does not report sending the payment in time. Default is 60.', 'rentbyhosting' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th><label for="rh-venmo-reminder"><?php esc_html_e( 'Venmo Review Reminder (Hours)', 'rentbyhosting' ); ?></label></th>
+						<td>
+							<input type="number" step="1" min="0" max="168" id="rh-venmo-reminder" name="rh[venmo_reminder_hours]" value="<?php echo esc_attr( (string) \RentByHosting\Payments\Venmo::reminder_hours() ); ?>" />
+							<p class="description"><?php esc_html_e( 'How often to email admins about reported Venmo payments that are still waiting for review, up to 3 reminders per reservation. Enter 0 to turn reminders off. Default is 12.', 'rentbyhosting' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th><label for="rh-venmo-cutoff"><?php esc_html_e( 'Hide Venmo Before Check-in (Hours)', 'rentbyhosting' ); ?></label></th>
+						<td>
+							<input type="number" step="1" min="0" max="720" id="rh-venmo-cutoff" name="rh[venmo_cutoff_hours]" value="<?php echo esc_attr( (string) \RentByHosting\Payments\Venmo::cutoff_hours() ); ?>" />
+							<p class="description"><?php esc_html_e( 'Venmo is hidden at checkout when check-in is less than this many hours away, so there is time to review the payment. Enter 0 to always offer Venmo. Default is 24.', 'rentbyhosting' ); ?></p>
 						</td>
 					</tr>
 				</table>

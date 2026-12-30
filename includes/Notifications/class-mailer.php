@@ -9,6 +9,7 @@ namespace RentByHosting\Notifications;
 
 defined( 'ABSPATH' ) || exit;
 
+use RentByHosting\Payments\Venmo;
 use RentByHosting\Settings;
 
 /**
@@ -26,6 +27,9 @@ class Mailer {
 		add_action( 'rh_reservation_refunded', array( __CLASS__, 'on_refunded' ), 10, 3 );
 		add_action( 'rh_payment_review', array( __CLASS__, 'on_payment_review' ), 10, 2 );
 		add_action( 'rh_venmo_payment_reported', array( __CLASS__, 'on_venmo_reported' ) );
+		add_action( 'rh_venmo_payment_started', array( __CLASS__, 'on_venmo_started' ) );
+		add_action( 'rh_venmo_payment_expired', array( __CLASS__, 'on_venmo_expired' ) );
+		add_action( 'rh_venmo_review_reminder', array( __CLASS__, 'on_venmo_reminder' ) );
 	}
 
 	/**
@@ -202,6 +206,8 @@ class Mailer {
 	 * @param array $reservation Reservation.
 	 */
 	public static function on_venmo_reported( array $reservation ): void {
+		$amount = Settings::format_money( (float) ( $reservation['amount_due'] ?? 0 ) );
+		$sender = Venmo::format_identity( (string) ( $reservation['venmo_sender'] ?? '' ) );
 		self::notify_admin(
 			$reservation,
 			sprintf(
@@ -212,13 +218,60 @@ class Mailer {
 			'admin-payment-review',
 			array(
 				'heading'   => __( 'Check Venmo payment', 'rentbyhosting' ),
-				'message'   => sprintf(
+				'message'   => '' !== $sender
+					/* translators: 1: amount due, 2: Venmo username */
+					? sprintf( __( 'The guest says they sent %1$s from Venmo account %2$s.', 'rentbyhosting' ), $amount, $sender )
 					/* translators: %s: amount due */
-					__( 'The guest says they sent %s with Venmo.', 'rentbyhosting' ),
-					Settings::format_money( (float) ( $reservation['amount_due'] ?? 0 ) )
-				),
+					: sprintf( __( 'The guest says they sent %s with Venmo.', 'rentbyhosting' ), $amount ),
 				'next_step' => __( 'Check your Venmo account, then mark the reservation confirmed after the payment arrives.', 'rentbyhosting' ),
 			)
+		);
+	}
+
+	/**
+	 * Email the guest Venmo payment instructions and the deadline.
+	 *
+	 * @param array $reservation Reservation.
+	 */
+	public static function on_venmo_started( array $reservation ): void {
+		self::send(
+			(string) ( $reservation['guest_email'] ?? '' ),
+			/* translators: %s: booking code */
+			sprintf( __( 'Complete your Venmo payment: %s', 'rentbyhosting' ), $reservation['code'] ),
+			self::render( 'guest-venmo', $reservation )
+		);
+	}
+
+	/**
+	 * Tell the guest that the Venmo payment deadline passed.
+	 *
+	 * @param array $reservation Reservation.
+	 */
+	public static function on_venmo_expired( array $reservation ): void {
+		self::send(
+			(string) ( $reservation['guest_email'] ?? '' ),
+			/* translators: %s: booking code */
+			sprintf( __( 'Reservation expired: %s', 'rentbyhosting' ), $reservation['code'] ),
+			self::render( 'guest-venmo-expired', $reservation )
+		);
+	}
+
+	/**
+	 * Remind admins about reported Venmo payments still waiting for review.
+	 *
+	 * @param array $reservations Reservations.
+	 */
+	public static function on_venmo_reminder( array $reservations ): void {
+		$count = count( $reservations );
+		if ( ! $count ) {
+			return;
+		}
+		self::notify_admin(
+			$reservations[0],
+			/* translators: %d: number of payments */
+			sprintf( _n( 'Reminder: %d Venmo payment waiting for review', 'Reminder: %d Venmo payments waiting for review', $count, 'rentbyhosting' ), $count ),
+			'admin-venmo-reminder',
+			array( 'reservations' => $reservations )
 		);
 	}
 

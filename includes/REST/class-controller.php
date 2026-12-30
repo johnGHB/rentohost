@@ -427,6 +427,9 @@ class Controller {
 		if ( is_wp_error( $result ) ) {
 			return $result;
 		}
+		if ( ! empty( $result['reservation'] ) ) {
+			$result['reservation'] = Venmo::with_availability( $result['reservation'] );
+		}
 		return rest_ensure_response( $result );
 	}
 
@@ -449,6 +452,9 @@ class Controller {
 		}
 		if ( BookingEngine::in_payment_review( $row ) ) {
 			return BookingEngine::payment_review_error();
+		}
+		if ( Venmo::is_reported( $row ) ) {
+			return Venmo::reported_error();
 		}
 
 		$row = Stripe::apply_fee( $row );
@@ -481,6 +487,9 @@ class Controller {
 		if ( BookingEngine::in_payment_review( $row ) ) {
 			return BookingEngine::payment_review_error();
 		}
+		if ( Venmo::is_reported( $row ) ) {
+			return Venmo::reported_error();
+		}
 
 		$row = PayPal::apply_fee( $row );
 		return rest_ensure_response(
@@ -512,6 +521,13 @@ class Controller {
 		}
 		if ( BookingEngine::in_payment_review( $row ) ) {
 			return BookingEngine::payment_review_error();
+		}
+		if ( Venmo::is_reported( $row ) ) {
+			return Venmo::reported_error();
+		}
+
+		if ( ! Venmo::is_available( $row ) ) {
+			return Venmo::unavailable_error();
 		}
 
 		$row = Venmo::apply_fee( $row );
@@ -553,7 +569,7 @@ class Controller {
 
 		return rest_ensure_response(
 			array(
-				'reservation' => $result,
+				'reservation' => Venmo::with_availability( $result ),
 				'quote'       => PayPal::quote_from_reservation( $result ),
 			)
 		);
@@ -579,11 +595,18 @@ class Controller {
 		if ( BookingEngine::in_payment_review( $row ) ) {
 			return BookingEngine::payment_review_error();
 		}
+		if ( Venmo::is_reported( $row ) ) {
+			return Venmo::reported_error();
+		}
 
 		$id       = (int) $row['id'];
 		$method   = sanitize_key( $params['payment_method'] ?? '' );
 		$previous = (string) ( $row['gateway'] ?? '' );
 		$result   = null;
+
+		if ( 'venmo' === $method && ! Venmo::is_available( $row ) ) {
+			return Venmo::unavailable_error();
+		}
 
 		$row = BookingEngine::resume_pending( $row );
 		if ( is_wp_error( $row ) ) {
@@ -618,6 +641,9 @@ class Controller {
 
 		if ( in_array( $method, array( 'stripe', 'paypal' ), true ) && in_array( $previous, array( 'zelle', 'venmo' ), true ) ) {
 			BookingEngine::time_hold( $id );
+		}
+		if ( 'venmo' === $previous && 'venmo' !== $method ) {
+			Venmo::clear_deadline( $id );
 		}
 
 		$result['quote']       = PayPal::quote_from_reservation( $row );
@@ -671,6 +697,7 @@ class Controller {
 		if ( ! $row ) {
 			return new \WP_Error( 'rh_missing', __( 'Reservation not found.', 'rentbyhosting' ), array( 'status' => 404 ) );
 		}
+		$row = Venmo::expire_if_overdue( $row );
 		return rest_ensure_response(
 			array(
 				'code'               => $row['code'],
@@ -696,6 +723,8 @@ class Controller {
 				'amount_paid'        => (float) $row['amount_paid'],
 				'currency'           => $row['currency'],
 				'gateway'            => (string) ( $row['gateway'] ?? '' ),
+				'venmo_reported'     => Venmo::is_reported( $row ),
+				'venmo_expired'      => Venmo::is_expired( $row ),
 			)
 		);
 	}

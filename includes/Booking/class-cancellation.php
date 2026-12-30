@@ -316,7 +316,7 @@ class Cancellation {
 	 * @param array $reservation Reservation.
 	 * @return \DateTimeImmutable|null
 	 */
-	private static function check_in_datetime( array $reservation ): ?\DateTimeImmutable {
+	public static function check_in_datetime( array $reservation ): ?\DateTimeImmutable {
 		$date = Dates::parse( (string) ( $reservation['check_in'] ?? '' ) );
 		if ( ! $date ) {
 			return null;

@@ -692,7 +692,9 @@
 		if (rhApp.paypal) {
 			buttons += '<button type="button" class="rh-btn rh-btn-primary" data-pay="paypal">' + ((rhApp.i18n && rhApp.i18n.payPaypal) || 'Pay Now (PayPal)') + '</button>';
 		}
-		buttons += '<button type="button" class="rh-btn rh-btn-primary" data-pay="venmo">' + ((rhApp.i18n && rhApp.i18n.payVenmo) || 'Pay Now (Venmo)') + '</button>';
+		if (false !== reservation.venmo_available) {
+			buttons += '<button type="button" class="rh-btn rh-btn-primary" data-pay="venmo">' + ((rhApp.i18n && rhApp.i18n.payVenmo) || 'Pay Now (Venmo)') + '</button>';
+		}
 		buttons += '<button type="button" class="rh-btn rh-btn-primary" data-pay="zelle">' + ((rhApp.i18n && rhApp.i18n.payZelle) || 'Pay Now (Zelle)') + '</button>';
 		if (!buttons) {
 			buttons = '<p>' + rhApp.i18n.arrival + '</p>';
@@ -803,7 +805,7 @@
 					showZelleNote(box, reservation, pay);
 				}
 			}).catch(function (err) {
-				if (root.classList.contains('rh-account') || 'rh_payment_review' === err.code) {
+				if (root.classList.contains('rh-account') || 'rh_payment_review' === err.code || 'rh_venmo_unavailable' === err.code) {
 					showAlert(root, err.message, box);
 					return;
 				}
@@ -1571,11 +1573,17 @@
 			return returned && 'pending' === row.status && !(Number(row.amount_paid) > 0) && ('paypal' === row.gateway || 'stripe' === row.gateway);
 		}
 		function paymentNote(row) {
+			if (row.venmo_expired) {
+				return i18n.venmoExpired || 'The Venmo payment deadline passed, so this reservation expired. If you already paid, contact us with your reservation code.';
+			}
 			if ('pending' !== row.status) {
 				return '';
 			}
 			if (Number(row.amount_paid) > 0) {
 				return i18n.payReview || 'We received your payment and are reviewing this reservation. Please do not pay again. We will contact you shortly.';
+			}
+			if ('venmo' === row.gateway && !row.venmo_reported) {
+				return i18n.venmoUnreported || 'Your reservation is pending. Use the link in your Venmo payment email to report your payment before the deadline.';
 			}
 			if ('venmo' === row.gateway) {
 				return i18n.venmoPending || 'Your reservation is pending while we verify your Venmo payment. We will email you once it is confirmed.';

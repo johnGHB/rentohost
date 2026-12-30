@@ -13,6 +13,7 @@ use RentByHosting\Booking\Cancellation;
 use RentByHosting\Booking\Engine;
 use RentByHosting\Booking\Store;
 use RentByHosting\Notifications\Mailer;
+use RentByHosting\Payments\Venmo;
 use RentByHosting\PostTypes\CondoUnit;
 use RentByHosting\Settings;
 
@@ -340,7 +341,7 @@ class ReservationsPage {
 							<td><?php echo esc_html( $row['guest_name'] ); ?><br /><span class="description"><?php echo esc_html( $row['guest_email'] ); ?></span></td>
 							<td><?php echo esc_html( $row['accommodation_title'] ); ?></td>
 							<td><?php echo esc_html( $row['check_in'] . ' → ' . $row['check_out'] ); ?></td>
-							<td><?php echo esc_html( Engine::in_payment_review( $row ) ? __( 'pending (payment needs review)', 'rentbyhosting' ) : $row['status'] ); ?></td>
+							<td><?php echo esc_html( self::status_label( $row ) ); ?></td>
 							<td><?php echo esc_html( Settings::format_money( (float) $row['grand_total'] ) ); ?></td>
 						</tr>
 					<?php endforeach; ?>
@@ -464,13 +465,17 @@ class ReservationsPage {
 			<?php endif; ?>
 			<?php if ( 'pending' === $row['status'] && 'zelle' === $row['gateway'] ) : ?>
 				<p class="description"><?php esc_html_e( 'This reservation is waiting for a Zelle payment. Mark it confirmed after the payment is received.', 'rentbyhosting' ); ?></p>
-			<?php elseif ( \RentByHosting\Payments\Venmo::is_reported( $row ) ) : ?>
+			<?php elseif ( Venmo::is_reported( $row ) ) : ?>
 				<p class="description"><?php esc_html_e( 'The guest says they sent a Venmo payment. Check your Venmo account and mark this reservation confirmed after the payment is received.', 'rentbyhosting' ); ?></p>
-			<?php elseif ( \RentByHosting\Payments\Venmo::is_waiting( $row ) ) : ?>
+			<?php elseif ( Venmo::is_waiting( $row ) && ! empty( $row['venmo_deadline'] ) ) : ?>
+				<p class="description"><?php echo esc_html( sprintf( /* translators: %s: payment deadline */ __( 'This reservation is waiting for a Venmo payment. It expires on %s unless the guest reports sending the payment. Mark it confirmed after the payment is received.', 'rentbyhosting' ), Venmo::format_time( (string) $row['venmo_deadline'] ) ) ); ?></p>
+			<?php elseif ( Venmo::is_waiting( $row ) ) : ?>
 				<p class="description"><?php esc_html_e( 'This reservation is waiting for a Venmo payment. Mark it confirmed after the payment is received.', 'rentbyhosting' ); ?></p>
+			<?php elseif ( Venmo::is_expired( $row ) ) : ?>
+				<p class="description"><?php esc_html_e( 'This reservation expired because the guest did not report a Venmo payment before the deadline. If the payment arrived, you can mark it confirmed while the dates are still available.', 'rentbyhosting' ); ?></p>
 			<?php endif; ?>
 			<table class="form-table">
-				<tr><th><?php esc_html_e( 'Status', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Engine::in_payment_review( $row ) ? __( 'pending (payment needs review)', 'rentbyhosting' ) : $row['status'] ); ?></td></tr>
+				<tr><th><?php esc_html_e( 'Status', 'rentbyhosting' ); ?></th><td><?php echo esc_html( self::status_label( $row ) ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Guest', 'rentbyhosting' ); ?></th><td><?php echo esc_html( $row['guest_name'] . ' · ' . $row['guest_email'] . ' · ' . $row['guest_phone'] ); ?></td></tr>
 				<?php if ( ! empty( $row['user_id'] ) ) : ?>
 					<tr><th><?php esc_html_e( 'WordPress user', 'rentbyhosting' ); ?></th><td><a href="<?php echo esc_url( get_edit_user_link( (int) $row['user_id'] ) ); ?>"><?php echo esc_html( (string) $row['user_id'] ); ?></a></td></tr>
@@ -502,6 +507,12 @@ class ReservationsPage {
 				<tr><th><?php esc_html_e( 'Grand total', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['grand_total'] ) ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Collected / due', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Settings::format_money( (float) $row['amount_paid'] ) . ' / ' . Settings::format_money( (float) $row['amount_due'] ) ); ?></td></tr>
 				<tr><th><?php esc_html_e( 'Gateway', 'rentbyhosting' ); ?></th><td><?php echo esc_html( $row['gateway'] . ' ' . $row['gateway_ref'] ); ?></td></tr>
+				<?php if ( 'venmo' === $row['gateway'] && ! empty( $row['venmo_reported_at'] ) ) : ?>
+					<?php if ( ! empty( $row['venmo_sender'] ) ) : ?>
+						<tr><th><?php esc_html_e( 'Guest Venmo account', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Venmo::format_identity( (string) $row['venmo_sender'] ) ); ?></td></tr>
+					<?php endif; ?>
+					<tr><th><?php esc_html_e( 'Venmo payment reported', 'rentbyhosting' ); ?></th><td><?php echo esc_html( Venmo::format_time( (string) $row['venmo_reported_at'] ) ); ?></td></tr>
+				<?php endif; ?>
 				<?php if ( 'cancelled' === $row['status'] ) : ?>
 					<tr><th><?php esc_html_e( 'Cancelled', 'rentbyhosting' ); ?></th><td><?php echo esc_html( trim( (string) $row['cancelled_at'] . ' · ' . ( Cancellation::is_payment_cancel( $row ) ? __( 'payment cancelled', 'rentbyhosting' ) : (string) $row['cancelled_by'] ) ) ); ?></td></tr>
 					<tr><th><?php esc_html_e( 'Return percent', 'rentbyhosting' ); ?></th><td><?php echo esc_html( rtrim( rtrim( number_format_i18n( (float) $row['cancel_percent'], 2 ), '0' ), '.' ) . '%' . ( ! empty( $row['cancel_override'] ) ? ' (' . __( 'admin override', 'rentbyhosting' ) . ')' : '' ) ); ?></td></tr>
@@ -527,6 +538,22 @@ class ReservationsPage {
 			<?php endif; ?>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Reservation status, noting payments that need admin attention.
+	 *
+	 * @param array $row Reservation.
+	 * @return string
+	 */
+	private static function status_label( array $row ): string {
+		if ( Engine::in_payment_review( $row ) ) {
+			return __( 'pending (payment needs review)', 'rentbyhosting' );
+		}
+		if ( Venmo::is_reported( $row ) ) {
+			return __( 'pending (check Venmo payment)', 'rentbyhosting' );
+		}
+		return (string) $row['status'];
 	}
 
 	/**

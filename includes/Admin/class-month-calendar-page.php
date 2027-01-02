@@ -33,13 +33,14 @@ class MonthCalendarPage {
 		$action  = sanitize_key( wp_unslash( $_POST['rh_month_calendar_action'] ) );
 		$unit_id = (int) ( $_POST['accommodation_id'] ?? 0 );
 		$month   = sanitize_text_field( wp_unslash( $_POST['month'] ?? wp_date( 'Y-m' ) ) );
+		$view    = self::sanitize_view( wp_unslash( $_POST['view'] ?? 'month' ) );
 		if ( ! preg_match( '/^\d{4}-\d{2}$/', $month ) ) {
 			$month = wp_date( 'Y-m' );
 		}
 
 		if ( 'sync_all' === $action ) {
 			Importer::sync_all();
-			self::redirect_unit( $unit_id, $month, 'feeds_synced' );
+			self::redirect_unit( $unit_id, $month, 'feeds_synced', $view );
 		}
 
 		if ( 'import' === $action ) {
@@ -49,8 +50,19 @@ class MonthCalendarPage {
 			if ( $unit && CondoUnit::SLUG === $unit->post_type && $source && CondoUnit::SLUG === $source->post_type && $source_id !== $unit_id ) {
 				CalendarRates::replace_from_unit( $unit_id, $source_id );
 			}
-			self::redirect_unit( $unit_id, $month, 'prices_imported' );
+			self::redirect_unit( $unit_id, $month, 'prices_imported', $view );
 		}
+	}
+
+	/**
+	 * Month or Year calendar view.
+	 *
+	 * @param mixed $view Requested view.
+	 * @return string
+	 */
+	private static function sanitize_view( $view ): string {
+		$view = sanitize_key( (string) $view );
+		return 'year' === $view ? 'year' : 'month';
 	}
 
 	/**
@@ -59,11 +71,12 @@ class MonthCalendarPage {
 	 * @param int    $unit_id Unit ID.
 	 * @param string $month   Visible month.
 	 * @param string $updated Status flag.
+	 * @param string $view    Month or Year view.
 	 */
-	private static function redirect_unit( int $unit_id, string $month, string $updated ): void {
+	private static function redirect_unit( int $unit_id, string $month, string $updated, string $view = 'month' ): void {
 		wp_safe_redirect(
 			admin_url(
-				'admin.php?page=rentbyhosting-month-calendar&accommodation_id=' . $unit_id . '&month=' . rawurlencode( $month ) . '&rh_updated=' . rawurlencode( $updated )
+				'admin.php?page=rentbyhosting-month-calendar&accommodation_id=' . $unit_id . '&month=' . rawurlencode( $month ) . '&view=' . rawurlencode( $view ) . '&rh_updated=' . rawurlencode( $updated )
 			)
 		);
 		exit;
@@ -80,6 +93,7 @@ class MonthCalendarPage {
 		$units = CondoUnit::all();
 		$aid   = UnitMemory::resolve( $units, UnitMemory::MONTH_CALENDAR );
 		$month = sanitize_text_field( wp_unslash( $_GET['month'] ?? wp_date( 'Y-m' ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$view  = self::sanitize_view( wp_unslash( $_GET['view'] ?? 'month' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		if ( ! preg_match( '/^\d{4}-\d{2}$/', $month ) ) {
 			$month = wp_date( 'Y-m' );
 		}
@@ -136,9 +150,9 @@ class MonthCalendarPage {
 		$min_nights        = max( 1, (int) Settings::get( 'min_nights', 1 ) );
 		$short_gaps        = GapOverrides::short_gap_dates( $reserved, $from, $to, $min_nights );
 		$gap_overrides     = $aid ? GapOverrides::map_for( $aid, $from, $to ) : array();
-		$page_url          = admin_url( 'admin.php?page=rentbyhosting-month-calendar&accommodation_id=' . $aid );
+		$page_url          = admin_url( 'admin.php?page=rentbyhosting-month-calendar&accommodation_id=' . $aid . '&view=' . rawurlencode( $view ) );
 		?>
-		<div class="wrap rh-admin rh-month-calendar-page">
+		<div class="wrap rh-admin rh-month-calendar-page<?php echo 'year' === $view ? ' is-year-view' : ' is-month-view'; ?>">
 			<h1><?php esc_html_e( 'Month Calendar', 'rentbyhosting' ); ?></h1>
 			<?php if ( 'feeds_synced' === $updated ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'All inbound feeds synced.', 'rentbyhosting' ); ?></p></div>
@@ -146,7 +160,7 @@ class MonthCalendarPage {
 			<?php if ( 'prices_imported' === $updated ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Calendar prices imported.', 'rentbyhosting' ); ?></p></div>
 			<?php endif; ?>
-			<p class="description"><?php esc_html_e( 'View one condo unit at a time. Click dates to select them individually, or hold Shift to select a range. The price on the right applies to every selected date. Prices stay in sync with the Unit Calendar screen.', 'rentbyhosting' ); ?></p>
+			<p class="description"><?php esc_html_e( 'View one condo unit at a time. Choose Month for the monthly calendar or Year to see three months on each row. Click dates to select them individually, or hold Shift to select a range. The price on the right applies to every selected date. Prices stay in sync with the Unit Calendar screen.', 'rentbyhosting' ); ?></p>
 
 			<h2 class="rh-month-cal-heading"><?php esc_html_e( 'Monthly Calendar', 'rentbyhosting' ); ?></h2>
 			<div class="rh-month-cal-unit-row">
@@ -159,6 +173,13 @@ class MonthCalendarPage {
 							<?php foreach ( $units as $type ) : ?>
 								<option value="<?php echo (int) $type->ID; ?>" <?php selected( $aid, $type->ID ); ?>><?php echo esc_html( $type->post_title ); ?></option>
 							<?php endforeach; ?>
+						</select>
+					</label>
+					<label>
+						<?php esc_html_e( 'View', 'rentbyhosting' ); ?>
+						<select name="view" onchange="this.form.submit()">
+							<option value="month" <?php selected( $view, 'month' ); ?>><?php esc_html_e( 'Month', 'rentbyhosting' ); ?></option>
+							<option value="year" <?php selected( $view, 'year' ); ?>><?php esc_html_e( 'Year', 'rentbyhosting' ); ?></option>
 						</select>
 					</label>
 				</form>
@@ -180,12 +201,13 @@ class MonthCalendarPage {
 						<input type="hidden" name="rh_month_calendar_action" value="sync_all" />
 						<input type="hidden" name="accommodation_id" value="<?php echo (int) $aid; ?>" />
 						<input type="hidden" name="month" value="<?php echo esc_attr( $month ); ?>" />
+						<input type="hidden" name="view" value="<?php echo esc_attr( $view ); ?>" />
 						<button type="submit" class="button"><?php esc_html_e( 'Sync All Feeds', 'rentbyhosting' ); ?></button>
 					</form>
 				</div>
 
 				<div class="rh-month-cal-layout">
-					<div class="rh-month-cal-scroll" id="rh-month-calendar" data-unit="<?php echo (int) $aid; ?>" data-month="<?php echo esc_attr( $month ); ?>">
+					<div class="rh-month-cal-scroll" id="rh-month-calendar" data-unit="<?php echo (int) $aid; ?>" data-month="<?php echo esc_attr( $month ); ?>" data-view="<?php echo esc_attr( $view ); ?>">
 						<?php
 						$cursor = $range_start;
 						while ( $cursor <= $range_end ) :
@@ -312,6 +334,7 @@ class MonthCalendarPage {
 							<input type="hidden" name="rh_month_calendar_action" value="import" />
 							<input type="hidden" name="accommodation_id" value="<?php echo (int) $aid; ?>" />
 							<input type="hidden" name="month" value="<?php echo esc_attr( $month ); ?>" />
+							<input type="hidden" name="view" value="<?php echo esc_attr( $view ); ?>" />
 							<label>
 								<?php esc_html_e( 'Copy from', 'rentbyhosting' ); ?>
 								<select name="source_unit_id" required>

@@ -156,6 +156,33 @@
 		return cal.querySelector('.rh-month-cal-month[data-month="' + month + '"]');
 	}
 
+	function monthsPerRow() {
+		if ((cal.getAttribute('data-view') || 'month') !== 'year') {
+			return 1;
+		}
+		var cols = window.getComputedStyle(cal).gridTemplateColumns;
+		if (!cols || cols === 'none') {
+			return 1;
+		}
+		return Math.max(1, cols.split(' ').filter(Boolean).length);
+	}
+
+	function rowAnchor(month) {
+		var sections = Array.prototype.slice.call(cal.querySelectorAll('.rh-month-cal-month'));
+		var index = -1;
+		for (var i = 0; i < sections.length; i++) {
+			if (sections[i].getAttribute('data-month') === month) {
+				index = i;
+				break;
+			}
+		}
+		if (index < 0) {
+			return monthSection(month);
+		}
+		var per = monthsPerRow();
+		return sections[Math.floor(index / per) * per] || sections[index];
+	}
+
 	function scrollWithinCalendar(el, align, smooth) {
 		if (!el) {
 			return;
@@ -175,13 +202,14 @@
 	}
 
 	function scrollToMonth(month, smooth) {
-		var section = monthSection(month);
+		var section = rowAnchor(month);
+		var labeled = monthSection(month) || section;
 		if (!section) {
 			return false;
 		}
 		scrollWithinCalendar(section, 'start', smooth !== false);
 		if (monthLabel) {
-			monthLabel.textContent = section.getAttribute('data-label') || monthLabel.textContent;
+			monthLabel.textContent = labeled.getAttribute('data-label') || monthLabel.textContent;
 		}
 		return true;
 	}
@@ -335,10 +363,11 @@
 				return;
 			}
 			var target = link.getAttribute('data-month') || '';
+			var step = monthsPerRow();
 			if (link.classList.contains('rh-month-cal-prev')) {
-				target = shiftMonth(visibleMonth(), -1);
+				target = shiftMonth(visibleMonth(), -step);
 			} else if (link.classList.contains('rh-month-cal-next')) {
-				target = shiftMonth(visibleMonth(), 1);
+				target = shiftMonth(visibleMonth(), step);
 			}
 			if (target && scrollToMonth(target)) {
 				ev.preventDefault();

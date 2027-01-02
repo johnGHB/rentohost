@@ -10,6 +10,7 @@ namespace RentByHosting\Booking;
 defined( 'ABSPATH' ) || exit;
 
 use RentByHosting\Database\Schema;
+use RentByHosting\PostTypes\CondoUnit;
 
 /**
  * Class Store
@@ -182,10 +183,16 @@ class Store {
 		}
 		if ( ! empty( $args['search'] ) ) {
 			$like     = '%' . $wpdb->esc_like( sanitize_text_field( $args['search'] ) ) . '%';
-			$where   .= ' AND (code LIKE %s OR guest_name LIKE %s OR guest_email LIKE %s)';
+			$unit_ids = self::accommodation_ids_matching( $like );
+			$where   .= ' AND (code LIKE %s OR guest_name LIKE %s OR guest_email LIKE %s OR status LIKE %s';
 			$params[] = $like;
 			$params[] = $like;
 			$params[] = $like;
+			$params[] = $like;
+			if ( $unit_ids ) {
+				$where .= ' OR accommodation_id IN (' . implode( ',', $unit_ids ) . ')';
+			}
+			$where .= ')';
 		}
 
 		$count_sql = "SELECT COUNT(*) FROM {$table} {$where}";
@@ -208,6 +215,30 @@ class Store {
 			'items' => $items,
 			'total' => $total,
 		);
+	}
+
+	/**
+	 * Condo unit IDs whose post title or title line matches a LIKE pattern.
+	 *
+	 * @param string $like Prepared LIKE value, including wildcards.
+	 * @return int[]
+	 */
+	private static function accommodation_ids_matching( string $like ): array {
+		global $wpdb;
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT DISTINCT p.ID FROM {$wpdb->posts} p
+				LEFT JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key = %s
+				WHERE p.post_type = %s
+				AND p.post_status <> 'trash'
+				AND (p.post_title LIKE %s OR m.meta_value LIKE %s)",
+				'_rh_title_line',
+				CondoUnit::SLUG,
+				$like,
+				$like
+			)
+		);
+		return array_values( array_filter( array_map( 'intval', $ids ?: array() ) ) );
 	}
 
 	/**

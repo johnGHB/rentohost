@@ -291,7 +291,7 @@ class ReservationsPage {
 							<option value="<?php echo esc_attr( $st ); ?>" <?php selected( $status, $st ); ?>><?php echo esc_html( ucfirst( $st ) ); ?></option>
 						<?php endforeach; ?>
 					</select>
-					<input type="search" name="s" value="<?php echo esc_attr( $search ); ?>" placeholder="<?php esc_attr_e( 'Code, guest, email', 'rentbyhosting' ); ?>" />
+					<input type="search" name="s" value="<?php echo esc_attr( $search ); ?>" placeholder="<?php esc_attr_e( 'Code, guest, email, condo unit, status', 'rentbyhosting' ); ?>" />
 					<?php submit_button( __( 'Filter', 'rentbyhosting' ), 'secondary', '', false ); ?>
 				</form>
 				<form method="post" class="rh-inline" id="rh-reservations-bulk">

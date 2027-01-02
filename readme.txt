@@ -4,7 +4,7 @@ Tags: hotel, booking, vacation-rental, channel-manager, ical
 Requires at least: 6.0
 Tested up to: 6.6
 Requires PHP: 7.4
-Stable tag: 1.3.190
+Stable tag: 1.3.192
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -65,6 +65,12 @@ RentByHosting manages each condo unit as a bookable listing.
 Outbound iCal feeds use query-string URLs from Channel Manager (no custom rewrite rules).
 
 == Changelog ==
+
+= 1.3.192 =
+* Filter reservations by status in the search box as well as the status list
+
+= 1.3.191 =
+* Filter reservations by condo unit name as well as code, guest, and email
 
 = 1.3.190 =
 * Send pending booking emails when payment starts, and email the guest and admins when an unpaid reservation expires

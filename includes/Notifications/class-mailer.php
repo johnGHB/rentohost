@@ -29,6 +29,7 @@ class Mailer {
 		add_action( 'rh_venmo_payment_reported', array( __CLASS__, 'on_venmo_reported' ) );
 		add_action( 'rh_venmo_payment_started', array( __CLASS__, 'on_venmo_started' ) );
 		add_action( 'rh_venmo_payment_expired', array( __CLASS__, 'on_venmo_expired' ) );
+		add_action( 'rh_reservation_expired', array( __CLASS__, 'on_expired' ) );
 		add_action( 'rh_venmo_review_reminder', array( __CLASS__, 'on_venmo_reminder' ) );
 	}
 
@@ -37,12 +38,24 @@ class Mailer {
 	 *
 	 * @param array $reservation Reservation.
 	 */
-	public static function on_created( array $reservation ): void {
-		if ( 'confirmed' === $reservation['status'] ) {
+	public static function on_created( array $reservation ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
+		// Pending emails wait until the guest starts payment.
+	}
+
+	/**
+	 * Email the guest and admins once, when payment starts.
+	 *
+	 * @param array $reservation Reservation.
+	 */
+	public static function notify_payment_started( array $reservation ): void {
+		if ( 'pending' !== ( $reservation['status'] ?? '' ) || empty( $reservation['id'] ) ) {
+			return;
+		}
+		if ( ! \RentByHosting\Booking\Store::claim_pending_email( (int) $reservation['id'] ) ) {
 			return;
 		}
 
-		if ( ! empty( $reservation['guest_email'] ) ) {
+		if ( 'venmo' !== (string) ( $reservation['gateway'] ?? '' ) && ! empty( $reservation['guest_email'] ) ) {
 			self::send(
 				$reservation['guest_email'],
 				sprintf(
@@ -253,6 +266,47 @@ class Mailer {
 			/* translators: %s: booking code */
 			sprintf( __( 'Reservation expired: %s', 'rentbyhosting' ), $reservation['code'] ),
 			self::render( 'guest-venmo-expired', $reservation )
+		);
+		self::notify_admin(
+			$reservation,
+			sprintf(
+				/* translators: %s: booking code */
+				__( 'Reservation expired: %s', 'rentbyhosting' ),
+				$reservation['code']
+			),
+			'admin-expired',
+			array( 'venmo' => true )
+		);
+	}
+
+	/**
+	 * Tell the guest and admins that an unpaid reservation expired.
+	 *
+	 * @param array $reservation Reservation.
+	 */
+	public static function on_expired( array $reservation ): void {
+		if ( empty( $reservation['pending_emailed'] ) ) {
+			return;
+		}
+		if ( ! empty( $reservation['guest_email'] ) ) {
+			self::send(
+				$reservation['guest_email'],
+				sprintf(
+					/* translators: %s: booking code */
+					__( 'Reservation expired: %s', 'rentbyhosting' ),
+					$reservation['code']
+				),
+				self::render( 'guest-expired', $reservation )
+			);
+		}
+		self::notify_admin(
+			$reservation,
+			sprintf(
+				/* translators: %s: booking code */
+				__( 'Reservation expired: %s', 'rentbyhosting' ),
+				$reservation['code']
+			),
+			'admin-expired'
 		);
 	}
 

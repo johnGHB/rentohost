@@ -604,6 +604,7 @@ class Venmo {
 		Ledger::keep_hold( $reservation_id );
 		$updated = Store::get( $reservation_id );
 		if ( $updated ) {
+			\RentByHosting\Notifications\Mailer::notify_payment_started( $updated );
 			do_action( 'rh_venmo_payment_started', $updated );
 		}
 	}

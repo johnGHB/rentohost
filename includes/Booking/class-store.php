@@ -473,6 +473,23 @@ class Store {
 	}
 
 	/**
+	 * Record that the pending-payment emails were sent. Returns false if they were already sent.
+	 *
+	 * @param int $id Reservation ID.
+	 * @return bool
+	 */
+	public static function claim_pending_email( int $id ): bool {
+		global $wpdb;
+		$updated = $wpdb->query(
+			$wpdb->prepare(
+				'UPDATE ' . Schema::table( 'reservations' ) . ' SET pending_emailed = 1 WHERE id = %d AND pending_emailed = 0',
+				$id
+			)
+		);
+		return 1 === (int) $updated;
+	}
+
+	/**
 	 * Store gateway identifiers.
 	 *
 	 * @param int    $id      Reservation ID.

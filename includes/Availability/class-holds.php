@@ -58,6 +58,10 @@ class Holds {
 			); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			if ( $expired ) {
 				Ledger::release_reservation( (int) $id );
+				$row = \RentByHosting\Booking\Store::get( (int) $id );
+				if ( $row ) {
+					do_action( 'rh_reservation_expired', $row );
+				}
 			}
 		}
 	}

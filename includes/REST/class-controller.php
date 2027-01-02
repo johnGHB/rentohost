@@ -641,6 +641,11 @@ class Controller {
 		$result['quote']       = PayPal::quote_from_reservation( $row );
 		$result['reservation'] = $row;
 
+		$started = Store::get( $id );
+		if ( $started ) {
+			\RentByHosting\Notifications\Mailer::notify_payment_started( $started );
+		}
+
 		return rest_ensure_response( $result );
 	}
 

@@ -93,16 +93,55 @@ class Ledger {
 	}
 
 	/**
+	 * Whether any matching date in an inclusive range is reserved.
+	 *
+	 * @param int    $unit_id      Unit ID.
+	 * @param string $start        Inclusive start date.
+	 * @param string $end          Inclusive end date.
+	 * @param int    $days_of_week Weekday mask. 127 means every day.
+	 * @return bool
+	 */
+	public static function has_reserved_dates( int $unit_id, string $start, string $end, int $days_of_week = 127 ): bool {
+		if ( $unit_id <= 0 || ! Dates::parse( $start ) || ! Dates::parse( $end ) ) {
+			return false;
+		}
+		if ( $end < $start ) {
+			$swap  = $start;
+			$start = $end;
+			$end   = $swap;
+		}
+
+		$map    = self::range_map( $unit_id, $start, $end );
+		$cursor = Dates::parse( $start );
+		$last   = Dates::parse( $end );
+		if ( ! $cursor || ! $last ) {
+			return false;
+		}
+
+		while ( $cursor <= $last ) {
+			$date = $cursor->format( 'Y-m-d' );
+			$bit  = Dates::weekday_bit( $date );
+			if ( isset( $map[ $date ] ) && ( $days_of_week <= 0 || ( $days_of_week & $bit ) ) ) {
+				return true;
+			}
+			$cursor = $cursor->modify( '+1 day' );
+		}
+
+		return false;
+	}
+
+	/**
 	 * Insert blocking rows for a stay. Caller must be inside a transaction.
 	 *
-	 * @param int         $unit_id        Unit ID.
-	 * @param string[]    $nights         Night dates.
-	 * @param string      $status         Status.
-	 * @param string      $source         Source.
-	 * @param int|null    $reservation_id Reservation.
-	 * @param string|null $expires_at     Hold expiry.
-	 * @param string|null $external_uid   iCal UID.
+	 * @param int         $unit_id          Unit ID.
+	 * @param string[]    $nights           Night dates.
+	 * @param string      $status           Status.
+	 * @param string      $source           Source.
+	 * @param int|null    $reservation_id   Reservation.
+	 * @param string|null $expires_at       Hold expiry.
+	 * @param string|null $external_uid     iCal UID.
 	 * @param bool        $ignore_duplicate Skip nights that are already occupied.
+	 * @param string      $label            Guest / event label for calendar bars.
 	 * @return bool
 	 */
 	public static function insert_nights(
@@ -113,11 +152,13 @@ class Ledger {
 		?int $reservation_id = null,
 		?string $expires_at = null,
 		?string $external_uid = null,
-		bool $ignore_duplicate = false
+		bool $ignore_duplicate = false,
+		string $label = ''
 	): bool {
 		global $wpdb;
 		$table = Schema::table( 'ledger' );
 		$now   = current_time( 'mysql' );
+		$label = sanitize_text_field( $label );
 
 		foreach ( $nights as $night ) {
 			$exists = $wpdb->get_var(
@@ -141,17 +182,143 @@ class Ledger {
 					'reservation_id'  => $reservation_id,
 					'source'          => $source,
 					'status'          => $status,
+					'label'           => $label,
 					'external_uid'    => $external_uid,
 					'expires_at'      => $expires_at,
 					'created_at'      => $now,
 				),
-				array( '%d', '%s', '%d', '%s', '%s', '%s', '%s', '%s' )
+				array( '%d', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%s' )
 			);
 			if ( false === $result ) {
 				return false;
 			}
 		}
 		return true;
+	}
+
+	/**
+	 * Collapse ledger nights into contiguous booking spans for the calendar.
+	 *
+	 * @param int[]  $unit_ids Unit IDs.
+	 * @param string $from     Inclusive start date.
+	 * @param string $to       Inclusive end date.
+	 * @return array<int, array<string, mixed>>
+	 */
+	public static function spans_in_range( array $unit_ids, string $from, string $to ): array {
+		global $wpdb;
+
+		$unit_ids = array_values( array_filter( array_map( 'intval', $unit_ids ) ) );
+		if ( empty( $unit_ids ) ) {
+			return array();
+		}
+
+		$table   = Schema::table( 'ledger' );
+		$now     = current_time( 'mysql' );
+		$unit_in = implode( ',', $unit_ids );
+
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT unit_id, stay_date, status, source, label, external_uid, reservation_id
+				FROM {$table}
+				WHERE unit_id IN ({$unit_in})
+				AND stay_date >= %s AND stay_date <= %s
+				AND status IN ('booked','hold','blocked')
+				AND (status <> 'hold' OR expires_at IS NULL OR expires_at > %s)
+				ORDER BY unit_id ASC, stay_date ASC, id ASC",
+				$from,
+				$to,
+				$now
+			),
+			ARRAY_A
+		) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		$spans   = array();
+		$current = null;
+
+		foreach ( $rows as $row ) {
+			$unit   = (int) $row['unit_id'];
+			$date   = (string) $row['stay_date'];
+			$key    = implode(
+				'|',
+				array(
+					$unit,
+					(string) $row['status'],
+					(string) $row['source'],
+					(string) ( $row['external_uid'] ?? '' ),
+					(string) ( $row['reservation_id'] ?? '' ),
+					(string) ( $row['label'] ?? '' ),
+				)
+			);
+			$prev_day = $current
+				? gmdate( 'Y-m-d', strtotime( $current['end_night'] . ' +1 day' ) )
+				: '';
+
+			if ( $current && $current['group'] === $key && $date === $prev_day ) {
+				$current['end_night'] = $date;
+				$current['nights'][]  = $date;
+				continue;
+			}
+
+			if ( $current ) {
+				$spans[] = self::finalize_span( $current );
+			}
+
+			$current = array(
+				'group'          => $key,
+				'unit_id'        => $unit,
+				'status'         => (string) $row['status'],
+				'source'         => (string) $row['source'],
+				'label'          => (string) ( $row['label'] ?? '' ),
+				'external_uid'   => (string) ( $row['external_uid'] ?? '' ),
+				'reservation_id' => $row['reservation_id'] ? (int) $row['reservation_id'] : 0,
+				'start_night'    => $date,
+				'end_night'      => $date,
+				'nights'         => array( $date ),
+			);
+		}
+
+		if ( $current ) {
+			$spans[] = self::finalize_span( $current );
+		}
+
+		return $spans;
+	}
+
+	/**
+	 * Normalize a span for calendar rendering.
+	 *
+	 * @param array $span Working span.
+	 * @return array<string, mixed>
+	 */
+	private static function finalize_span( array $span ): array {
+		$check_out = gmdate( 'Y-m-d', strtotime( $span['end_night'] . ' +1 day' ) );
+		return array(
+			'unit_id'        => (int) $span['unit_id'],
+			'status'         => (string) $span['status'],
+			'source'         => (string) $span['source'],
+			'label'          => (string) $span['label'],
+			'external_uid'   => (string) $span['external_uid'],
+			'reservation_id' => (int) $span['reservation_id'],
+			'check_in'       => (string) $span['start_night'],
+			'check_out'      => $check_out,
+			'nights'         => array_values( $span['nights'] ),
+		);
+	}
+
+	/**
+	 * Keep a reservation hold until it is confirmed or cancelled.
+	 *
+	 * @param int $reservation_id Reservation ID.
+	 */
+	public static function keep_hold( int $reservation_id ): void {
+		global $wpdb;
+		$wpdb->query(
+			$wpdb->prepare(
+				'UPDATE ' . Schema::table( 'ledger' ) . ' SET expires_at = NULL WHERE reservation_id = %d AND status = %s',
+				$reservation_id,
+				'hold'
+			)
+		);
 	}
 
 	/**
@@ -193,6 +360,80 @@ class Ledger {
 			array( '%s', '%s', '%d', '%s' ),
 			array( '%d', '%s' )
 		);
+	}
+
+	/**
+	 * Book every night of a stay, recreating nights whose hold expired.
+	 * Caller must be inside a transaction and roll back on failure.
+	 *
+	 * @param int      $unit_id        Unit ID.
+	 * @param string[] $nights         Night dates.
+	 * @param int      $reservation_id Reservation ID.
+	 * @param string   $token          Hold token.
+	 * @return bool False when another booking occupies a night.
+	 */
+	public static function book_stay( int $unit_id, array $nights, int $reservation_id, string $token ): bool {
+		global $wpdb;
+
+		if ( $unit_id <= 0 || empty( $nights ) ) {
+			return false;
+		}
+		$table    = Schema::table( 'ledger' );
+		$now      = current_time( 'mysql' );
+		$night_ph = implode( ',', array_fill( 0, count( $nights ), '%s' ) );
+		$rows     = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, stay_date, reservation_id, status, expires_at FROM {$table} WHERE unit_id = %d AND stay_date IN ({$night_ph}) FOR UPDATE",
+				array_merge( array( $unit_id ), $nights )
+			),
+			ARRAY_A
+		) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		$owned = array();
+		foreach ( $rows as $row ) {
+			if ( (int) $row['reservation_id'] === $reservation_id ) {
+				$owned[] = (string) $row['stay_date'];
+				continue;
+			}
+			if ( 'hold' === $row['status'] && ! empty( $row['expires_at'] ) && $row['expires_at'] <= $now ) {
+				$wpdb->delete( $table, array( 'id' => (int) $row['id'] ), array( '%d' ) );
+				continue;
+			}
+			return false;
+		}
+
+		$missing = array_values( array_diff( $nights, $owned ) );
+		if ( $missing && ! self::insert_nights( $unit_id, $missing, 'booked', 'direct', $reservation_id, null, $token ) ) {
+			return false;
+		}
+		self::confirm_hold( $reservation_id, $token );
+		return true;
+	}
+
+	/**
+	 * Turn a confirmed stay back into a hold that lasts until it is confirmed or cancelled.
+	 *
+	 * @param int      $unit_id        Unit ID.
+	 * @param string[] $nights         Night dates.
+	 * @param int      $reservation_id Reservation ID.
+	 * @param string   $token          Hold token.
+	 */
+	public static function hold_stay( int $unit_id, array $nights, int $reservation_id, string $token ): void {
+		global $wpdb;
+
+		$wpdb->update(
+			Schema::table( 'ledger' ),
+			array(
+				'status'     => 'hold',
+				'expires_at' => null,
+			),
+			array( 'reservation_id' => $reservation_id ),
+			array( '%s', '%s' ),
+			array( '%d' )
+		);
+		if ( $unit_id > 0 && $nights ) {
+			self::insert_nights( $unit_id, $nights, 'hold', 'direct', $reservation_id, null, $token, true );
+		}
 	}
 
 	/**
@@ -238,31 +479,5 @@ class Ledger {
 			),
 			array( '%d', '%s' )
 		);
-	}
-
-	/**
-	 * Booked nights for iCal export.
-	 *
-	 * @param int $unit_id Unit ID.
-	 * @return array<int, array<string, string>>
-	 */
-	public static function export_blocks( int $unit_id ): array {
-		global $wpdb;
-		$table = Schema::table( 'ledger' );
-		$now   = current_time( 'mysql' );
-		$from  = ( new \DateTimeImmutable( 'now', wp_timezone() ) )->modify( '-1 year' )->format( 'Y-m-d' );
-
-		return $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT stay_date, status, reservation_id, source, external_uid
-				FROM {$table}
-				WHERE unit_id = %d AND stay_date >= %s
-				AND status IN ('booked','blocked')
-				ORDER BY stay_date ASC",
-				$unit_id,
-				$from
-			),
-			ARRAY_A
-		) ?: array(); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 }

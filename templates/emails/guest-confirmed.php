@@ -20,7 +20,7 @@ ob_start();
 	<?php echo esc_html( $reservation['check_in'] . ' → ' . $reservation['check_out'] ); ?><br />
 	<?php echo esc_html( sprintf( /* translators: 1: adults, 2: children */ __( '%1$d adults, %2$d children', 'rentbyhosting' ), (int) $reservation['adults'], (int) $reservation['children'] ) ); ?>
 </p>
-<p><?php esc_html_e( 'Total:', 'rentbyhosting' ); ?> <strong><?php echo esc_html( \RentByHosting\Settings::format_money( (float) $reservation['grand_total'] ) ); ?></strong></p>
+<?php include __DIR__ . '/cost-breakdown.php'; ?>
 <p><?php esc_html_e( 'We look forward to hosting you.', 'rentbyhosting' ); ?></p>
 <?php
 $body_html = ob_get_clean();

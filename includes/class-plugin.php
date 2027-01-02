@@ -11,18 +11,27 @@ defined( 'ABSPATH' ) || exit;
 
 use RentByHosting\Admin\Admin;
 use RentByHosting\Availability\Holds;
+use RentByHosting\Booking\Engine as BookingEngine;
 use RentByHosting\Booking\Reservations;
 use RentByHosting\Channel\Exporter;
 use RentByHosting\Channel\Importer;
+use RentByHosting\Frontend\AboutMe;
+use RentByHosting\Frontend\Accounts;
+use RentByHosting\Frontend\Comments;
+use RentByHosting\Frontend\Contact;
+use RentByHosting\Frontend\Posts;
 use RentByHosting\Frontend\Assets;
 use RentByHosting\Frontend\Blocks;
 use RentByHosting\Frontend\Elementor;
+use RentByHosting\Frontend\MediaText;
+use RentByHosting\Frontend\Messages;
 use RentByHosting\Frontend\NavMenu;
+use RentByHosting\Frontend\PendingBanner;
 use RentByHosting\Frontend\Shortcodes;
 use RentByHosting\Frontend\Templates;
 use RentByHosting\Notifications\Mailer;
-use RentByHosting\Payments\PayPal;
 use RentByHosting\Payments\Stripe;
+use RentByHosting\Payments\Venmo;
 use RentByHosting\PostTypes\CondoUnit;
 use RentByHosting\REST\Controller;
 
@@ -52,21 +61,31 @@ final class Plugin {
 	 * Boot plugin services.
 	 */
 	public function boot(): void {
+		Installer::maybe_upgrade();
 		CondoUnit::register();
 		Reservations::register();
 		NavMenu::register();
+		AboutMe::register();
+		PendingBanner::register();
 		Admin::register();
 		Controller::register();
 		Blocks::register();
 		Shortcodes::register();
+		MediaText::register();
+		Accounts::register();
+		Comments::register();
+		Contact::register();
+		Messages::register();
+		Posts::register();
 		Templates::register();
 		Assets::register();
 		Elementor::register();
 		Exporter::register();
 		Importer::register();
 		Holds::register();
+		BookingEngine::register();
 		Stripe::register();
-		PayPal::register();
+		Venmo::register();
 		Mailer::register();
 
 		add_filter( 'cron_schedules', array( $this, 'cron_schedules' ) );

@@ -12,10 +12,14 @@ global $wpdb;
 $tables = array(
 	$wpdb->prefix . 'rh_ledger',
 	$wpdb->prefix . 'rh_pricing_rules',
+	$wpdb->prefix . 'rh_calendar_rates',
+	$wpdb->prefix . 'rh_gap_overrides',
 	$wpdb->prefix . 'rh_fees',
 	$wpdb->prefix . 'rh_reservations',
 	$wpdb->prefix . 'rh_reservation_items',
 	$wpdb->prefix . 'rh_ical_sources',
+	$wpdb->prefix . 'rh_message_threads',
+	$wpdb->prefix . 'rh_messages',
 );
 
 foreach ( $tables as $table ) {
@@ -25,6 +29,7 @@ foreach ( $tables as $table ) {
 $options = array(
 	'rh_settings',
 	'rh_db_version',
+	'rh_calendar_rates_migrated',
 );
 
 foreach ( $options as $option ) {

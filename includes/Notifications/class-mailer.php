@@ -9,6 +9,7 @@ namespace RentByHosting\Notifications;
 
 defined( 'ABSPATH' ) || exit;
 
+use RentByHosting\Payments\Venmo;
 use RentByHosting\Settings;
 
 /**
@@ -23,6 +24,13 @@ class Mailer {
 		add_action( 'rh_reservation_created', array( __CLASS__, 'on_created' ) );
 		add_action( 'rh_reservation_confirmed', array( __CLASS__, 'on_confirmed' ), 10, 2 );
 		add_action( 'rh_reservation_cancelled', array( __CLASS__, 'on_cancelled' ), 10, 2 );
+		add_action( 'rh_reservation_refunded', array( __CLASS__, 'on_refunded' ), 10, 3 );
+		add_action( 'rh_payment_review', array( __CLASS__, 'on_payment_review' ), 10, 2 );
+		add_action( 'rh_venmo_payment_reported', array( __CLASS__, 'on_venmo_reported' ) );
+		add_action( 'rh_venmo_payment_started', array( __CLASS__, 'on_venmo_started' ) );
+		add_action( 'rh_venmo_payment_expired', array( __CLASS__, 'on_venmo_expired' ) );
+		add_action( 'rh_reservation_expired', array( __CLASS__, 'on_expired' ) );
+		add_action( 'rh_venmo_review_reminder', array( __CLASS__, 'on_venmo_reminder' ) );
 	}
 
 	/**
@@ -30,33 +38,42 @@ class Mailer {
 	 *
 	 * @param array $reservation Reservation.
 	 */
-	public static function on_created( array $reservation ): void {
-		if ( empty( $reservation['guest_email'] ) ) {
+	public static function on_created( array $reservation ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
+		// Pending emails wait until the guest starts payment.
+	}
+
+	/**
+	 * Email the guest and admins once, when payment starts.
+	 *
+	 * @param array $reservation Reservation.
+	 */
+	public static function notify_payment_started( array $reservation ): void {
+		if ( 'pending' !== ( $reservation['status'] ?? '' ) || empty( $reservation['id'] ) ) {
+			return;
+		}
+		if ( ! \RentByHosting\Booking\Store::claim_pending_email( (int) $reservation['id'] ) ) {
 			return;
 		}
 
-		if ( 'confirmed' === $reservation['status'] ) {
-			return;
+		if ( 'venmo' !== (string) ( $reservation['gateway'] ?? '' ) && ! empty( $reservation['guest_email'] ) ) {
+			self::send(
+				$reservation['guest_email'],
+				sprintf(
+					/* translators: %s: booking code */
+					__( 'Booking pending: %s', 'rentbyhosting' ),
+					$reservation['code']
+				),
+				self::render( 'guest-pending', $reservation )
+			);
 		}
 
-		self::send(
-			$reservation['guest_email'],
-			sprintf(
-				/* translators: %s: booking code */
-				__( 'Booking pending: %s', 'rentbyhosting' ),
-				$reservation['code']
-			),
-			self::render( 'guest-pending', $reservation )
-		);
-
-		self::send(
-			(string) Settings::get( 'admin_email', get_option( 'admin_email' ) ),
+		self::notify_admin(
+			$reservation,
 			sprintf(
 				/* translators: %s: booking code */
 				__( 'New reservation attempt: %s', 'rentbyhosting' ),
 				$reservation['code']
-			),
-			self::render( 'admin-new', $reservation )
+			)
 		);
 	}
 
@@ -78,16 +95,36 @@ class Mailer {
 		);
 
 		if ( 'pending' === ( $previous['status'] ?? 'pending' ) ) {
-			self::send(
-				(string) Settings::get( 'admin_email', get_option( 'admin_email' ) ),
+			self::notify_admin(
+				$reservation,
 				sprintf(
 					/* translators: %s: booking code */
 					__( 'Reservation paid: %s', 'rentbyhosting' ),
 					$reservation['code']
-				),
-				self::render( 'admin-new', $reservation )
+				)
 			);
 		}
+	}
+
+	/**
+	 * Resend the admin reservation email.
+	 *
+	 * @param array $reservation Reservation.
+	 * @return bool
+	 */
+	public static function resend_admin( array $reservation ): bool {
+		$subject = 'confirmed' === ( $reservation['status'] ?? '' )
+			? sprintf(
+				/* translators: %s: booking code */
+				__( 'Reservation paid: %s', 'rentbyhosting' ),
+				$reservation['code']
+			)
+			: sprintf(
+				/* translators: %s: booking code */
+				__( 'New reservation attempt: %s', 'rentbyhosting' ),
+				$reservation['code']
+			);
+		return self::notify_admin( $reservation, $subject );
 	}
 
 	/**
@@ -106,6 +143,205 @@ class Mailer {
 			),
 			self::render( 'guest-cancelled', $reservation, array( 'reason' => $reason ) )
 		);
+
+		self::notify_admin(
+			$reservation,
+			sprintf(
+				/* translators: %s: booking code */
+				__( 'Reservation cancelled: %s', 'rentbyhosting' ),
+				$reservation['code']
+			),
+			'guest-cancelled',
+			array( 'reason' => $reason )
+		);
+	}
+
+	/**
+	 * Refund emails to the guest and admins.
+	 *
+	 * @param array  $reservation Reservation.
+	 * @param float  $amount      Refund amount.
+	 * @param string $note        Refund description.
+	 */
+	public static function on_refunded( array $reservation, float $amount = 0, string $note = '' ): void {
+		$extra = array(
+			'amount' => $amount,
+			'note'   => $note,
+		);
+		$subject = sprintf(
+			/* translators: %s: booking code */
+			__( 'Reservation refund: %s', 'rentbyhosting' ),
+			$reservation['code']
+		);
+
+		if ( ! empty( $reservation['guest_email'] ) ) {
+			self::send(
+				$reservation['guest_email'],
+				$subject,
+				self::render( 'guest-refund', $reservation, $extra )
+			);
+		}
+
+		self::notify_admin( $reservation, $subject, 'admin-refund', $extra );
+	}
+
+	/**
+	 * Alert admins about a received payment that could not confirm its reservation.
+	 *
+	 * @param array  $reservation Reservation.
+	 * @param string $reason      Why the reservation was not confirmed.
+	 */
+	public static function on_payment_review( array $reservation, string $reason = '' ): void {
+		self::notify_admin(
+			$reservation,
+			sprintf(
+				/* translators: %s: booking code */
+				__( 'Payment needs review: %s', 'rentbyhosting' ),
+				$reservation['code']
+			),
+			'admin-payment-review',
+			array(
+				'heading'   => __( 'Payment needs review', 'rentbyhosting' ),
+				'message'   => sprintf(
+					/* translators: 1: amount received, 2: reason */
+					__( 'A payment of %1$s was received, but the reservation was not confirmed. %2$s', 'rentbyhosting' ),
+					Settings::format_money( (float) ( $reservation['amount_paid'] ?? 0 ) ),
+					$reason
+				),
+				'next_step' => __( 'Review the reservation, then confirm it or refund the guest.', 'rentbyhosting' ),
+			)
+		);
+	}
+
+	/**
+	 * Tell admins that a guest reports sending a Venmo payment.
+	 *
+	 * @param array $reservation Reservation.
+	 */
+	public static function on_venmo_reported( array $reservation ): void {
+		$amount = Settings::format_money( (float) ( $reservation['amount_due'] ?? 0 ) );
+		$sender = Venmo::format_identity( (string) ( $reservation['venmo_sender'] ?? '' ) );
+		self::notify_admin(
+			$reservation,
+			sprintf(
+				/* translators: %s: booking code */
+				__( 'Check Venmo payment: %s', 'rentbyhosting' ),
+				$reservation['code']
+			),
+			'admin-payment-review',
+			array(
+				'heading'   => __( 'Check Venmo payment', 'rentbyhosting' ),
+				'message'   => '' !== $sender
+					/* translators: 1: amount due, 2: Venmo username */
+					? sprintf( __( 'The guest says they sent %1$s from Venmo account %2$s.', 'rentbyhosting' ), $amount, $sender )
+					/* translators: %s: amount due */
+					: sprintf( __( 'The guest says they sent %s with Venmo.', 'rentbyhosting' ), $amount ),
+				'next_step' => __( 'Check your Venmo account, then mark the reservation confirmed after the payment arrives.', 'rentbyhosting' ),
+			)
+		);
+	}
+
+	/**
+	 * Email the guest Venmo payment instructions and the deadline.
+	 *
+	 * @param array $reservation Reservation.
+	 */
+	public static function on_venmo_started( array $reservation ): void {
+		self::send(
+			(string) ( $reservation['guest_email'] ?? '' ),
+			/* translators: %s: booking code */
+			sprintf( __( 'Complete your Venmo payment: %s', 'rentbyhosting' ), $reservation['code'] ),
+			self::render( 'guest-venmo', $reservation )
+		);
+	}
+
+	/**
+	 * Tell the guest that the Venmo payment deadline passed.
+	 *
+	 * @param array $reservation Reservation.
+	 */
+	public static function on_venmo_expired( array $reservation ): void {
+		self::send(
+			(string) ( $reservation['guest_email'] ?? '' ),
+			/* translators: %s: booking code */
+			sprintf( __( 'Reservation expired: %s', 'rentbyhosting' ), $reservation['code'] ),
+			self::render( 'guest-venmo-expired', $reservation )
+		);
+		self::notify_admin(
+			$reservation,
+			sprintf(
+				/* translators: %s: booking code */
+				__( 'Reservation expired: %s', 'rentbyhosting' ),
+				$reservation['code']
+			),
+			'admin-expired',
+			array( 'venmo' => true )
+		);
+	}
+
+	/**
+	 * Tell the guest and admins that an unpaid reservation expired.
+	 *
+	 * @param array $reservation Reservation.
+	 */
+	public static function on_expired( array $reservation ): void {
+		if ( empty( $reservation['pending_emailed'] ) ) {
+			return;
+		}
+		if ( ! empty( $reservation['guest_email'] ) ) {
+			self::send(
+				$reservation['guest_email'],
+				sprintf(
+					/* translators: %s: booking code */
+					__( 'Reservation expired: %s', 'rentbyhosting' ),
+					$reservation['code']
+				),
+				self::render( 'guest-expired', $reservation )
+			);
+		}
+		self::notify_admin(
+			$reservation,
+			sprintf(
+				/* translators: %s: booking code */
+				__( 'Reservation expired: %s', 'rentbyhosting' ),
+				$reservation['code']
+			),
+			'admin-expired'
+		);
+	}
+
+	/**
+	 * Remind admins about reported Venmo payments still waiting for review.
+	 *
+	 * @param array $reservations Reservations.
+	 */
+	public static function on_venmo_reminder( array $reservations ): void {
+		$count = count( $reservations );
+		if ( ! $count ) {
+			return;
+		}
+		self::notify_admin(
+			$reservations[0],
+			/* translators: %d: number of payments */
+			sprintf( _n( 'Reminder: %d Venmo payment waiting for review', 'Reminder: %d Venmo payments waiting for review', $count, 'rentbyhosting' ), $count ),
+			'admin-venmo-reminder',
+			array( 'reservations' => $reservations )
+		);
+	}
+
+	/**
+	 * Send the admin reservation email to the Settings admin addresses.
+	 *
+	 * @param array  $reservation Reservation.
+	 * @param string $subject     Subject.
+	 * @param string $template    Template slug.
+	 * @param array  $extra       Extra template vars.
+	 * @return bool
+	 */
+	public static function notify_admin( array $reservation, string $subject, string $template = 'admin-new', array $extra = array() ): bool {
+		$emails = Settings::admin_recipients();
+		$extra['for_admin'] = true;
+		return self::send( implode( ', ', $emails ), $subject, self::render( $template, $reservation, $extra ) );
 	}
 
 	/**
@@ -114,18 +350,21 @@ class Mailer {
 	 * @param string $to      Recipient.
 	 * @param string $subject Subject.
 	 * @param string $body    HTML body.
+	 * @return bool
 	 */
-	public static function send( string $to, string $subject, string $body ): void {
-		if ( ! is_email( $to ) || '' === $body ) {
-			return;
+	public static function send( string $to, string $subject, string $body ): bool {
+		$recipients = Settings::email_list( $to );
+		if ( ! $recipients || '' === $body ) {
+			return false;
 		}
 		add_filter( 'wp_mail_from', array( __CLASS__, 'from_email' ) );
 		add_filter( 'wp_mail_from_name', array( __CLASS__, 'from_name' ) );
 		add_filter( 'wp_mail_content_type', array( __CLASS__, 'html_type' ) );
-		wp_mail( $to, $subject, $body );
+		$sent = (bool) wp_mail( $recipients, $subject, $body );
 		remove_filter( 'wp_mail_from', array( __CLASS__, 'from_email' ) );
 		remove_filter( 'wp_mail_from_name', array( __CLASS__, 'from_name' ) );
 		remove_filter( 'wp_mail_content_type', array( __CLASS__, 'html_type' ) );
+		return $sent;
 	}
 
 	/**

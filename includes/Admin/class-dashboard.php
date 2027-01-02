@@ -39,7 +39,7 @@ class Dashboard {
 					<span><?php esc_html_e( 'Reservations', 'rentbyhosting' ); ?></span>
 				</div>
 			</div>
-			<h2><?php esc_html_e( 'Recent reservations', 'rentbyhosting' ); ?></h2>
+			<h2><?php esc_html_e( 'Recent Reservations', 'rentbyhosting' ); ?></h2>
 			<table class="widefat striped">
 				<thead>
 					<tr>
